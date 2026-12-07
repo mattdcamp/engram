@@ -4092,12 +4092,16 @@ class JobManager:
                 future.add_done_callback(_check_result)
 
             # Error callback — called from extractor thread on stall
-            def on_title_error(cmd_idx: int, reason: str):
+            def on_title_error(cmd_idx: int, reason: str, titles: list[DiscTitle] | None = None):
+                # cmd_idx counts the commands of the pass that reported it.
+                # ``titles`` is that pass's own list, when it is not the full one.
                 logger.warning(
                     f"[CALLBACK] Title error: cmd_idx={cmd_idx} reason={reason} (Job {job_id})"
                 )
                 asyncio.run_coroutine_threadsafe(
-                    self._on_title_error(job_id, cmd_idx, reason, sorted_titles),
+                    self._on_title_error(
+                        job_id, cmd_idx, reason, sorted_titles if titles is None else titles
+                    ),
                     self._loop,
                 )
 
@@ -4443,7 +4447,13 @@ class JobManager:
                             title_indices=[t.title_index for t in missing],
                             title_complete_callback=on_title_complete,
                             stall_timeout=stall_timeout,
-                            title_error_callback=on_title_error,
+                            # This pass numbers its commands from 1 over the
+                            # missing titles, so a stall is looked up there. In
+                            # the full list command 1 is a title that may have
+                            # ripped already, and it would be sent to review.
+                            title_error_callback=lambda cmd_idx, reason, _titles=missing: (
+                                on_title_error(cmd_idx, reason, _titles)
+                            ),
                             # Appended after the all-pass output, so rip.log shows
                             # both passes (and why the first left titles behind).
                             log_dir=get_makemkv_log_dir(job_id),
