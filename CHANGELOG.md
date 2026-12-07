@@ -4,6 +4,17 @@ All notable changes to Engram will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Skip duplicate titles, a new setting (off by default, under Naming & extras). Many Blu-rays
+  list each episode twice, as the playlist the menu plays (`00802.mpls`) and as the bare clip
+  that playlist plays (`00047.m2ts`), and both are ripped: on a three-episode UHD disc that is
+  97 GB ripped a second time. With the setting on, the second listing is skipped before the
+  rip. Two titles count as one video only when they play the same clips in the same order with
+  the same runtime and exact size. The listing with chapters is kept, the other shows "Same
+  video as title N" on the card and can be un-skipped. This does not depend on the extras
+  policy, and DVDs are unaffected.
+
 ### Fixed
 
 - The resolution badge (4K, 1080p, 480p) now appears on tracks. MakeMKV 2.0 reports the frame

@@ -58,10 +58,13 @@ export interface Track {
   chapterCount?: number;
 
   errorMessage?: string;
-  /** Set when the backend skipped this track before the rip for being too short
-   *  to be an episode (extras policy "skip"); the backend's reason, verbatim.
-   *  Only populated while the track is SKIPPED, so it clears on un-skip. */
+  /** Set when the backend skipped this track before the rip (too short to be an
+   *  episode under extras policy "skip", or a duplicate); the backend's reason,
+   *  verbatim. Only populated while the track is SKIPPED, so it clears on un-skip. */
   autoSkipReason?: string;
+  /** With autoSkipReason, when the skip was for being a second listing of
+   *  another track's video: that track's title index. */
+  duplicateOf?: number;
 }
 
 export interface DiscData {

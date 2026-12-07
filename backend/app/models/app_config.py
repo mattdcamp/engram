@@ -158,6 +158,12 @@ class AppConfig(SQLModel, table=True):
     # confirming each disc by hand beats discovering a mis-file after the move.
     always_review: bool = Field(default=False, sa_column_kwargs={"server_default": text("0")})
 
+    # Skip, before the rip, a Blu-ray title that is a second listing of another
+    # title's video (the bare clip a playlist plays). Off: every listing is ripped.
+    skip_duplicate_titles: bool = Field(
+        default=False, sa_column_kwargs={"server_default": text("0")}
+    )
+
     # Write a full decrypted disc copy under backup_path after identification and
     # extract from that copy instead of the drive. server_default 0, like
     # discord_notify_ripped: an opt-in feature must read a NULL as disabled.

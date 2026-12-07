@@ -367,6 +367,7 @@ class ConfigResponse(BaseModel):
     # Extras & naming
     extras_policy: str
     always_review: bool
+    skip_duplicate_titles: bool
     naming_season_format: str
     naming_episode_format: str
     naming_movie_format: str
@@ -2004,6 +2005,7 @@ async def get_config() -> ConfigResponse:
         # Extras & naming
         extras_policy=config.extras_policy,
         always_review=config.always_review,
+        skip_duplicate_titles=config.skip_duplicate_titles,
         naming_season_format=config.naming_season_format,
         naming_episode_format=config.naming_episode_format,
         naming_movie_format=config.naming_movie_format,
@@ -3786,6 +3788,7 @@ async def _collect_environment() -> dict:
             "conflict_resolution_default": config.conflict_resolution_default,
             "extras_policy": config.extras_policy,
             "always_review": config.always_review,
+            "skip_duplicate_titles": config.skip_duplicate_titles,
             "discdb_enabled": config.discdb_enabled,
             "makemkv_min_title_length": config.makemkv_min_title_length,
         },

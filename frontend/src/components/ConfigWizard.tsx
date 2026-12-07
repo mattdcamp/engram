@@ -194,6 +194,7 @@ interface ConfigData {
     extrasPolicy: string;
     makemkvMinTitleLength: number;
     alwaysReview: boolean;
+    skipDuplicateTitles: boolean;
     backupBeforeRip: boolean;
     backupPath: string;
     namingSeasonFormat: string;
@@ -294,6 +295,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
         extrasPolicy: 'keep',
         makemkvMinTitleLength: 120,
         alwaysReview: false,
+        skipDuplicateTitles: false,
         backupBeforeRip: false,
         backupPath: '',
         namingSeasonFormat: 'Season {season:02d}',
@@ -510,6 +512,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                     extrasPolicy: data.extras_policy || 'keep',
                     makemkvMinTitleLength: data.makemkv_min_title_length ?? 120,
                     alwaysReview: data.always_review ?? false,
+                    skipDuplicateTitles: data.skip_duplicate_titles ?? false,
                     backupBeforeRip: data.backup_before_rip ?? false,
                     backupPath: data.backup_path || '',
                     namingSeasonFormat: data.naming_season_format || 'Season {season:02d}',
@@ -804,6 +807,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                     extras_policy: config.extrasPolicy,
                     makemkv_min_title_length: config.makemkvMinTitleLength,
                     always_review: config.alwaysReview,
+                    skip_duplicate_titles: config.skipDuplicateTitles,
                     backup_before_rip: config.backupBeforeRip,
                     backup_path: config.backupPath,
                     naming_season_format: config.namingSeasonFormat,
@@ -2263,6 +2267,26 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                                 title, including menu loops and copy-protection playlists. Change it
                                 between discs, not while one is being ripped.
                             </span>
+                        </div>
+
+                        <div className="form-group checkbox-group">
+                            <label className="checkbox-label checkbox-plain">
+                                <input
+                                    type="checkbox"
+                                    checked={config.skipDuplicateTitles}
+                                    onChange={(e) => handleInputChange('skipDuplicateTitles', e.target.checked)}
+                                />
+                                <span className="checkbox-text">
+                                    <strong>Skip duplicate titles</strong>
+                                    <span className="checkbox-hint">
+                                        Many Blu-rays list an episode twice: as the playlist the menu plays and as
+                                        the bare clip that playlist plays. With this on, the second listing is
+                                        skipped before the rip instead of being ripped again. A skipped track
+                                        stays on the card with the reason and can be un-skipped. DVDs are not
+                                        affected.
+                                    </span>
+                                </span>
+                            </label>
                         </div>
 
                         {extrasPolicyField}

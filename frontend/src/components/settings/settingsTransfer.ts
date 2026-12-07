@@ -120,6 +120,7 @@ const LABELS: Record<string, string> = {
     import_watch_path: 'Import watch folder',
     extras_policy: 'Extras handling',
     always_review: 'Always review',
+    skip_duplicate_titles: 'Skip duplicate titles',
     conflict_resolution_default: 'When a file already exists',
     naming_season_format: 'Season folder format',
     naming_episode_format: 'Episode file format',

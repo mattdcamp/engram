@@ -253,6 +253,35 @@ describe('ConfigWizard — background pre-transcription toggles', () => {
     });
 });
 
+// Settings that switch on optional behaviour. Each ships off, so the default
+// experience is unchanged until someone asks for it.
+describe.each([
+    [/skip duplicate titles/i, 'skip_duplicate_titles'],
+])('ConfigWizard — opt-in setting %s', (label, field) => {
+    it('is off by default and is sent as true once ticked', async () => {
+        const onComplete = vi.fn();
+        render(<ConfigWizard {...noop} onComplete={onComplete} isOnboarding={false} initialSection="preferences" />);
+
+        const box = await screen.findByRole('checkbox', { name: label });
+        expect(box).not.toBeChecked();
+        fireEvent.click(box);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+        await waitFor(() => expect(onComplete).toHaveBeenCalled());
+        const putCall = (fetch as unknown as { mock: { calls: [string, RequestInit?][] } }).mock.calls.find(
+            (c) => c[1]?.method === 'PUT',
+        );
+        expect(JSON.parse(putCall?.[1]?.body as string)[field]).toBe(true);
+    });
+
+    it('shows the saved value', async () => {
+        mockApi({ [field]: true });
+        render(<ConfigWizard {...noop} isOnboarding={false} initialSection="preferences" />);
+
+        expect(await screen.findByRole('checkbox', { name: label })).toBeChecked();
+    });
+});
+
 describe('ConfigWizard — background effects preference', () => {
     it('shows a Background Animation checkbox in Preferences, on by default, and persists a toggle to localStorage without an API call', async () => {
         render(<ConfigWizard {...noop} isOnboarding={false} />);

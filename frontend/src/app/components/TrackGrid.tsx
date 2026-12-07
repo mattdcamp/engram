@@ -119,9 +119,24 @@ function SourceChip({ source }: { source: string }) {
   );
 }
 
+const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+
+/** What the server skipped before the rip, by cause: "2 short tracks (extras
+ *  policy: skip) and 3 duplicate tracks (same video as another track)". */
+function autoSkipSummary(tracks: Track[]): string | null {
+  const skipped = tracks.filter(t => t.autoSkipReason);
+  const duplicates = skipped.filter(t => t.duplicateOf !== undefined).length;
+  const short = skipped.length - duplicates;
+  const parts = [
+    short > 0 && `${plural(short, "short track")} (extras policy: skip)`,
+    duplicates > 0 && `${plural(duplicates, "duplicate track")} (same video as another track)`,
+  ].filter(Boolean);
+  return parts.length > 0 ? `Auto-skipped ${parts.join(" and ")}.` : null;
+}
+
 export const TrackGrid = React.memo(function TrackGrid({ tracks, conflictStatus, onSkipTrack, onUnskipTrack }: TrackGridProps) {
   const passInfo = parsePassInfo(conflictStatus);
-  const autoSkipped = tracks.filter(t => t.autoSkipReason).length;
+  const autoSkipNote = autoSkipSummary(tracks);
   return (
     <div
       data-testid="sv-track-grid"
@@ -132,7 +147,7 @@ export const TrackGrid = React.memo(function TrackGrid({ tracks, conflictStatus,
 
       {/* A wrong auto-skip is only cheap to undo while the disc is still in the
           drive, so say it happened at card level, not just on each muted track. */}
-      {autoSkipped > 0 && (
+      {autoSkipNote && (
         <div
           data-testid="auto-skip-note"
           style={{
@@ -144,7 +159,7 @@ export const TrackGrid = React.memo(function TrackGrid({ tracks, conflictStatus,
             background: `${sv.bg2}66`,
           }}
         >
-          Auto-skipped {autoSkipped} short track{autoSkipped === 1 ? "" : "s"} (extras policy: skip).
+          {autoSkipNote}
           {onUnskipTrack && " Un-skip any you want ripped."}
         </div>
       )}
