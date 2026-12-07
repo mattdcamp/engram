@@ -1435,6 +1435,7 @@ function ReviewQueue() {
                                 }}
                                 onChange={toggleSelectAll}
                                 disabled={activeTitles.length === 0}
+                                className="sv-review-select-all"
                                 style={{ width: 15, height: 15, accentColor: sv.cyan, cursor: 'pointer' }}
                                 aria-label="Select all titles"
                                 title="Select all titles"
