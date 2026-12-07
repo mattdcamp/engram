@@ -74,6 +74,9 @@ All notable changes to Engram will be documented in this file.
   and the movie version picker stacks its details, edition field and buttons. Buttons and
   checkboxes are finger-sized there, and the episode pickers stay readable on the dark page and no
   longer make iOS zoom in when tapped. From 768px up the pages are unchanged.
+- On a phone, the SKIP, UN-SKIP and STOP buttons on a track are large enough to tap (they were
+  16px tall), and a disc's name wraps onto a second line instead of being cut off after a dozen
+  letters. Applies below 768px wide only.
 
 ## [0.46.2] - 2026-12-05
 
