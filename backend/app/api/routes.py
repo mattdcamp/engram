@@ -1562,13 +1562,19 @@ async def stop_rip_title(
             ),
         )
 
-    ok = await job_manager.stop_rip_title(job.id, title_id)
-    if not ok:
+    title_state = await job_manager.stop_rip_title(job.id, title_id)
+    if title_state is None:
         raise HTTPException(
             status_code=400,
             detail="That track is not being ripped right now, so there is nothing to stop.",
         )
-    return {"status": "stopped", "job_id": job.id, "title_id": title_id}
+    # title_state: "skipped" for a first rip, "review" for a stopped re-rip.
+    return {
+        "status": "stopped",
+        "job_id": job.id,
+        "title_id": title_id,
+        "title_state": title_state.value,
+    }
 
 
 @router.post("/jobs/{job_id}/titles/{title_id}/unskip-rip")

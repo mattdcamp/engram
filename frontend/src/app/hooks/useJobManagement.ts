@@ -319,13 +319,37 @@ export function useJobManagement(devMode: boolean = false) {
 
     async function stopTrack(jobId: string, titleId: number) {
         try {
-            await stopRipTitle(Number(jobId), titleId);
-            toast.success('Track stopped and skipped. The rip moves on to the next one.');
+            const { title_state } = await stopRipTitle(Number(jobId), titleId);
+            toast.success(
+                title_state === 'review'
+                    ? 'Re-rip stopped. The track is back in review, where it can be tried again.'
+                    : 'Track stopped and skipped. The rip moves on to the next one.',
+            );
             // Track state arrives via WebSocket.
         } catch (error) {
             console.error('Failed to stop track:', error);
             toast.error(`Could not stop that track. ${errorText(error)}`);
-            void fetchJobsAndTitles();
+            void refreshTitle(Number(jobId), titleId);
+        }
+    }
+
+    // Take the server's word for one track. A refused stop means the track is no
+    // longer being ripped, but the usual merge keeps a local "ripping" over the
+    // server's "queued" or "skipped", which would leave STOP on a track that
+    // cannot be stopped.
+    async function refreshTitle(jobId: number, titleId: number) {
+        try {
+            const titlesData = await apiFetch<DiscTitle[]>(`/api/jobs/${jobId}/titles`);
+            const fresh = titlesData.find(t => t.id === titleId);
+            if (!fresh) return;
+            setTitlesMap(prev => {
+                const existing = prev[jobId];
+                if (!existing) return { ...prev, [jobId]: titlesData };
+                return { ...prev, [jobId]: existing.map(t => (t.id === titleId ? fresh : t)) };
+            });
+        } catch (error) {
+            // The next update from the server corrects the card.
+            console.error('Failed to refresh track:', error);
         }
     }
 

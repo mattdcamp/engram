@@ -217,11 +217,10 @@ export function apiErrorDetail(body: string): string | null {
  * `{"detail": "..."}` sentence, so a caller can show `e.message` verbatim
  * instead of the raw "Request failed (503 ...): {json}" form.
  */
-async function withDetail(call: Promise<void>): Promise<void> {
+async function withDetail<T>(call: Promise<T>): Promise<T> {
   let failure: ApiError;
   try {
-    await call;
-    return;
+    return await call;
   } catch (e) {
     if (!(e instanceof ApiError)) throw e;
     failure = e;
@@ -320,10 +319,16 @@ export async function unskipRipTitle(jobId: number, titleId: number): Promise<vo
  * is discarded and the rip carries on with the next track. Rejects with the
  * server's reason when the track is no longer being ripped.
  */
-export async function stopRipTitle(jobId: number, titleId: number): Promise<void> {
+export async function stopRipTitle(jobId: number, titleId: number): Promise<StopRipResult> {
   return withDetail(
-    apiFetchVoid(`/api/jobs/${jobId}/titles/${titleId}/stop-rip`, { method: 'POST' }),
+    apiFetch<StopRipResult>(`/api/jobs/${jobId}/titles/${titleId}/stop-rip`, { method: 'POST' }),
   );
+}
+
+/** Where a stopped track was left: skipped (its first rip), or back in review
+ *  (a re-rip, which can be tried again from there). */
+export interface StopRipResult {
+  title_state: 'skipped' | 'review';
 }
 
 /** Start the rip of a disc that is waiting before it. Rejects with the server's reason. */

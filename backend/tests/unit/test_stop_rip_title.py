@@ -2,13 +2,14 @@
 
 ``skip_rip_title`` only acts on a title that is still queued. This is its
 counterpart for a title whose rip has begun: the MakeMKV command is killed,
-the partial file dropped, and the rip moves on.
+the partial file dropped, and the rip moves on. The extractor decides whether
+there is anything to stop; when there is not, nothing is changed.
 """
 
 import asyncio
 import json
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, call
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -16,6 +17,7 @@ from sqlalchemy import text
 
 import app.database as _db
 from app.api.websocket import manager as ws_manager
+from app.core.extractor import STOP_DEQUEUE, STOP_KILL
 from app.database import get_session
 from app.main import app
 from app.models.disc_job import ContentType, DiscJob, DiscTitle, JobState, TitleState
@@ -41,9 +43,13 @@ async def _clean_db():
 
 @pytest.fixture
 def stop_command(monkeypatch):
-    """Stand-in for the extractor's stop, recording what it was asked to kill."""
-    stop = MagicMock(return_value=True)
-    monkeypatch.setattr(job_manager._extractor, "stop_current_title", stop)
+    """Stand-in for the extractor's stop, recording what it was asked to stop.
+
+    It answers "this title's command is running" to both the dry run and the
+    stop itself; set ``return_value`` or ``side_effect`` for anything else.
+    """
+    stop = MagicMock(return_value=STOP_KILL)
+    monkeypatch.setattr(job_manager._extractor, "stop_title", stop)
     return stop
 
 
@@ -53,13 +59,15 @@ async def _make_job(
     job_state=JobState.RIPPING,
     title_state=TitleState.RIPPING,
     rerip_attempts=0,
+    content_type=ContentType.TV,
+    other_title_state=TitleState.PENDING,
 ):
     async with async_session() as s:
         job = DiscJob(
             drive_id="Z:",
             volume_label="TEST",
             state=job_state,
-            content_type=ContentType.TV,
+            content_type=content_type,
             staging_path=str(tmp_path),
         )
         s.add(job)
@@ -81,8 +89,8 @@ async def _make_job(
                 job_id=job.id,
                 title_index=99,
                 duration_seconds=1200,
-                state=TitleState.PENDING,
-                is_selected=True,
+                state=other_title_state,
+                is_selected=other_title_state == TitleState.PENDING,
             )
         )
         await s.commit()
@@ -94,7 +102,7 @@ async def test_stop_skips_the_title_and_kills_its_command(tmp_path, stop_command
     (tmp_path / "TEST_t03.mkv").write_bytes(b"x" * 512)
     job_id, title_id = await _make_job(tmp_path)
 
-    assert await job_manager.stop_rip_title(job_id, title_id) is True
+    assert await job_manager.stop_rip_title(job_id, title_id) == TitleState.SKIPPED
 
     async with async_session() as s:
         t = await s.get(DiscTitle, title_id)
@@ -105,9 +113,14 @@ async def test_stop_skips_the_title_and_kills_its_command(tmp_path, stop_command
             "skipped": True,
             "stopped": True,
         }
-    # The extractor is told which file to delete: a title stuck on a read error
-    # is not growing, and would otherwise be taken for a finished one.
-    stop_command.assert_called_once_with(job_id, "TEST_t03.mkv")
+    # Asked first, then told. The extractor gets the title, so it can refuse to
+    # kill a command that is writing another one, and the file to delete: a
+    # title stuck on a read error is not growing, and would otherwise be taken
+    # for a finished one.
+    assert stop_command.call_args_list == [
+        call(job_id, 3, "TEST_t03.mkv", dry_run=True),
+        call(job_id, 3, "TEST_t03.mkv"),
+    ]
 
 
 async def test_a_stopped_title_cannot_be_unskipped(tmp_path, stop_command):
@@ -156,14 +169,15 @@ async def test_the_title_is_skipped_before_makemkv_is_killed(tmp_path, monkeypat
         async with async_session() as s:
             return (await s.get(DiscTitle, title_id)).state
 
-    def _stop(jid, name):
+    def _stop(jid, index, name, dry_run=False):
         # Runs on a worker thread, as the real one does.
-        state_at_kill.append(asyncio.run_coroutine_threadsafe(_read_state(), loop).result(5))
-        return True
+        if not dry_run:
+            state_at_kill.append(asyncio.run_coroutine_threadsafe(_read_state(), loop).result(5))
+        return STOP_KILL
 
-    monkeypatch.setattr(job_manager._extractor, "stop_current_title", _stop)
+    monkeypatch.setattr(job_manager._extractor, "stop_title", _stop)
 
-    assert await job_manager.stop_rip_title(job_id, title_id) is True
+    assert await job_manager.stop_rip_title(job_id, title_id) == TitleState.SKIPPED
     assert state_at_kill == [TitleState.SKIPPED]
 
 
@@ -172,7 +186,7 @@ async def test_stopping_a_rerip_puts_the_title_back_in_review(tmp_path, stop_com
     # Skipping it would take away the chance to try again with a cleaned disc.
     job_id, title_id = await _make_job(tmp_path, rerip_attempts=1)
 
-    assert await job_manager.stop_rip_title(job_id, title_id) is True
+    assert await job_manager.stop_rip_title(job_id, title_id) == TitleState.REVIEW
 
     async with async_session() as s:
         t = await s.get(DiscTitle, title_id)
@@ -188,16 +202,81 @@ async def test_stopping_a_rerip_puts_the_title_back_in_review(tmp_path, stop_com
         assert not _is_auto_rerippable(t)
         assert "Automatic re-rip stopped" not in details["message"]
         assert t.is_selected is True
-    stop_command.assert_called_once()
+    assert stop_command.call_count == 2
 
 
-async def test_stop_still_resolves_the_title_when_no_command_is_running(tmp_path, monkeypatch):
-    # The command finished on its own a moment earlier. The user still asked
-    # for the title to go: it ends SKIPPED, and its file is dropped when it lands.
-    monkeypatch.setattr(job_manager._extractor, "stop_current_title", MagicMock(return_value=False))
+async def test_a_rerip_waiting_for_its_turn_is_dropped_from_the_pass(tmp_path, stop_command):
+    # A re-rip of several titles shows them all as ripping. The one that has
+    # not begun goes back to review; the extractor drops its command and leaves
+    # the running one alone.
+    stop_command.return_value = STOP_DEQUEUE
+    job_id, title_id = await _make_job(tmp_path, rerip_attempts=1)
+
+    assert await job_manager.stop_rip_title(job_id, title_id) == TitleState.REVIEW
+
+    async with async_session() as s:
+        t = await s.get(DiscTitle, title_id)
+        assert t.state == TitleState.REVIEW
+        assert json.loads(t.match_details)["rerip_eligible"] is False
+
+
+async def test_nothing_is_changed_when_there_is_nothing_to_stop(tmp_path, stop_command):
+    # MakeMKV already finished the title, or has moved on to another one. A
+    # late click must not throw the finished file away, nor stop the other
+    # title: the extractor says there is nothing to stop and the title is left.
+    stop_command.return_value = None
     job_id, title_id = await _make_job(tmp_path)
 
-    assert await job_manager.stop_rip_title(job_id, title_id) is True
+    assert await job_manager.stop_rip_title(job_id, title_id) is None
+
+    async with async_session() as s:
+        t = await s.get(DiscTitle, title_id)
+        assert t.state == TitleState.RIPPING
+        assert t.is_selected is True
+        assert t.match_details is None
+    # Asked, never told.
+    stop_command.assert_called_once_with(job_id, 3, None, dry_run=True)
+
+
+async def test_a_title_that_finished_while_the_stop_was_checked_is_left_alone(
+    tmp_path, monkeypatch
+):
+    # Its completion lands between the state check and the commit.
+    job_id, title_id = await _make_job(tmp_path)
+
+    async def _finish():
+        async with async_session() as s:
+            t = await s.get(DiscTitle, title_id)
+            t.state = TitleState.QUEUED
+            s.add(t)
+            await s.commit()
+
+    loop = asyncio.get_running_loop()
+    calls = []
+
+    def _stop(jid, index, name, dry_run=False):
+        calls.append(dry_run)
+        asyncio.run_coroutine_threadsafe(_finish(), loop).result(5)
+        return STOP_KILL
+
+    monkeypatch.setattr(job_manager._extractor, "stop_title", _stop)
+
+    assert await job_manager.stop_rip_title(job_id, title_id) is None
+    assert calls == [True]
+    async with async_session() as s:
+        assert (await s.get(DiscTitle, title_id)).state == TitleState.QUEUED
+
+
+async def test_the_title_stays_stopped_when_its_command_ends_just_before_the_kill(
+    tmp_path, stop_command
+):
+    # The dry run found the command running; it exited on its own before the
+    # kill. The title was already committed as skipped, which is what the user
+    # asked for, and its file is dropped when it lands.
+    stop_command.side_effect = [STOP_KILL, None]
+    job_id, title_id = await _make_job(tmp_path)
+
+    assert await job_manager.stop_rip_title(job_id, title_id) == TitleState.SKIPPED
     async with async_session() as s:
         assert (await s.get(DiscTitle, title_id)).state == TitleState.SKIPPED
 
@@ -209,7 +288,7 @@ async def test_stop_still_resolves_the_title_when_no_command_is_running(tmp_path
 async def test_only_a_title_being_ripped_can_be_stopped(tmp_path, stop_command, title_state):
     job_id, title_id = await _make_job(tmp_path, title_state=title_state)
 
-    assert await job_manager.stop_rip_title(job_id, title_id) is False
+    assert await job_manager.stop_rip_title(job_id, title_id) is None
 
     async with async_session() as s:
         assert (await s.get(DiscTitle, title_id)).state == title_state
@@ -218,14 +297,42 @@ async def test_only_a_title_being_ripped_can_be_stopped(tmp_path, stop_command, 
 
 async def test_stop_is_refused_when_the_job_is_not_ripping(tmp_path, stop_command):
     job_id, title_id = await _make_job(tmp_path, job_state=JobState.MATCHING)
-    assert await job_manager.stop_rip_title(job_id, title_id) is False
+    assert await job_manager.stop_rip_title(job_id, title_id) is None
     stop_command.assert_not_called()
 
 
 async def test_stop_is_refused_for_another_jobs_title(tmp_path, stop_command):
     job_id, title_id = await _make_job(tmp_path)
-    assert await job_manager.stop_rip_title(job_id + 1, title_id) is False
+    assert await job_manager.stop_rip_title(job_id + 1, title_id) is None
     stop_command.assert_not_called()
+
+
+async def _job_state(job_id):
+    async with async_session() as s:
+        return (await s.get(DiscJob, job_id)).state
+
+
+async def test_stopping_the_last_track_of_a_tv_disc_finishes_the_job(tmp_path, stop_command):
+    # Nothing else would: every other track is skipped, so no match will ever
+    # come back to run the completion check.
+    job_id, title_id = await _make_job(tmp_path, other_title_state=TitleState.SKIPPED)
+
+    await job_manager.stop_rip_title(job_id, title_id)
+
+    assert await _job_state(job_id) == JobState.COMPLETED
+
+
+async def test_stopping_the_last_track_of_a_movie_leaves_the_end_to_the_rip(tmp_path, stop_command):
+    # MakeMKV is still exiting. The rip settles a movie itself once it has
+    # (see _run_ripping); finalizing here as well would run the TV path on a
+    # movie and race the rip's own ending.
+    job_id, title_id = await _make_job(
+        tmp_path, content_type=ContentType.MOVIE, other_title_state=TitleState.SKIPPED
+    )
+
+    assert await job_manager.stop_rip_title(job_id, title_id) == TitleState.SKIPPED
+
+    assert await _job_state(job_id) == JobState.RIPPING
 
 
 async def test_a_stopped_title_leaves_the_rip_total(tmp_path, stop_command):
@@ -269,7 +376,12 @@ async def test_stop_rip_route_stops_the_title(tmp_path, stop_command, stop_setti
     response = await client.post(f"/api/jobs/{job_id}/titles/{title_id}/stop-rip")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "stopped", "job_id": job_id, "title_id": title_id}
+    assert response.json() == {
+        "status": "stopped",
+        "job_id": job_id,
+        "title_id": title_id,
+        "title_state": "skipped",
+    }
     async with async_session() as s:
         assert (await s.get(DiscTitle, title_id)).state == TitleState.SKIPPED
 
@@ -286,6 +398,31 @@ async def test_stop_rip_route_is_refused_with_the_setting_off(
     assert response.status_code == 409
     assert "Stop control on a ripping track" in response.json()["detail"]
     stop_command.assert_not_called()
+    async with async_session() as s:
+        assert (await s.get(DiscTitle, title_id)).state == TitleState.RIPPING
+
+
+async def test_stop_rip_route_reports_a_stopped_rerip_as_back_in_review(
+    tmp_path, stop_command, stop_setting, client
+):
+    job_id, title_id = await _make_job(tmp_path, rerip_attempts=1)
+
+    response = await client.post(f"/api/jobs/{job_id}/titles/{title_id}/stop-rip")
+
+    assert response.status_code == 200
+    assert response.json()["title_state"] == "review"
+
+
+async def test_stop_rip_route_refuses_when_makemkv_is_not_writing_the_title(
+    tmp_path, stop_command, stop_setting, client
+):
+    stop_command.return_value = None
+    job_id, title_id = await _make_job(tmp_path)
+
+    response = await client.post(f"/api/jobs/{job_id}/titles/{title_id}/stop-rip")
+
+    assert response.status_code == 400
+    assert "not being ripped" in response.json()["detail"]
     async with async_session() as s:
         assert (await s.get(DiscTitle, title_id)).state == TitleState.RIPPING
 

@@ -2462,14 +2462,17 @@ class JobManager:
             await ws_manager.broadcast_title_update(job_id, title_id, TitleState.PENDING.value)
         return True
 
-    async def stop_rip_title(self, job_id: int, title_id: int) -> bool:
-        """Stop the title MakeMKV is writing now, and move on to the next.
+    async def stop_rip_title(self, job_id: int, title_id: int) -> TitleState | None:
+        """Stop the rip of a title that has begun, and move on to the next.
 
         The counterpart of ``skip_rip_title`` for a title whose rip has begun.
         MakeMKV cannot pause a title or drop it from a running command, so the
         command is killed and what was written of the title is deleted. A
         per-title pass carries on with its next command; a full-disc pass ends
-        and the titles still wanted are ripped one at a time.
+        and the titles still wanted are ripped one at a time. A title whose
+        own command has not started yet (a re-rip of several titles shows them
+        all as ripping) is dropped from the pass instead, and the command that
+        is running is left alone.
 
         Where the title lands depends on why it was being ripped:
 
@@ -2479,17 +2482,22 @@ class JobManager:
           it was before the re-rip began. Re-rip is still offered there, but
           reinserting the disc does not restart it.
 
-        The title's state is committed before MakeMKV is killed, because the
-        full-disc pass's fallback picks its titles from the database the moment
-        the pass ends. Returns False if the title is not being ripped.
+        Returns the state the title was left in, or None when there was nothing
+        to stop: the title is not being ripped, or MakeMKV has already finished
+        it or moved past it. Nothing is changed then, so a late click never
+        throws away a finished file or stops some other title.
+
+        The extractor is asked first (a dry run) and only then is the title's
+        state committed, before MakeMKV is killed: the full-disc pass's fallback
+        picks its titles from the database the moment the pass ends.
         """
         async with async_session() as session:
             title = await session.get(DiscTitle, title_id)
             if not title or title.job_id != job_id:
-                return False
+                return None
             job = await session.get(DiscJob, job_id)
             if not job or job.state != JobState.RIPPING or title.state != TitleState.RIPPING:
-                return False
+                return None
 
             output_name: str | None = None
             if job.staging_path:
@@ -2498,6 +2506,23 @@ class JobManager:
 
             title_index = title.title_index
             is_rerip = (title.rerip_attempts or 0) > 0
+            # The end of a movie rip is settled by the rip itself once MakeMKV
+            # has exited (see _run_ripping). Only a TV job needs the completion
+            # check below, when the stopped title was the last one active.
+            is_tv = job.content_type == ContentType.TV
+
+            # Blocking: a full-disc pass reads the staging directory under the
+            # rip's filesystem lock.
+            planned = await asyncio.to_thread(
+                self._extractor.stop_title, job_id, title_index, output_name, dry_run=True
+            )
+            if planned is None:
+                return None
+            # The awaits above yield: the title may have finished meanwhile.
+            await session.refresh(title)
+            if title.state != TitleState.RIPPING:
+                return None
+
             if not is_rerip:
                 title.state = TitleState.SKIPPED
                 title.is_selected = False
@@ -2515,23 +2540,25 @@ class JobManager:
             )
 
         # Blocking: takes a completion poll under the rip's filesystem lock.
-        killed = await asyncio.to_thread(self._extractor.stop_current_title, job_id, output_name)
+        done = await asyncio.to_thread(self._extractor.stop_title, job_id, title_index, output_name)
         logger.info(
             f"Job {sanitize_log_value(job_id)}: title {sanitize_log_value(title_index)} "
-            f"stopped by user -> {'REVIEW' if is_rerip else 'SKIPPED'}"
-            f"{'' if killed else ' (no rip command was running)'}"
+            f"stopped by user -> {'REVIEW' if is_rerip else 'SKIPPED'} "
+            f"({sanitize_log_value(done) if done else 'its command ended first'})"
         )
 
-        if not is_rerip:
-            await ws_manager.broadcast_title_update(
-                job_id,
-                title_id,
-                TitleState.SKIPPED.value,
-                match_details=json.dumps(STOPPED_MID_RIP_DETAILS),
-            )
+        if is_rerip:
+            return TitleState.REVIEW
+        await ws_manager.broadcast_title_update(
+            job_id,
+            title_id,
+            TitleState.SKIPPED.value,
+            match_details=json.dumps(STOPPED_MID_RIP_DETAILS),
+        )
+        if is_tv:
             async with async_session() as session:
                 await self._finalization.check_job_completion(session, job_id)
-        return True
+        return TitleState.SKIPPED
 
     @staticmethod
     def _forced_review_details(existing: str | None, reason: str) -> str:
@@ -4574,6 +4601,14 @@ class JobManager:
                     job_id, output_dir, result.output_files
                 )
                 if empty_rip is not None:
+                    if await self._rip_was_stopped_by_user(job_id):
+                        # The user stopped what was left of the rip, so no file
+                        # is the expected result, not a failure. Nothing is
+                        # active any more: the job finishes with its titles
+                        # skipped, as it does when every title is skipped.
+                        async with async_session() as session:
+                            await self._finalization.check_job_completion(session, job_id)
+                        return
                     await self._fail_job(job_id, empty_rip)
                     return
 
@@ -4653,6 +4688,16 @@ class JobManager:
             f"(selected title(s): {indices}): {describe_staging_contents(output_dir)}. "
             f"{RIP_LOG_HINT}"
         )
+
+    async def _rip_was_stopped_by_user(self, job_id: int) -> bool:
+        """Whether the user stopped a title of this job mid-rip (``stop_rip_title``)."""
+        async with async_session() as session:
+            result = await session.execute(
+                select(DiscTitle).where(
+                    DiscTitle.job_id == job_id, DiscTitle.state == TitleState.SKIPPED
+                )
+            )
+            return any(_stopped_mid_rip(t.match_details) for t in result.scalars())
 
     async def _fail_job(self, job_id: int, error_message: str | None) -> None:
         """Fail a job on its own short-lived session.

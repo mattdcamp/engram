@@ -797,3 +797,76 @@ describe("applyBackupProgress", () => {
     expect(result[0].eta_seconds).toBe(600);
   });
 });
+
+describe("stopTrack", () => {
+  beforeEach(() => {
+    toastErrorMock.mockClear();
+    toastSuccessMock.mockClear();
+    capturedOnOpen = undefined;
+    capturedListener = undefined;
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /** Stub fetch: one ripping job with one track, and a canned /stop-rip reply. */
+  function stubStop(stopReply: () => Response, titleState: DiscTitle["state"] = "ripping") {
+    let serverState = titleState;
+    const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/stop-rip")) return Promise.resolve(stopReply());
+      if (url.endsWith("/api/jobs")) return Promise.resolve(okJson([makeJob(7)]));
+      if (url.endsWith("/api/jobs/7/titles")) {
+        return Promise.resolve(okJson([makeTitle(71, 7, { state: serverState })]));
+      }
+      return Promise.resolve(okJson([]));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return {
+      setServerState: (state: DiscTitle["state"]) => {
+        serverState = state;
+      },
+    };
+  }
+
+  it("says a stopped first rip was skipped", async () => {
+    stubStop(() => okJson({ status: "stopped", title_state: "skipped" }));
+    const { result } = renderHook(() => useJobManagement(false));
+
+    await act(async () => {
+      await result.current.stopTrack("7", 71);
+    });
+
+    expect(String(toastSuccessMock.mock.calls[0][0])).toMatch(/stopped and skipped/i);
+    expect(toastErrorMock).not.toHaveBeenCalled();
+  });
+
+  it("says a stopped re-rip went back to review", async () => {
+    stubStop(() => okJson({ status: "stopped", title_state: "review" }));
+    const { result } = renderHook(() => useJobManagement(false));
+
+    await act(async () => {
+      await result.current.stopTrack("7", 71);
+    });
+
+    expect(String(toastSuccessMock.mock.calls[0][0])).toMatch(/back in review/i);
+  });
+
+  it("takes the server's state for the track after a refused stop", async () => {
+    // The track finished ripping a moment before the click. The usual merge
+    // keeps the local "ripping" over the server's "queued", which would leave
+    // STOP on a track that can no longer be stopped.
+    const server = stubStop(() => errResponse(400));
+    const { result } = renderHook(() => useJobManagement(false));
+    await waitFor(() => expect(result.current.titlesMap[7]?.[0].state).toBe("ripping"));
+    server.setServerState("queued");
+
+    await act(async () => {
+      await result.current.stopTrack("7", 71);
+    });
+
+    expect(toastErrorMock).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(result.current.titlesMap[7]?.[0].state).toBe("queued"));
+  });
+});
