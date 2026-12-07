@@ -330,6 +330,7 @@ interface MatchDetails {
   method?: string;       // e.g. "full_transcription" for the whole-file fallback
   auto_skipped?: boolean; // skipped pre-rip: too short to be an episode, or a duplicate
   duplicate_of?: number;  // with auto_skipped: the title index this one repeats
+  stopped?: boolean;      // skipped by being stopped while it was ripping
 }
 
 function extractErrorReason(title: DiscTitle): string | null {
@@ -344,9 +345,10 @@ function extractErrorReason(title: DiscTitle): string | null {
 function extractAutoSkip(
   title: DiscTitle,
   trackState: TrackState,
-): Pick<Track, 'autoSkipReason' | 'duplicateOf'> {
+): Pick<Track, 'autoSkipReason' | 'duplicateOf' | 'stoppedMidRip'> {
   if (trackState !== 'skipped') return {};
   const details = parseMatchDetails(title);
+  if (details.stopped) return { stoppedMidRip: true };
   if (!details.auto_skipped) return {};
   if (typeof details.duplicate_of === 'number') {
     return {

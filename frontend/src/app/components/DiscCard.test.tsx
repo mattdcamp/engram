@@ -696,3 +696,25 @@ describe('DiscCard: review before vs after the rip (#927)', () => {
     expect(screen.queryByTestId('review-rip-status')).not.toBeInTheDocument();
   });
 });
+
+describe('DiscCard: stopping the track being ripped', () => {
+  it('offers STOP on the ripping track while the disc is ripping', () => {
+    const onStopTrack = vi.fn();
+    const tracks: Track[] = [
+      { id: '1', title: 'Title 1', duration: '0:57:00', state: 'matched', progress: 100 },
+      { id: '2', title: 'Title 2', duration: '0:55:00', state: 'ripping', progress: 40 },
+    ];
+    render(
+      <DiscCard
+        disc={makeDisc({ state: 'ripping', needsReview: false, progress: 60, tracks })}
+        onStopTrack={onStopTrack}
+      />,
+    );
+
+    const stop = screen.getByTestId('stop-track-2');
+    fireEvent.click(stop);
+    expect(onStopTrack).not.toHaveBeenCalled();
+    fireEvent.click(stop);
+    expect(onStopTrack).toHaveBeenCalledExactlyOnceWith(2);
+  });
+});

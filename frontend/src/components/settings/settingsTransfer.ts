@@ -121,6 +121,7 @@ const LABELS: Record<string, string> = {
     extras_policy: 'Extras handling',
     always_review: 'Always review',
     skip_duplicate_titles: 'Skip duplicate titles',
+    stop_track_enabled: 'Stop control on a ripping track',
     conflict_resolution_default: 'When a file already exists',
     naming_season_format: 'Season folder format',
     naming_episode_format: 'Episode file format',

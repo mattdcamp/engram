@@ -196,6 +196,7 @@ interface ConfigData {
     makemkvMinTitleLength: number;
     alwaysReview: boolean;
     skipDuplicateTitles: boolean;
+    stopTrackEnabled: boolean;
     backupBeforeRip: boolean;
     backupPath: string;
     namingSeasonFormat: string;
@@ -297,6 +298,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
         makemkvMinTitleLength: 120,
         alwaysReview: false,
         skipDuplicateTitles: false,
+        stopTrackEnabled: false,
         backupBeforeRip: false,
         backupPath: '',
         namingSeasonFormat: 'Season {season:02d}',
@@ -514,6 +516,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                     makemkvMinTitleLength: data.makemkv_min_title_length ?? 120,
                     alwaysReview: data.always_review ?? false,
                     skipDuplicateTitles: data.skip_duplicate_titles ?? false,
+                    stopTrackEnabled: data.stop_track_enabled ?? false,
                     backupBeforeRip: data.backup_before_rip ?? false,
                     backupPath: data.backup_path || '',
                     namingSeasonFormat: data.naming_season_format || 'Season {season:02d}',
@@ -809,6 +812,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                     makemkv_min_title_length: config.makemkvMinTitleLength,
                     always_review: config.alwaysReview,
                     skip_duplicate_titles: config.skipDuplicateTitles,
+                    stop_track_enabled: config.stopTrackEnabled,
                     backup_before_rip: config.backupBeforeRip,
                     backup_path: config.backupPath,
                     naming_season_format: config.namingSeasonFormat,
@@ -2117,6 +2121,25 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                                         manual verification or re-ripping without re-inserting the disc.
                                         When disabled, after manually ejecting wait a few seconds before
                                         inserting the next disc so it is reliably detected.
+                                    </span>
+                                </span>
+                            </label>
+                        </div>
+
+                        <div className="form-group checkbox-group">
+                            <label className="checkbox-label checkbox-plain">
+                                <input
+                                    type="checkbox"
+                                    checked={config.stopTrackEnabled}
+                                    onChange={(e) => handleInputChange('stopTrackEnabled', e.target.checked)}
+                                />
+                                <span className="checkbox-text">
+                                    <strong>Stop control on a ripping track</strong>
+                                    <span className="checkbox-hint">
+                                        Show a Stop button on the track that is being ripped. MakeMKV cannot pause
+                                        a track or drop one from a running rip, so stopping ends the current
+                                        MakeMKV command, discards what was ripped of that track and moves on to
+                                        the next. A stopped track ends skipped and cannot be un-skipped.
                                     </span>
                                 </span>
                             </label>

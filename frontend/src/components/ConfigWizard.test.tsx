@@ -281,6 +281,7 @@ describe.each([
 // experience is unchanged until someone asks for it.
 describe.each([
     [/skip duplicate titles/i, 'skip_duplicate_titles'],
+    [/stop control on a ripping track/i, 'stop_track_enabled'],
 ])('ConfigWizard — opt-in setting %s', (label, field) => {
     it('is off by default and is sent as true once ticked', async () => {
         const onComplete = vi.fn();

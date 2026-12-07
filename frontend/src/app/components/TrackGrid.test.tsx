@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom";
-import { render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TrackGrid } from "./TrackGrid";
 import type { Track } from "./DiscCard";
 
@@ -281,5 +281,84 @@ describe("TrackGrid: auto-skipped duplicate tracks", () => {
       "Auto-skipped 1 duplicate track (same video as another track).",
     );
     expect(screen.getByTestId("auto-skip-note")).not.toHaveTextContent("extras policy");
+  });
+});
+
+describe("TrackGrid: stopping the track being ripped", () => {
+  it("offers STOP only on the ripping track", () => {
+    render(
+      <TrackGrid
+        tracks={[
+          makeTrack({ id: "1", state: "matched" }),
+          makeTrack({ id: "2", state: "ripping" }),
+          makeTrack({ id: "3", state: "pending" }),
+        ]}
+        onStopTrack={() => {}}
+      />,
+    );
+    expect(screen.getByTestId("stop-track-2")).toBeInTheDocument();
+    expect(screen.queryByTestId("stop-track-1")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("stop-track-3")).not.toBeInTheDocument();
+  });
+
+  it("hides STOP when no handler is given", () => {
+    render(<TrackGrid tracks={[makeTrack({ id: "2", state: "ripping" })]} />);
+    expect(screen.queryByTestId("stop-track-2")).not.toBeInTheDocument();
+  });
+
+  it("takes two clicks, because a stop discards what was ripped of the track", () => {
+    const onStop = vi.fn();
+    render(
+      <TrackGrid tracks={[makeTrack({ id: "2", state: "ripping" })]} onStopTrack={onStop} />,
+    );
+    const button = screen.getByTestId("stop-track-2");
+
+    fireEvent.click(button);
+    expect(onStop).not.toHaveBeenCalled();
+    expect(button).toHaveAttribute("data-armed", "true");
+    expect(button).toHaveTextContent("DISCARD?");
+
+    fireEvent.click(button);
+    expect(onStop).toHaveBeenCalledExactlyOnceWith(2);
+    expect(button).toHaveAttribute("data-armed", "false");
+  });
+
+  it("disarms when the second click does not come", () => {
+    vi.useFakeTimers();
+    try {
+      const onStop = vi.fn();
+      render(
+        <TrackGrid tracks={[makeTrack({ id: "2", state: "ripping" })]} onStopTrack={onStop} />,
+      );
+      const button = screen.getByTestId("stop-track-2");
+      fireEvent.click(button);
+      expect(button).toHaveAttribute("data-armed", "true");
+
+      act(() => {
+        vi.advanceTimersByTime(4000);
+      });
+      expect(button).toHaveAttribute("data-armed", "false");
+      expect(onStop).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("TrackGrid: a track stopped while it was ripping", () => {
+  it("offers no UN-SKIP, because the rip has already moved past it", () => {
+    render(
+      <TrackGrid
+        tracks={[
+          makeTrack({ id: "4", state: "skipped", stoppedMidRip: true }),
+          makeTrack({ id: "5", state: "skipped" }),
+        ]}
+        onUnskipTrack={() => {}}
+      />,
+    );
+    expect(screen.queryByTestId("unskip-track-4")).not.toBeInTheDocument();
+    expect(screen.getByText("STOPPED, NOT RIPPED")).toBeInTheDocument();
+    // One skipped while queued keeps it.
+    expect(screen.getByTestId("unskip-track-5")).toBeInTheDocument();
   });
 });

@@ -321,7 +321,14 @@ RERIP_MAX_ATTEMPTS = 2
 
 # match_details["error"] codes that mean "the rip itself failed" — these titles
 # are eligible for single-track re-rip after a clean & reinsert.
-RIP_FAILURE_ERROR_CODES = frozenset({"incomplete_rip", "rip_stalled", "rip_ejected"})
+#
+# RERIP_STOPPED_ERROR_CODE is a re-rip the user stopped: the title still has no
+# usable file, so it is a rip failure like the others, but it never re-rips on
+# its own (see route_rip_failure_to_review's auto_rerip).
+RERIP_STOPPED_ERROR_CODE = "rerip_stopped"
+RIP_FAILURE_ERROR_CODES = frozenset(
+    {"incomplete_rip", "rip_stalled", "rip_ejected", RERIP_STOPPED_ERROR_CODE}
+)
 
 # A track that is, or might be, several conjoined episodes. Parked for a human:
 # auto-organizing it under one of its codes would silently lose the others. A
@@ -3033,7 +3040,13 @@ class MatchingCoordinator:
             asyncio.ensure_future(self._handle_match_failure(job_id, title_id, str(exc)))
 
     async def route_rip_failure_to_review(
-        self, job_id: int, title_id: int, error_code: str, message: str
+        self,
+        job_id: int,
+        title_id: int,
+        error_code: str,
+        message: str,
+        *,
+        auto_rerip: bool = True,
     ) -> None:
         """Route a rip-level failure (truncated/stall) to REVIEW, not FAILED.
 
@@ -3041,6 +3054,11 @@ class MatchingCoordinator:
         current attempt count, and a ``rerip_eligible`` flag (False once the
         retry cap is reached). Keeping rip failures in REVIEW holds the job in
         REVIEW_NEEDED so COMPLETED means every title succeeded (Feature C).
+
+        ``auto_rerip=False`` writes ``rerip_eligible`` False whatever the
+        attempt count, for a rip the user ended on purpose: reinserting the
+        disc must not restart what they just stopped. The manual Re-rip still
+        works, since it ignores the flag.
         """
         async with async_session() as session:
             title = await session.get(DiscTitle, title_id)
@@ -3052,9 +3070,10 @@ class MatchingCoordinator:
             )
             if title and title.state in active_states:
                 attempts = title.rerip_attempts or 0
-                eligible = attempts < RERIP_MAX_ATTEMPTS
+                capped = attempts >= RERIP_MAX_ATTEMPTS
+                eligible = auto_rerip and not capped
                 detail_msg = message
-                if not eligible:
+                if capped and auto_rerip:
                     detail_msg = (
                         f"{message} Automatic re-rip stopped after {attempts} attempt(s) — "
                         "clean or replace the disc and use Re-rip, or skip this title."

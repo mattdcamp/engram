@@ -18,6 +18,16 @@ All notable changes to Engram will be documented in this file.
   browser). With it on, a track waiting to be ripped shows its size, chapter count and source
   playlist or clip on its dashboard card, so two tracks of the same length can be told apart
   before the rip, and the review page shows the source too.
+- Stop control on a ripping track, a new setting (off by default, under Maintenance &
+  watchdog). With it on, the track that is being ripped has a STOP button on its dashboard
+  card (STOP, then a second click to confirm). MakeMKV cannot pause a track or drop one from a
+  rip that is running, so stopping ends the current MakeMKV command, discards what was ripped
+  of that track and moves on to the next. A track on its first rip ends skipped, and unlike a
+  track skipped while it was queued it cannot be un-skipped, because the rip has moved past
+  it. A stopped re-rip goes back to review, where **Re-rip** is still offered; it does not
+  start again on its own when the disc goes back in. Stopping a track during a full-disc pass
+  ends that pass; the tracks still wanted are then ripped one at a time, which re-opens the
+  disc for each.
 
 ### Fixed
 

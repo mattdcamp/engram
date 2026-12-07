@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { skipRipTitle, unskipRipTitle } from "./client";
+import { skipRipTitle, stopRipTitle, unskipRipTitle } from "./client";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -39,5 +39,20 @@ describe("skip-rip client", () => {
   it("does the same for un-skip", async () => {
     vi.stubGlobal("fetch", mockResponse(400, '{"detail":"already ripped"}'));
     await expect(unskipRipTitle(69, 382)).rejects.toThrow(/^already ripped$/);
+  });
+});
+
+describe("stop-rip client", () => {
+  it("posts to the title's stop-rip endpoint", async () => {
+    const fetchMock = mockResponse(200, '{"status":"stopped"}');
+    vi.stubGlobal("fetch", fetchMock);
+    await stopRipTitle(69, 382);
+    expect(String(fetchMock.mock.calls[0][0])).toBe("/api/jobs/69/titles/382/stop-rip");
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: "POST" });
+  });
+
+  it("rejects with the server's reason", async () => {
+    vi.stubGlobal("fetch", mockResponse(400, '{"detail":"That track is not being ripped."}'));
+    await expect(stopRipTitle(69, 382)).rejects.toThrow(/^That track is not being ripped\.$/);
   });
 });

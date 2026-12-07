@@ -315,6 +315,17 @@ export async function unskipRipTitle(jobId: number, titleId: number): Promise<vo
   );
 }
 
+/**
+ * Stop the track MakeMKV is writing and skip it. What was ripped of it so far
+ * is discarded and the rip carries on with the next track. Rejects with the
+ * server's reason when the track is no longer being ripped.
+ */
+export async function stopRipTitle(jobId: number, titleId: number): Promise<void> {
+  return withDetail(
+    apiFetchVoid(`/api/jobs/${jobId}/titles/${titleId}/stop-rip`, { method: 'POST' }),
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Manual disc identity (#520)
 // ---------------------------------------------------------------------------

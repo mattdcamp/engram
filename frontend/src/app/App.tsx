@@ -77,6 +77,8 @@ function MainDashboard() {
   const [asr, setAsr] = useState<{ device: string } | null>(null);
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [tmdbConfigured, setTmdbConfigured] = useState(true);
+  // Settings → "Stop control on a ripping track". Off until the config says so.
+  const [stopTrackEnabled, setStopTrackEnabled] = useState(false);
   const [tmdbBannerDismissed, setTmdbBannerDismissed] = useState(false);
   const [contributionPending, setContributionPending] = useState(0);
   // null = not yet known. The what's-new hook must not decide anything until the
@@ -108,6 +110,7 @@ function MainDashboard() {
       // redacted ("***"/"") key value, so it can't be fooled by a change to the
       // redaction sentinel (#243).
       setTmdbConfigured(data.tmdb_configured ?? !!data.tmdb_api_key);
+      setStopTrackEnabled(!!data.stop_track_enabled);
       // Fetch contribution stats for nav badge
       if (FEATURES.DISCDB_CONTRIBUTE && data.discdb_contributions_enabled) {
         try {
@@ -160,7 +163,7 @@ function MainDashboard() {
   }, [showImport]);
 
   // Job management with WebSocket
-  const { jobs, titlesMap, isConnected, updateStatus, parkedDiscs, armedDrives, cancelJob, advanceJob, skipTrack, unskipTrack, retryJobFromStaging, ejectJob, clearFinished, setJobName, reIdentifyJob, disclosure, clearDisclosure } = useJobManagement(DEV_MODE);
+  const { jobs, titlesMap, isConnected, updateStatus, parkedDiscs, armedDrives, cancelJob, advanceJob, skipTrack, unskipTrack, stopTrack, retryJobFromStaging, ejectJob, clearFinished, setJobName, reIdentifyJob, disclosure, clearDisclosure } = useJobManagement(DEV_MODE);
 
   // Footer facts (#720): the detected optical drives and the effective ASR device.
   // Both are hardware/runtime facts that change rarely, so refresh on (re)connect
@@ -805,6 +808,7 @@ function MainDashboard() {
                   onCancel={disc.state !== 'completed' && disc.state !== 'error' ? () => cancelJob(disc.id) : undefined}
                   onSkipTrack={(titleId) => { void skipTrack(disc.id, titleId); }}
                   onUnskipTrack={(titleId) => { void unskipTrack(disc.id, titleId); }}
+                  onStopTrack={stopTrackEnabled ? (titleId) => { void stopTrack(disc.id, titleId); } : undefined}
                   onAdvance={disc.state !== 'completed' && disc.state !== 'error' ? () => advanceJob(disc.id) : undefined}
                   onEject={() => ejectJob(disc.id)}
                   onRetryFromStaging={disc.state === 'error' ? () => { void retryJobFromStaging(disc.id); } : undefined}

@@ -409,6 +409,60 @@ describe('App — B7 content-change re-arm', () => {
     });
 });
 
+describe('App — stop control on a ripping track', () => {
+    function mockRippingDisc() {
+        mockJobs([makeJob({ id: 1, state: 'ripping', volume_label: 'SHOW_S1D1' })]);
+        const hook = (useJobManagement as unknown as Mock).getMockImplementation()!();
+        (useJobManagement as unknown as Mock).mockReturnValue({
+            ...hook,
+            titlesMap: {
+                1: [{
+                    id: 11, job_id: 1, title_index: 0, duration_seconds: 2400,
+                    file_size_bytes: 1_000_000, chapter_count: 5, is_selected: true,
+                    output_filename: null, matched_episode: null, match_confidence: 0,
+                    state: 'ripping',
+                }],
+            },
+            stopTrack: vi.fn(),
+        });
+    }
+
+    function stubConfig(extra: Record<string, unknown>) {
+        const base = globalThis.fetch as unknown as Mock;
+        vi.stubGlobal(
+            'fetch',
+            vi.fn((input: RequestInfo | URL) => {
+                const url = typeof input === 'string' ? input : input.toString();
+                if (url.includes('/api/config')) {
+                    return Promise.resolve({
+                        ok: true,
+                        json: async () => ({ setup_complete: true, tmdb_configured: true, ...extra }),
+                    });
+                }
+                return base(input);
+            }),
+        );
+    }
+
+    it('offers no STOP while the setting is off (the default)', async () => {
+        mockRippingDisc();
+        renderApp();
+
+        await screen.findByTestId('sv-track-grid');
+        // Let the config fetch settle before asserting an absence.
+        await act(async () => { await Promise.resolve(); });
+        expect(screen.queryByTestId('stop-track-11')).not.toBeInTheDocument();
+    });
+
+    it('offers STOP on the ripping track once the setting is on', async () => {
+        stubConfig({ stop_track_enabled: true });
+        mockRippingDisc();
+        renderApp();
+
+        expect(await screen.findByTestId('stop-track-11')).toBeInTheDocument();
+    });
+});
+
 describe('App — background effects preference', () => {
     it('renders the rip animation while ripping when the preference is on (default)', async () => {
         mockJobs([makeJob({ id: 1, state: 'ripping', volume_label: 'INCEPTION_2010', content_type: 'movie' })]);

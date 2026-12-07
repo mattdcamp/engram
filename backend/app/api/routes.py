@@ -370,6 +370,7 @@ class ConfigResponse(BaseModel):
     extras_policy: str
     always_review: bool
     skip_duplicate_titles: bool
+    stop_track_enabled: bool
     naming_season_format: str
     naming_episode_format: str
     naming_movie_format: str
@@ -1539,6 +1540,36 @@ async def skip_rip_title(
     return {"status": "skipped", "job_id": job.id, "title_id": title_id}
 
 
+@router.post("/jobs/{job_id}/titles/{title_id}/stop-rip")
+async def stop_rip_title(
+    title_id: int,
+    job: DiscJob = Depends(get_job_or_404),
+) -> dict:
+    """Stop the title being ripped now, discard it, and move on to the next.
+
+    Opt-in: refused unless the ``stop_track_enabled`` setting is on.
+    """
+    from app.services.config_service import get_config
+    from app.services.job_manager import job_manager
+
+    if not (await get_config()).stop_track_enabled:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "Stopping a track is turned off. Turn on "
+                '"Stop control on a ripping track" in Settings to use it.'
+            ),
+        )
+
+    ok = await job_manager.stop_rip_title(job.id, title_id)
+    if not ok:
+        raise HTTPException(
+            status_code=400,
+            detail="That track is not being ripped right now, so there is nothing to stop.",
+        )
+    return {"status": "stopped", "job_id": job.id, "title_id": title_id}
+
+
 @router.post("/jobs/{job_id}/titles/{title_id}/unskip-rip")
 async def unskip_rip_title(
     title_id: int,
@@ -1554,7 +1585,7 @@ async def unskip_rip_title(
     if not ok:
         raise HTTPException(
             status_code=400,
-            detail="Title not found or no longer un-skippable (already ripped)",
+            detail="Title not found or no longer un-skippable (already ripped, or stopped mid-rip)",
         )
     return {"status": "unskipped", "job_id": job.id, "title_id": title_id}
 
@@ -2008,6 +2039,7 @@ async def get_config() -> ConfigResponse:
         extras_policy=config.extras_policy,
         always_review=config.always_review,
         skip_duplicate_titles=config.skip_duplicate_titles,
+        stop_track_enabled=config.stop_track_enabled,
         naming_season_format=config.naming_season_format,
         naming_episode_format=config.naming_episode_format,
         naming_movie_format=config.naming_movie_format,
@@ -3791,6 +3823,7 @@ async def _collect_environment() -> dict:
             "extras_policy": config.extras_policy,
             "always_review": config.always_review,
             "skip_duplicate_titles": config.skip_duplicate_titles,
+            "stop_track_enabled": config.stop_track_enabled,
             "discdb_enabled": config.discdb_enabled,
             "makemkv_min_title_length": config.makemkv_min_title_length,
         },

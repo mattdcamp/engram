@@ -67,6 +67,9 @@ export interface Track {
   /** With autoSkipReason, when the skip was for being a second listing of
    *  another track's video: that track's title index. */
   duplicateOf?: number;
+  /** Skipped by being stopped while it was ripping. Unlike a track skipped
+   *  while queued it cannot be un-skipped: the rip has already moved past it. */
+  stoppedMidRip?: boolean;
 }
 
 export interface DiscData {
@@ -146,6 +149,8 @@ interface DiscCardProps {
   onCancel?: () => void;
   onSkipTrack?: (titleId: number) => void;
   onUnskipTrack?: (titleId: number) => void;
+  /** Stop the track being ripped and skip it; the rip moves on to the next. */
+  onStopTrack?: (titleId: number) => void;
   onReview?: () => void;
   onReIdentify?: () => void;
   onAdvance?: () => void;
@@ -254,7 +259,7 @@ function CoverOverlay({ children }: { children: React.ReactNode }) {
 }
 
 const DiscCardComponent = React.forwardRef<HTMLDivElement, DiscCardProps>(
-  ({ disc, onCancel, onSkipTrack, onUnskipTrack, onReview, onReIdentify, onAdvance, onEject, onReportBug, onOpenSettings, onIdentify, identifyLabel, onRetryFromStaging }, ref) => {
+  ({ disc, onCancel, onSkipTrack, onUnskipTrack, onStopTrack, onReview, onReIdentify, onAdvance, onEject, onReportBug, onOpenSettings, onIdentify, identifyLabel, onRetryFromStaging }, ref) => {
     const [isHovered, setIsHovered] = React.useState(false);
     const recovery = useJobRecovery(disc.state === "error" && onRetryFromStaging ? disc.id : null);
     const posterUrl = usePosterImage(disc.id, disc.title);
@@ -809,7 +814,7 @@ const DiscCardComponent = React.forwardRef<HTMLDivElement, DiscCardProps>(
                       color={sv.yellow}
                     />
                   </div>
-                  <TrackGrid tracks={disc.tracks} onSkipTrack={onSkipTrack} onUnskipTrack={onUnskipTrack} />
+                  <TrackGrid tracks={disc.tracks} onSkipTrack={onSkipTrack} onUnskipTrack={onUnskipTrack} onStopTrack={onStopTrack} />
                 </div>
               )}
 
