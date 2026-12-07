@@ -4,6 +4,12 @@ All notable changes to Engram will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- The resolution badge (4K, 1080p, 480p) now appears on tracks. MakeMKV 2.0 reports the frame
+  size on a title's video stream, where Engram did not look for it, so the badge was missing
+  and the movie review list showed every title's resolution as "Unknown".
+
 ## [0.46.2] - 2026-12-05
 
 _Highlights: the MakeMKV Flatpak works on Linux, TheDiscDB episode names stay right when ripping from a backup, an audio match that contradicts TheDiscDB goes to review instead of being filed, the dashboard fits phones held upright, and naming formats no longer leave a stray hyphen._
