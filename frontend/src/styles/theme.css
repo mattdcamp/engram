@@ -689,3 +689,28 @@ html[data-sv-plain] * {
     flex: 1;
   }
 }
+
+/* ── Dashboard on phones ───────────────────────────────────────────────────
+   Below 768px only; from there up nothing here applies. The components style
+   themselves inline, which is why these rules need !important. */
+@media (max-width: 767px) {
+  /* SKIP, UN-SKIP and STOP on a track are 16px tall, too small to hit with a
+     thumb without catching the row next to it. */
+  .sv-track-action {
+    min-height: 36px;
+    min-width: 64px;
+    padding: 0 12px !important;
+    font-size: 11px !important;
+  }
+  /* The disc's name is what tells two cards apart at a glance. Two lines of
+     it, a little smaller, instead of one line cut off after a dozen letters. */
+  [data-testid="sv-job-title"] {
+    font-size: 21px !important;
+    line-height: 1.2;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}

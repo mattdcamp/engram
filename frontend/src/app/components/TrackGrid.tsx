@@ -42,6 +42,7 @@ function StopTrackButton({ track, onStop }: { track: Track; onStop: (titleId: nu
   return (
     <button
       type="button"
+      className="sv-track-action"
       data-testid={`stop-track-${track.id}`}
       data-armed={armed ? "true" : "false"}
       aria-label={
@@ -369,6 +370,7 @@ export const TrackGrid = React.memo(function TrackGrid({ tracks, conflictStatus,
                   {onSkipTrack && track.state === "pending" && (
                     <button
                       type="button"
+                      className="sv-track-action"
                       data-testid={`skip-track-${track.id}`}
                       aria-label={`Skip track ${track.title}`}
                       title="Skip this track (don't rip it)"
@@ -398,6 +400,7 @@ export const TrackGrid = React.memo(function TrackGrid({ tracks, conflictStatus,
                   {onUnskipTrack && track.state === "skipped" && !track.stoppedMidRip && (
                     <button
                       type="button"
+                      className="sv-track-action"
                       data-testid={`unskip-track-${track.id}`}
                       aria-label={`Un-skip track ${track.title}`}
                       title="Un-skip (rip this track after all)"
