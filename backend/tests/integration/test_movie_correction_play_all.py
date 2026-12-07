@@ -7,6 +7,7 @@ extra). Correcting the job to a movie kept that tag, so:
 
 * ``any_title_ripped`` read the COMPLETED title as ripped, the correction resumed
   as "resolve_movie" on a disc that was never ripped, and Start rip was refused;
+  the same reading sent a TV answer to matching with nothing ripped;
 * feature resolution saw only titles 1-4 ("longest 50 min", file as extras);
 * the review page hid the feature as a settled extra, with no way back.
 """
@@ -19,7 +20,13 @@ from sqlalchemy import select, text
 
 from app.database import async_session, init_db
 from app.models import DiscJob, JobState
-from app.models.disc_job import ContentType, DiscTitle, TitleState, any_title_ripped
+from app.models.disc_job import (
+    ContentType,
+    DiscTitle,
+    TitleState,
+    any_title_ripped,
+    start_rip_refusal,
+)
 from app.services.identification_coordinator import (
     PLAY_ALL_REASON,
     IdentificationCoordinator,
@@ -98,10 +105,31 @@ def _coordinator() -> IdentificationCoordinator:
 
 
 @pytest.mark.asyncio
-async def test_play_all_tag_reads_as_ripped_before_any_rip():
-    """The precondition: the settled Play All title alone makes the disc look ripped."""
+async def test_play_all_tag_alone_does_not_read_as_ripped():
+    """Set aside before the rip, the Play All title is COMPLETED but was never ripped."""
     job_id = await _tv_identified_job()
-    assert any_title_ripped(await _titles(job_id))
+    titles = await _titles(job_id)
+
+    assert not any_title_ripped(titles)
+    async with async_session() as session:
+        job = await session.get(DiscJob, job_id)
+    assert start_rip_refusal(job, titles) is None
+
+
+@pytest.mark.asyncio
+async def test_play_all_title_with_a_file_reads_as_ripped():
+    """The tag only excuses a title MakeMKV never produced."""
+    job_id = await _tv_identified_job()
+    async with async_session() as session:
+        feature = (await _titles(job_id))[0]
+        feature.output_filename = "/staging/x/Thunderball_t00.mkv"
+        session.add(feature)
+        await session.commit()
+        job = await session.get(DiscJob, job_id)
+    titles = await _titles(job_id)
+
+    assert any_title_ripped(titles)
+    assert start_rip_refusal(job, titles) is not None
 
 
 @pytest.mark.asyncio
@@ -143,7 +171,7 @@ async def test_set_name_as_movie_restores_play_all_title_and_rips():
 async def test_tv_answer_keeps_play_all_tag():
     job_id = await _tv_identified_job()
 
-    await _coordinator().re_identify(job_id, "Thunderball", "tv", season=1, tmdb_id=1)
+    result = await _coordinator().re_identify(job_id, "Thunderball", "tv", season=1, tmdb_id=1)
 
     feature = (await _titles(job_id))[0]
     assert (feature.is_selected, feature.is_extra, feature.state) == (
@@ -151,6 +179,25 @@ async def test_tv_answer_keeps_play_all_tag():
         True,
         TitleState.COMPLETED,
     )
+    # Nothing was ripped, so the answer starts the rip instead of matching files
+    # that do not exist.
+    assert result["has_ripped"] is False
+    assert result["resume_action"] == "start_rip"
+    async with async_session() as session:
+        assert (await session.get(DiscJob, job_id)).state == JobState.RIPPING
+
+
+@pytest.mark.asyncio
+async def test_set_name_as_tv_before_the_rip_starts_the_rip():
+    job_id = await _tv_identified_job()
+
+    # The bare coordinator has no subtitle downloader to hand the prefetch to.
+    with patch.object(IdentificationCoordinator, "_start_tv_subtitle_prefetch", new=AsyncMock()):
+        result = await _coordinator().set_name_and_resume(job_id, "Thunderball", "tv", season=1)
+
+    assert result["resume_action"] == "start_rip"
+    async with async_session() as session:
+        assert (await session.get(DiscJob, job_id)).state == JobState.RIPPING
 
 
 @pytest.mark.asyncio

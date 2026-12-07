@@ -36,7 +36,14 @@ from app.core.tmdb_classifier import (
 )
 from app.database import async_session
 from app.models import DiscJob, JobState
-from app.models.disc_job import ContentType, DiscTitle, TitleState, any_title_ripped
+from app.models.disc_job import (
+    PLAY_ALL_REASON,
+    ContentType,
+    DiscTitle,
+    TitleState,
+    any_title_ripped,
+    is_unripped_play_all,
+)
 from app.services.event_broadcaster import EventBroadcaster
 from app.services.identity_prompts import (
     IdentityResumeResult,
@@ -58,8 +65,6 @@ logger = logging.getLogger(__name__)
 # substring) can't drift between the two sites. job_manager imports it; the
 # import goes this direction because job_manager already imports this module.
 NO_TITLE_REVIEW_REASON = "Could not determine title. Please enter the title to continue."
-# match_details reason on a title the TV pass settled as a Play All concatenation.
-PLAY_ALL_REASON = "Play All concatenation title"
 
 # Permissive title-selection floor for identity-unknown discs (walk-away B2):
 # anything >= 15 minutes could plausibly be an episode or a feature.
@@ -245,16 +250,7 @@ async def _disc_already_ripped(session, job) -> bool:
 
 def _is_unripped_play_all(title: DiscTitle) -> bool:
     """A title the TV pass settled as a Play All concatenation, never ripped."""
-    if title.state != TitleState.COMPLETED or title.output_filename or title.organized_to:
-        return False
-    try:
-        details = json.loads(title.match_details or "{}")
-    except (ValueError, TypeError):
-        logger.debug(
-            f"Title {title.id}: unreadable match_details, not a Play All tag", exc_info=True
-        )
-        return False
-    return isinstance(details, dict) and details.get("reason") == PLAY_ALL_REASON
+    return is_unripped_play_all(title)
 
 
 async def _restore_play_all_titles(session, job) -> list[DiscTitle]:

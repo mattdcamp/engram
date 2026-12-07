@@ -38,6 +38,11 @@ All notable changes to Engram will be documented in this file.
   running. The total was fixed when ripping began, so skipping queued tracks left the ETA
   counting bytes that were never going to be written: a 97 GB rip with three more tracks
   skipped by hand showed 30% when it was 61% done.
+- A TV disc with a "Play All" title that was waiting before its rip could not be started. The
+  Play All title is set aside during the scan, and it was then read as a ripped track: **Start
+  rip** was hidden and refused ("This disc has already been ripped"), and answering the name or
+  season prompt for the show went to episode matching with nothing ripped. Such a title now
+  counts as not ripped until it has a file.
 
 ## [0.46.2] - 2026-12-05
 

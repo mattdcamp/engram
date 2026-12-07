@@ -25,6 +25,42 @@ describe('canStartRip (#710)', () => {
     },
   );
 
+  describe('a Play All title set aside before the rip', () => {
+    const playAll = {
+      state: 'completed' as TitleState,
+      output_filename: null,
+      match_details: JSON.stringify({ reason: 'Play All concatenation title' }),
+    };
+
+    it('does not count as ripped', () => {
+      expect(canStartRip(noBackup, [t('pending'), playAll])).toBe(true);
+    });
+
+    it('counts as ripped once it has a file', () => {
+      expect(canStartRip(noBackup, [t('pending'), { ...playAll, output_filename: 'a.mkv' }])).toBe(
+        false,
+      );
+    });
+
+    it('counts as ripped once it was filed', () => {
+      expect(canStartRip(noBackup, [t('pending'), { ...playAll, organized_to: '/tv/a.mkv' }])).toBe(
+        false,
+      );
+    });
+
+    it('is not mistaken for any other completed title', () => {
+      expect(
+        canStartRip(noBackup, [
+          t('pending'),
+          { ...playAll, match_details: JSON.stringify({ reason: 'Extra' }) },
+        ]),
+      ).toBe(false);
+      expect(canStartRip(noBackup, [t('pending'), { ...playAll, match_details: 'not json' }])).toBe(
+        false,
+      );
+    });
+  });
+
   it('hides Start rip after a completed backup released the drive', () => {
     expect(canStartRip({ backup_status: 'completed' }, [t('pending')])).toBe(false);
   });

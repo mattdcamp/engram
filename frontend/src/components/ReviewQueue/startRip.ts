@@ -5,19 +5,42 @@ import type { DiscTitle, Job, TitleState } from '../../types';
 // agree or the header offers a button that can only fail.
 const PRE_RIP_STATES: ReadonlySet<TitleState> = new Set<TitleState>(['pending', 'skipped']);
 
+// Mirrors PLAY_ALL_REASON in backend/app/models/disc_job.py.
+const PLAY_ALL_REASON = 'Play All concatenation title';
+
+type RipTitle = Pick<DiscTitle, 'state'> &
+  Partial<Pick<DiscTitle, 'output_filename' | 'organized_to' | 'match_details'>>;
+
+/** A title the TV pass set aside as a Play All concatenation before the rip:
+ *  completed, yet never ripped. Mirrors is_unripped_play_all on the backend. */
+function isUnrippedPlayAll(t: RipTitle): boolean {
+  if (t.state !== 'completed' || t.output_filename || t.organized_to) return false;
+  let details: unknown = t.match_details;
+  if (typeof details === 'string') {
+    try {
+      details = JSON.parse(details);
+    } catch {
+      return false;
+    }
+  }
+  return (
+    typeof details === 'object' &&
+    details !== null &&
+    (details as { reason?: unknown }).reason === PLAY_ALL_REASON
+  );
+}
+
 /** True when the disc has not left the drive yet, so a full rip is the right
  *  action (pre-rip review: name prompt, unclear movie vs TV). A post-rip review
  *  (low-confidence match, file conflict) must not offer it: the disc is usually
  *  ejected, and partially ripped tracks have per-title re-rip instead (#710).
  *  Deselected titles count too, because movie extras are deselected after they
- *  are ripped. A completed backup also released the drive, even when every
- *  title is still pending. */
-export function canStartRip(
-  job: Pick<Job, 'backup_status'>,
-  titles: Pick<DiscTitle, 'state'>[],
-): boolean {
+ *  are ripped. A Play All title set aside before the rip does not: it is
+ *  completed without having been ripped. A completed backup also released the
+ *  drive, even when every title is still pending. */
+export function canStartRip(job: Pick<Job, 'backup_status'>, titles: RipTitle[]): boolean {
   if (job.backup_status === 'completed') return false;
-  return titles.every((t) => PRE_RIP_STATES.has(t.state));
+  return titles.every((t) => PRE_RIP_STATES.has(t.state) || isUnrippedPlayAll(t));
 }
 
 /** The user-facing message from a failed /start response: FastAPI's `detail`

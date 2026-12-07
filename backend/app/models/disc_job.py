@@ -51,6 +51,29 @@ class TitleState(StrEnum):
 # Title states that mean "MakeMKV has not touched this track yet".
 _PRE_RIP_TITLE_STATES = frozenset({TitleState.PENDING, TitleState.SKIPPED})
 
+# match_details reason on a title the TV pass settled as a Play All concatenation.
+PLAY_ALL_REASON = "Play All concatenation title"
+
+
+def is_unripped_play_all(title: "DiscTitle") -> bool:
+    """A title the TV pass settled as a Play All concatenation, never ripped.
+
+    Identification sets such a title aside before the rip (deselected,
+    COMPLETED, extra), so COMPLETED alone does not mean MakeMKV produced it.
+    """
+    if title.state != TitleState.COMPLETED or title.output_filename or title.organized_to:
+        return False
+    try:
+        details = json.loads(title.match_details or "{}")
+    except (ValueError, TypeError):
+        return False
+    return isinstance(details, dict) and details.get("reason") == PLAY_ALL_REASON
+
+
+def _untouched_by_rip(title: "DiscTitle") -> bool:
+    """MakeMKV has not touched this title: still to rip, skipped, or set aside."""
+    return title.state in _PRE_RIP_TITLE_STATES or is_unripped_play_all(title)
+
 
 def any_title_ripped(titles: Iterable["DiscTitle"]) -> bool:
     """Whether MakeMKV has produced any of these titles, filed or not.
@@ -62,10 +85,11 @@ def any_title_ripped(titles: Iterable["DiscTitle"]) -> bool:
     the same rule ``start_rip_refusal`` applies: a resume must not start a
     second full rip that the Start rip button would refuse. Such a job recovers
     through per-title re-rip.
+
+    A Play All title set aside before the rip is COMPLETED without ever being
+    ripped, and does not count (see ``is_unripped_play_all``).
     """
-    return any(
-        t.state not in _PRE_RIP_TITLE_STATES or t.output_filename or t.organized_to for t in titles
-    )
+    return any(not _untouched_by_rip(t) or t.output_filename or t.organized_to for t in titles)
 
 
 def start_rip_refusal(job: "DiscJob", titles: Iterable["DiscTitle"]) -> str | None:
@@ -82,12 +106,13 @@ def start_rip_refusal(job: "DiscJob", titles: Iterable["DiscTitle"]) -> str | No
     - Any title has left PENDING/SKIPPED: the disc was ripped. Partially
       ripped jobs recover through per-title re-rip instead. Deselected titles
       count too: movie extras are deselected AFTER they are ripped, and before
-      a rip a deselected title is only ever PENDING or SKIPPED anyway.
+      a rip a deselected title is only ever PENDING or SKIPPED anyway, or a
+      Play All title the TV pass set aside, which is not a ripped one.
     - A completed backup: the drive was released when the copy finished, even
       though every title can still be PENDING (an unreconcilable backup
       re-scan parks here before any rip).
     """
-    if any(t.state not in _PRE_RIP_TITLE_STATES for t in titles):
+    if any(not _untouched_by_rip(t) for t in titles):
         return (
             "This disc has already been ripped, so it cannot be started again. "
             "Finish the review, or re-rip individual tracks instead."
