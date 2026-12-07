@@ -44,7 +44,7 @@ export function SvPanel({
   };
 
   return (
-    <div data-testid={testid} className={className} style={composed}>
+    <div data-testid={testid} data-sv-surface="" className={className} style={composed}>
       {!hideCorners && <SvCorners color={sv.lineHi} />}
       {children}
     </div>

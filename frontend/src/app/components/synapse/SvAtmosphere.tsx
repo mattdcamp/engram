@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { sv } from "./tokens";
 import { SvRipAnimation } from "./SvRipAnimation";
+import { useDisplayPreference } from "../../hooks/useDisplayPreference";
 
 interface Props {
   children: ReactNode;
@@ -23,6 +24,10 @@ interface Props {
  *
  * Always-on per the design handoff — no settings toggle in production.
  * Children sit on z-index 1 so they're above all atmosphere layers.
+ *
+ * The one exception is the "plain interface" display preference (off by
+ * default): with it on, only the solid base is drawn, with no haze, scanlines,
+ * grain, vignette or rip animation.
  */
 export function SvAtmosphere({
   children,
@@ -31,6 +36,8 @@ export function SvAtmosphere({
   className,
   style,
 }: Props) {
+  const [plain] = useDisplayPreference("plainInterface");
+
   const root: CSSProperties = {
     position: "relative",
     minHeight: "100vh",
@@ -91,9 +98,17 @@ export function SvAtmosphere({
     isolation: "isolate",
   };
 
+  if (plain) {
+    return (
+      <div className={className} style={root} data-testid="sv-atmosphere" data-plain="">
+        <div style={content}>{children}</div>
+      </div>
+    );
+  }
+
   return (
     <div className={className} style={root} data-testid="sv-atmosphere">
-      <div style={haze} />
+      <div style={haze} data-testid="sv-haze" />
       {scanlines && <div style={scanlineLayer} data-testid="sv-scanlines" />}
       {/* Inline SVG grain — feTurbulence, blends overlay */}
       <svg style={grain} aria-hidden="true">

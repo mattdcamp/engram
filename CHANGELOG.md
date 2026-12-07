@@ -36,6 +36,10 @@ All notable changes to Engram will be documented in this file.
   is skipped. Taking the disc out cancels the waiting job. Answering a name or season question
   on a waiting disc starts the rip, as it always did. Imports and staged folders are never
   held.
+- **Plain interface** (Settings → Preferences, off by default, saved per browser). Turns the panels
+  and the top, status and page bars solid, removes the blur behind them and the glow around them,
+  drops the background texture and the rip animation, and hides the dashboard side panel, whose
+  speed, ETA and per-track progress each disc's card already shows. With it off, nothing changes.
 
 ### Fixed
 

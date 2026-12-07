@@ -2771,6 +2771,13 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                             rip. Saved in this browser only, and takes effect immediately.
                         </DisplayPreferenceSetting>
 
+                        <DisplayPreferenceSetting name="plainInterface" title="Plain interface">
+                            Solid panels and bars, with no background texture, glow layers or
+                            rip animation, and no side panel on the dashboard: each disc&apos;s card
+                            already shows its speed, ETA and per-track progress. Saved in this
+                            browser only, and takes effect immediately.
+                        </DisplayPreferenceSetting>
+
                             </div>
                         </details>
 

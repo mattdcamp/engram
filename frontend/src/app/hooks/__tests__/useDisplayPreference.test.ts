@@ -1,6 +1,11 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readDisplayPreference, useDisplayPreference } from "../useDisplayPreference";
+import {
+    PLAIN_INTERFACE_ATTRIBUTE,
+    readDisplayPreference,
+    useDisplayPreference,
+    usePlainInterfaceRoot,
+} from "../useDisplayPreference";
 
 describe("useDisplayPreference", () => {
     beforeEach(() => {
@@ -50,5 +55,38 @@ describe("useDisplayPreference", () => {
         expect(result.current[0]).toBe(true);
         expect(readDisplayPreference("trackDetails")).toBe(true);
         act(() => result.current[1](false));
+    });
+});
+
+describe("usePlainInterfaceRoot", () => {
+    beforeEach(() => {
+        localStorage.clear();
+        document.documentElement.removeAttribute(PLAIN_INTERFACE_ATTRIBUTE);
+    });
+
+    it("leaves <html> alone until the plain interface is turned on", () => {
+        renderHook(() => usePlainInterfaceRoot());
+        expect(document.documentElement.hasAttribute(PLAIN_INTERFACE_ATTRIBUTE)).toBe(false);
+    });
+
+    it("marks <html> while the plain interface is on, and follows the setting", () => {
+        const setting = renderHook(() => useDisplayPreference("plainInterface"));
+        const root = renderHook(() => usePlainInterfaceRoot());
+
+        act(() => setting.result.current[1](true));
+        expect(document.documentElement.hasAttribute(PLAIN_INTERFACE_ATTRIBUTE)).toBe(true);
+
+        act(() => setting.result.current[1](false));
+        expect(document.documentElement.hasAttribute(PLAIN_INTERFACE_ATTRIBUTE)).toBe(false);
+
+        act(() => setting.result.current[1](true));
+        root.unmount();
+        expect(document.documentElement.hasAttribute(PLAIN_INTERFACE_ATTRIBUTE)).toBe(false);
+    });
+
+    it("is on from the first render when it was chosen on an earlier visit", () => {
+        localStorage.setItem("engram:display:plainInterface", "true");
+        renderHook(() => usePlainInterfaceRoot());
+        expect(document.documentElement.hasAttribute(PLAIN_INTERFACE_ATTRIBUTE)).toBe(true);
     });
 });

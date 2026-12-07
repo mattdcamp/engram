@@ -13,6 +13,7 @@ import { useNotifications } from "./hooks/useNotifications";
 import { useUpdateSuccessToast } from "./hooks/useUpdateSuccessToast";
 import { useWhatsNewModal } from "./hooks/useWhatsNewModal";
 import { useBackgroundEffectsEnabled } from "./hooks/useBackgroundEffectsEnabled";
+import { useDisplayPreference, usePlainInterfaceRoot } from "./hooks/useDisplayPreference";
 import ReviewQueue from "../components/ReviewQueue";
 import ConfigWizard from "../components/ConfigWizard";
 import NamePromptModal from "../components/NamePromptModal";
@@ -325,7 +326,11 @@ function MainDashboard() {
   }, [jobs.length, DEV_MODE]);
   const firstRun = jobs.length === 0 && hasJobHistory === false;
 
-  const showSideRail = filteredDiscs.length > 0 && viewMode === "expanded" && railFits;
+  // The side panel repeats what each disc's card already says (speed, ETA,
+  // per-track progress), so the plain interface leaves it out.
+  const [plainInterface] = useDisplayPreference("plainInterface");
+  const showSideRail =
+    filteredDiscs.length > 0 && viewMode === "expanded" && railFits && !plainInterface;
   const [backgroundEffectsEnabled] = useBackgroundEffectsEnabled();
 
   const reviewJobs = jobs.filter((j) => j.state === 'review_needed');
@@ -1080,6 +1085,7 @@ function ModalScrim({ children }: { children: React.ReactNode }) {
 }
 
 function App() {
+  usePlainInterfaceRoot();
   return (
     <Routes>
       <Route path={ROUTES.HOME} element={<MainDashboard />} />

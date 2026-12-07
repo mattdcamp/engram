@@ -257,6 +257,7 @@ describe('ConfigWizard — background pre-transcription toggles', () => {
 // never part of the settings save.
 describe.each([
     [/track details/i, 'engram:display:trackDetails'],
+    [/plain interface/i, 'engram:display:plainInterface'],
 ])('ConfigWizard — display preference %s', (label, storageKey) => {
     it('is off by default and is stored in this browser without an API call', async () => {
         render(<ConfigWizard {...noop} isOnboarding={false} />);

@@ -456,3 +456,37 @@
     height: 144px;
   }
 }
+
+/* ── Plain interface ───────────────────────────────────────────────────────
+   A per-browser display preference, off by default (Settings → Preferences).
+   On, <html> carries data-sv-plain (usePlainInterfaceRoot) and the surfaces
+   below turn solid: nothing shows through a panel or a sticky bar, and nothing
+   is blurred behind one. The components keep their own inline styles, which is
+   why these rules need !important. The background layers and the dashboard
+   side panel are left out in the components themselves (SvAtmosphere, App). */
+html[data-sv-plain] [data-sv-surface],
+html[data-sv-plain] [data-testid="sv-topbar"],
+html[data-sv-plain] [data-testid="sv-statusbar"],
+html[data-sv-plain] [data-testid="sv-page-header"] {
+  background: #0a0e18 !important; /* sv.bg1 */
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-sv-plain] [data-sv-surface="raised"],
+html[data-sv-plain] [data-testid="auto-skip-note"] {
+  background: #121827 !important; /* sv.bg2 */
+}
+html[data-sv-plain] [data-testid="sv-page-header"] {
+  box-shadow: none !important;
+}
+html[data-sv-plain] [data-testid="sv-disc-insert-panel"] {
+  background: #0a0e18 !important; /* sv.bg1 */
+}
+html[data-sv-plain] [data-sv-surface] {
+  box-shadow: none !important;
+}
+/* Dialog scrims keep their dimming but stop blurring what is behind them. */
+html[data-sv-plain] * {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}

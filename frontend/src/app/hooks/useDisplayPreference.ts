@@ -4,8 +4,10 @@ import { useCallback, useEffect, useState } from "react";
  * Optional display choices, each off until someone turns it on:
  *   - trackDetails: size, chapter count and source playlist or clip on a
  *     track that has not been ripped yet.
+ *   - plainInterface: solid panels and bars, no background texture or
+ *     animation, no dashboard side panel (see usePlainInterfaceRoot).
  */
-export type DisplayPreference = "trackDetails";
+export type DisplayPreference = "trackDetails" | "plainInterface";
 
 const STORAGE_PREFIX = "engram:display:";
 // Fired on `window` when a preference changes, so every mounted reader in the
@@ -53,4 +55,21 @@ export function useDisplayPreference(name: DisplayPreference): [boolean, (enable
   );
 
   return [enabled, setEnabled];
+}
+
+/** Attribute on <html> while the plain interface is on. theme.css keys its
+ *  plain-interface rules on it, so they reach every page and dialog. */
+export const PLAIN_INTERFACE_ATTRIBUTE = "data-sv-plain";
+
+/**
+ * Mirror the plainInterface preference onto <html>. Mount once, at the root of
+ * the app. Components whose markup changes (not only their colours) read the
+ * preference themselves with useDisplayPreference.
+ */
+export function usePlainInterfaceRoot(): void {
+  const [plain] = useDisplayPreference("plainInterface");
+  useEffect(() => {
+    document.documentElement.toggleAttribute(PLAIN_INTERFACE_ATTRIBUTE, plain);
+    return () => document.documentElement.removeAttribute(PLAIN_INTERFACE_ATTRIBUTE);
+  }, [plain]);
 }

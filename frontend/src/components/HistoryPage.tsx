@@ -468,6 +468,7 @@ function JobDetailPanel({
     >
       {/* Panel header — sticky, mirrors SvPageHeader vocabulary */}
       <div
+        data-sv-surface=""
         style={{
           position: "sticky",
           top: 0,
