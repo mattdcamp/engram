@@ -32,7 +32,7 @@ import { ReviewReasonNotice } from './ReviewQueue/ReviewReasonNotice';
 import { MovieConflictNotice, type ConflictResolution } from './ReviewQueue/MovieConflictNotice';
 import { PlayerControls } from './ReviewQueue/PlayerControls';
 import { SubtitleUploadModal } from './ReviewQueue/SubtitleUploadModal';
-import { InspectorPlacement, ReviewActions } from './ReviewQueue/phoneLayout';
+import { DockOnPhone, InspectorPlacement } from './ReviewQueue/phoneLayout';
 import { useReviewIsWide } from './ReviewQueue/useReviewIsWide';
 import { isLocalProvider } from '../utils/localModels';
 
@@ -222,12 +222,13 @@ function ReviewQueue() {
     const [tmdbConfigured, setTmdbConfigured] = useState<boolean | null>(null);
     const [identifyError, setIdentifyError] = useState<string | null>(null);
     const [showShortcuts, setShowShortcuts] = useState(false);
-    // Phone layout (below 768px): the inspector opens under the selected title
-    // and the header's actions dock to the bottom of the screen. Each is moved
-    // into an element that only exists in that layout.
+    // Phone layout (below 768px): the inspector opens under the selected title,
+    // and the header's actions and the bulk selection bar dock to the bottom of
+    // the screen. Each is moved into an element that only exists in that layout.
     const isWide = useReviewIsWide();
     const [inspectorSlot, setInspectorSlot] = useState<HTMLElement | null>(null);
     const [actionBar, setActionBar] = useState<HTMLElement | null>(null);
+    const [bulkBar, setBulkBar] = useState<HTMLElement | null>(null);
     // Set when a shortcut moved the selection, so focus follows it to the row
     // (a click already has focus where it needs to be).
     const focusRowRef = useRef(false);
@@ -1194,7 +1195,7 @@ function ReviewQueue() {
                 onBack={() => navigate('/')}
                 maxWidth={sv.layoutMaxWidth}
                 right={identityGated ? undefined : (
-                    <ReviewActions host={isWide ? undefined : actionBar}>
+                    <DockOnPhone host={isWide ? undefined : actionBar}>
                         {/* No keyboard on a phone, so no shortcuts button there. */}
                         <span className="hidden md:contents">
                         <HeaderButton
@@ -1244,7 +1245,7 @@ function ReviewQueue() {
                         >
                             {isRematching ? 'Re-matching…' : 'Re-match all'}
                         </HeaderButton>
-                    </ReviewActions>
+                    </DockOnPhone>
                 )}
             />
 
@@ -1445,6 +1446,7 @@ function ReviewQueue() {
                             selection is active. Staged actions update coverage live;
                             commit with the header Save. */}
                         {bulkCount > 0 && (
+                            <DockOnPhone host={isWide ? undefined : bulkBar}>
                             <div
                                 style={{
                                     display: 'flex',
@@ -1493,6 +1495,7 @@ function ReviewQueue() {
                                     Clear
                                 </SvActionButton>
                             </div>
+                            </DockOnPhone>
                         )}
 
                         <TitleList
@@ -1593,8 +1596,13 @@ function ReviewQueue() {
                 </div>
                 </>)}
             </div>
-            {/* Phone layout: where the header's actions go (see ReviewActions). */}
-            {!isWide && <div ref={setActionBar} className="sv-review-actionbar" data-testid="review-actionbar" />}
+            {/* Phone layout: the dock at the bottom of the screen (see DockOnPhone). */}
+            {!isWide && !identityGated && (
+                <div className="sv-review-dock" data-testid="review-dock">
+                    <div ref={setBulkBar} className="sv-review-dock-bulk" data-testid="review-dock-bulk" />
+                    <div ref={setActionBar} className="sv-review-actionbar" data-testid="review-actionbar" />
+                </div>
+            )}
             {showShortcuts && <ShortcutsOverlay onClose={() => setShowShortcuts(false)} />}
         </SvAtmosphere>
     );

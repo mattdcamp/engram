@@ -1,15 +1,15 @@
 import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { InspectorPlacement, ReviewActions } from './phoneLayout';
+import { DockOnPhone, InspectorPlacement } from './phoneLayout';
 
-describe('ReviewActions', () => {
+describe('DockOnPhone', () => {
     it('renders in place in the wide layout', () => {
         render(
             <div data-testid="header">
-                <ReviewActions host={undefined}>
+                <DockOnPhone host={undefined}>
                     <button>Save</button>
-                </ReviewActions>
+                </DockOnPhone>
             </div>,
         );
         expect(screen.getByTestId('header')).toContainElement(screen.getByRole('button', { name: 'Save' }));
@@ -20,9 +20,9 @@ describe('ReviewActions', () => {
         document.body.appendChild(bar);
         render(
             <div data-testid="header">
-                <ReviewActions host={bar}>
+                <DockOnPhone host={bar}>
                     <button>Save</button>
-                </ReviewActions>
+                </DockOnPhone>
             </div>,
         );
         expect(bar).toContainElement(screen.getByRole('button', { name: 'Save' }));
@@ -32,9 +32,9 @@ describe('ReviewActions', () => {
 
     it('renders nothing until the docked bar exists', () => {
         render(
-            <ReviewActions host={null}>
+            <DockOnPhone host={null}>
                 <button>Save</button>
-            </ReviewActions>,
+            </DockOnPhone>,
         );
         expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
     });

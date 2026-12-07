@@ -70,8 +70,8 @@ All notable changes to Engram will be documented in this file.
 - The review pages now work on a phone. Below 768px wide the title list and the inspector no longer
   sit side by side: tapping a title opens its inspector right under that row. Save, Process, Start
   rip and Re-match all dock to the bottom of the screen instead of running off the right edge of the
-  header, the page title is visible again, and the movie version picker stacks its details, edition
-  field and buttons. Buttons and checkboxes are finger-sized there, and the episode pickers no
+  header, and so does the bulk-selection bar once rows are checked. The page title is visible again,
+  and the movie version picker stacks its details, edition field and buttons. Buttons and checkboxes are finger-sized there, and the episode pickers no
   longer make iOS zoom the page when tapped. From 768px up the pages are unchanged.
 
 ## [0.46.2] - 2026-12-05

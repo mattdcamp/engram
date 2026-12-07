@@ -7,13 +7,17 @@ import { createPortal } from 'react-dom';
  */
 
 /**
- * The page header's actions (Save, Process, Start rip, Re-match all).
+ * Something that docks to the bottom of the screen on a phone: the page
+ * header's actions (Save, Process, Start rip, Re-match all) and the bulk
+ * selection bar. In the wide layout they are out of reach of nothing; on a
+ * phone the header's row ran off the screen and the bulk bar appeared above a
+ * list the user had already scrolled past.
  *
- * `host` undefined: wide layout, rendered where they stand, in the header.
- * Otherwise they are rendered into `host`, the bar docked to the bottom of the
- * screen, and nothing is rendered until that bar has mounted.
+ * `host` undefined: wide layout, rendered where it stands.
+ * Otherwise it is rendered into `host`, a part of the dock, and nothing is
+ * rendered until the dock has mounted.
  */
-export function ReviewActions({
+export function DockOnPhone({
     host,
     children,
 }: {

@@ -84,7 +84,7 @@ describe('ReviewQueue on a wide screen', () => {
 
         expect(screen.queryByTestId('title-detail-slot')).not.toBeInTheDocument();
         expect(screen.queryByTestId('review-inline-inspector')).not.toBeInTheDocument();
-        expect(screen.queryByTestId('review-actionbar')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('review-dock')).not.toBeInTheDocument();
         const header = screen.getByTestId('sv-page-header');
         expect(within(header).getByRole('button', { name: /re-match all/i })).toBeInTheDocument();
         expect(within(header).getByRole('button', { name: /keyboard shortcuts/i })).toBeInTheDocument();
@@ -134,8 +134,26 @@ describe('ReviewQueue on a phone', () => {
         expect(screen.getAllByTestId('title-detail-slot')).toHaveLength(1);
         expect(row(1).parentElement).not.toContainElement(screen.getByTestId('review-inline-inspector'));
         expect(screen.getByText(/inspector — title #3/i)).toBeInTheDocument();
-        expect(scrollIntoView).toHaveBeenCalledTimes(1);
+        // Once the inspector is in place, not before: the page is too short to
+        // scroll the row to the top until then.
+        await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
         expect(scrollIntoView.mock.instances[0]).toBe(row(3));
+    });
+
+    it('docks the bulk selection bar above the page actions', async () => {
+        renderPage();
+        await screen.findByTestId('review-inline-inspector');
+        expect(screen.getByTestId('review-dock-bulk')).toBeEmptyDOMElement();
+
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Select title 2 for bulk actions' }));
+
+        const bulk = screen.getByTestId('review-dock-bulk');
+        await waitFor(() => expect(within(bulk).getByText('1 selected')).toBeInTheDocument());
+        expect(within(bulk).getByRole('button', { name: 'Mark as Extra' })).toBeInTheDocument();
+        expect(screen.getAllByText('1 selected')).toHaveLength(1);
+        // Checking a row is not picking it: the inspector and the screen stay put.
+        expect(row(1).parentElement).toContainElement(screen.getByTestId('review-inline-inspector'));
+        expect(scrollIntoView).not.toHaveBeenCalled();
     });
 
     it('docks the page actions to the bottom bar instead of the header', async () => {

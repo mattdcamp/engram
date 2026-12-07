@@ -496,8 +496,9 @@ html[data-sv-plain] * {
    inspector, and a row of actions in the page header. On a phone the header's
    buttons ran off the screen and the two columns crushed each other. Below
    768px the page is one column instead: the inspector opens under the selected
-   title (TitleList / InspectorPlacement) and the header's actions dock to the
-   bottom of the screen (ReviewActions). From 768px up none of the phone rules
+   title (TitleList / InspectorPlacement), and the header's actions and the
+   bulk selection bar dock to the bottom of the screen (DockOnPhone). From
+   768px up none of the phone rules
    apply and the pages are unchanged. The components style themselves inline,
    which is why these rules need !important. */
 .sv-review-split {
@@ -512,22 +513,34 @@ html[data-sv-plain] * {
   }
 }
 
-/* The docked actions. Only rendered in the phone layout. */
-.sv-review-actionbar {
+/* The dock: bulk selection bar (when rows are checked) over the page actions.
+   Only rendered in the phone layout. */
+.sv-review-dock {
   position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
   z-index: 40; /* over the page, under dialogs (50) */
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  flex-direction: column;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
   background: #0a0e18; /* sv.bg1 */
   border-top: 1px solid rgba(94, 234, 212, 0.24); /* sv.lineMid */
 }
+.sv-review-dock-bulk:empty,
 .sv-review-actionbar:empty {
   display: none;
+}
+.sv-review-dock-bulk > div {
+  margin: 0 !important;
+  border-width: 0 0 1px !important;
+  box-shadow: none !important;
+}
+.sv-review-actionbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
 }
 .sv-review-actionbar > button {
   flex: 1 1 auto;
@@ -557,22 +570,22 @@ html[data-sv-plain] * {
     white-space: normal !important;
   }
 
-  /* Room for the docked actions under the last row. */
+  /* Room for the dock under the last row, bulk bar included. */
   .sv-review-page {
-    padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)) !important;
+    padding-bottom: calc(190px + env(safe-area-inset-bottom, 0px)) !important;
   }
 
   /* Touch-sized controls. The small action buttons are 22px tall. */
-  .sv-review-page [data-testid="sv-action-button"] {
+  :is(.sv-review-page, .sv-review-dock) [data-testid="sv-action-button"] {
     white-space: nowrap;
   }
-  .sv-review-page [data-testid="sv-action-button"][data-size="sm"] {
+  :is(.sv-review-page, .sv-review-dock) [data-testid="sv-action-button"][data-size="sm"] {
     height: 36px !important;
     padding: 0 12px !important;
     font-size: 10.5px !important;
     letter-spacing: 0.12em !important;
   }
-  .sv-review-page [data-testid="sv-action-button"][data-size="md"] {
+  :is(.sv-review-page, .sv-review-dock) [data-testid="sv-action-button"][data-size="md"] {
     height: 40px !important;
   }
   /* iOS zooms the page when a field with text under 16px takes focus. */

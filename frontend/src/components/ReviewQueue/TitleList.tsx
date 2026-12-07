@@ -71,16 +71,22 @@ export function TitleList({
      */
     detailSlot?: (element: HTMLDivElement | null) => void;
 }) {
-    // Opening another title closes the inspector under the previous one, which
-    // can slide the row just tapped off the screen. Bring it back to the top.
-    const previousSelection = useRef(selectedTitleId);
+    // Phone layout. Opening another title closes the inspector under the
+    // previous one, which can slide the row just tapped off the screen, so bring
+    // it to the top with its inspector under it. Only for a row the user picked:
+    // the page choosing a title itself (on load, after a save) must not move the
+    // screen. Waits a frame because the inspector arrives in the slot one render
+    // after the row is selected, and the page is too short to scroll until then.
+    const tappedRow = useRef<number | null>(null);
     useEffect(() => {
-        const previous = previousSelection.current;
-        previousSelection.current = selectedTitleId;
-        if (!detailSlot || previous === null || selectedTitleId === null || previous === selectedTitleId) return;
-        document
-            .querySelector<HTMLElement>(`[data-title-row="${selectedTitleId}"]`)
-            ?.scrollIntoView?.({ block: 'start' });
+        if (!detailSlot || selectedTitleId === null || tappedRow.current !== selectedTitleId) return;
+        tappedRow.current = null;
+        const frame = requestAnimationFrame(() => {
+            document
+                .querySelector<HTMLElement>(`[data-title-row="${selectedTitleId}"]`)
+                ?.scrollIntoView?.({ block: 'start' });
+        });
+        return () => cancelAnimationFrame(frame);
     }, [detailSlot, selectedTitleId]);
 
     return (
@@ -142,7 +148,10 @@ export function TitleList({
                         </label>
                     <button
                         type="button"
-                        onClick={() => onSelect(title.id)}
+                        onClick={() => {
+                            if (!isActive) tappedRow.current = title.id;
+                            onSelect(title.id);
+                        }}
                         aria-pressed={isActive}
                         aria-current={isActive ? 'true' : undefined}
                         data-title-row={title.id}
