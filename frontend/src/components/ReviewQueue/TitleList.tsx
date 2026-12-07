@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import { IcoRetry } from '../../app/components/icons';
 import { SvBadge, sv } from '../../app/components/synapse';
 import type { DiscTitle } from '../../types';
@@ -52,6 +52,7 @@ export function TitleList({
     onSelect,
     selectedIds,
     onToggleSelect,
+    detailSlot,
 }: {
     titles: DiscTitle[];
     selectedTitleId: number | null;
@@ -63,7 +64,25 @@ export function TitleList({
     selectedIds: Set<number>;
     /** Toggle a row's bulk-selection. `shiftKey` extends a contiguous range. */
     onToggleSelect: (titleId: number, shiftKey: boolean) => void;
+    /**
+     * Phone layout only. When given, an empty element is rendered under the
+     * selected row and handed to this callback, so the page can show that
+     * title's inspector there instead of in a column beside the list.
+     */
+    detailSlot?: (element: HTMLDivElement | null) => void;
 }) {
+    // Opening another title closes the inspector under the previous one, which
+    // can slide the row just tapped off the screen. Bring it back to the top.
+    const previousSelection = useRef(selectedTitleId);
+    useEffect(() => {
+        const previous = previousSelection.current;
+        previousSelection.current = selectedTitleId;
+        if (!detailSlot || previous === null || selectedTitleId === null || previous === selectedTitleId) return;
+        document
+            .querySelector<HTMLElement>(`[data-title-row="${selectedTitleId}"]`)
+            ?.scrollIntoView?.({ block: 'start' });
+    }, [detailSlot, selectedTitleId]);
+
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {titles.map((title) => {
@@ -91,12 +110,15 @@ export function TitleList({
                             display: 'flex',
                             alignItems: 'stretch',
                             gap: 8,
+                            // Lets the inspector slot (phone layout) take a row of its own.
+                            flexWrap: detailSlot && isActive ? 'wrap' : undefined,
                             background: checked ? 'rgba(94,234,212,0.05)' : undefined,
                         }}
                     >
                         {/* Bulk-select checkbox — a sibling of the row button so
                             checking never opens the inspector. */}
                         <label
+                            className="sv-title-check"
                             style={{
                                 display: 'flex',
                                 alignItems: 'center',
@@ -124,6 +146,7 @@ export function TitleList({
                         aria-pressed={isActive}
                         aria-current={isActive ? 'true' : undefined}
                         data-title-row={title.id}
+                        className="sv-title-row"
                         style={{
                             position: 'relative',
                             display: 'flex',
@@ -152,7 +175,7 @@ export function TitleList({
                                 {formatDuration(title.duration_seconds)} · {formatSize(title.file_size_bytes)}
                             </div>
                         </div>
-                        <div style={{ ...truncate, maxWidth: 200, textAlign: 'right', fontFamily: sv.mono, fontSize: 11, color: assignment.color }}>
+                        <div className="sv-title-row-assignment" style={{ ...truncate, maxWidth: 200, textAlign: 'right', fontFamily: sv.mono, fontSize: 11, color: assignment.color }}>
                             {assignment.text}
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
@@ -191,6 +214,13 @@ export function TitleList({
                             )}
                         </div>
                     </button>
+                    {detailSlot && isActive && (
+                        <div
+                            ref={detailSlot}
+                            data-testid="title-detail-slot"
+                            style={{ flexBasis: '100%', minWidth: 0, marginTop: 4 }}
+                        />
+                    )}
                     </div>
                 );
             })}

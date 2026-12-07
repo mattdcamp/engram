@@ -32,6 +32,8 @@ import { ReviewReasonNotice } from './ReviewQueue/ReviewReasonNotice';
 import { MovieConflictNotice, type ConflictResolution } from './ReviewQueue/MovieConflictNotice';
 import { PlayerControls } from './ReviewQueue/PlayerControls';
 import { SubtitleUploadModal } from './ReviewQueue/SubtitleUploadModal';
+import { InspectorPlacement, ReviewActions } from './ReviewQueue/phoneLayout';
+import { useReviewIsWide } from './ReviewQueue/useReviewIsWide';
 import { isLocalProvider } from '../utils/localModels';
 
 /** Heading notice of the movie review, by `movieReviewNotice`. */
@@ -220,6 +222,12 @@ function ReviewQueue() {
     const [tmdbConfigured, setTmdbConfigured] = useState<boolean | null>(null);
     const [identifyError, setIdentifyError] = useState<string | null>(null);
     const [showShortcuts, setShowShortcuts] = useState(false);
+    // Phone layout (below 768px): the inspector opens under the selected title
+    // and the header's actions dock to the bottom of the screen. Each is moved
+    // into an element that only exists in that layout.
+    const isWide = useReviewIsWide();
+    const [inspectorSlot, setInspectorSlot] = useState<HTMLElement | null>(null);
+    const [actionBar, setActionBar] = useState<HTMLElement | null>(null);
     // Set when a shortcut moved the selection, so focus follows it to the row
     // (a click already has focus where it needs to be).
     const focusRowRef = useRef(false);
@@ -1032,7 +1040,7 @@ function ReviewQueue() {
                     SvAtmosphere's flex column (mx-auto alone shrink-wraps).
                     Caps at sv.reviewMovieMaxWidth (same token as the header). */}
                 <div
-                    className="w-full mx-auto px-6 py-8 relative z-0"
+                    className="sv-review-page w-full mx-auto px-4 sm:px-6 py-5 sm:py-8 relative z-0"
                     style={{ maxWidth: sv.reviewMovieMaxWidth }}
                 >
                     {error && <SvNotice tone="error">› ERROR: {error}</SvNotice>}
@@ -1080,9 +1088,9 @@ function ReviewQueue() {
                                             />
                                         ) : null;
                                     })()}
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
+                                    <div className="sv-movie-review-row" style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
                                         {/* Title info */}
-                                        <div style={{ flex: 1, minWidth: 0 }}>
+                                        <div className="sv-movie-review-info" style={{ flex: 1, minWidth: 0 }}>
                                             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
                                                 <SvBadge size="sm" tone={sv.inkDim} dot={false}>
                                                     #{title.title_index}
@@ -1104,6 +1112,7 @@ function ReviewQueue() {
                                                 )}
                                             </div>
                                             <div
+                                                className="sv-movie-review-meta"
                                                 style={{
                                                     ...monoLabelStyle,
                                                     display: 'flex',
@@ -1127,7 +1136,7 @@ function ReviewQueue() {
                                         {/* Edition input + Select: the feature's. A held
                                             extra is only kept or discarded (#773). */}
                                         {!isHeldMovieExtra(title) && (
-                                            <div style={{ width: 192 }}>
+                                            <div className="sv-movie-review-edition" style={{ width: 192 }}>
                                                 <SvTextInput
                                                     value={selectedEditions[title.id] || ''}
                                                     onChange={(v) => handleEditionChange(title.id, v)}
@@ -1139,7 +1148,7 @@ function ReviewQueue() {
                                         )}
 
                                         {/* Actions */}
-                                        <div style={{ display: 'flex', gap: 8 }}>
+                                        <div className="sv-movie-review-actions" style={{ display: 'flex', gap: 8 }}>
                                             {!isHeldMovieExtra(title) && (
                                                 <SvActionButton
                                                     tone="green"
@@ -1185,7 +1194,9 @@ function ReviewQueue() {
                 onBack={() => navigate('/')}
                 maxWidth={sv.layoutMaxWidth}
                 right={identityGated ? undefined : (
-                    <>
+                    <ReviewActions host={isWide ? undefined : actionBar}>
+                        {/* No keyboard on a phone, so no shortcuts button there. */}
+                        <span className="hidden md:contents">
                         <HeaderButton
                             color={sv.inkDim}
                             onClick={() => setShowShortcuts(true)}
@@ -1194,6 +1205,7 @@ function ReviewQueue() {
                         >
                             Keyboard shortcuts (?)
                         </HeaderButton>
+                        </span>
                         {canStartRip(job, titles) && (
                             <HeaderButton
                                 color={sv.cyan}
@@ -1232,14 +1244,14 @@ function ReviewQueue() {
                         >
                             {isRematching ? 'Re-matching…' : 'Re-match all'}
                         </HeaderButton>
-                    </>
+                    </ReviewActions>
                 )}
             />
 
             {/* Content — w-full so the max-width cap engages inside
                 SvAtmosphere's flex column (mx-auto alone shrink-wraps).
                 Shares sv.layoutMaxWidth (1600) with the header above. */}
-            <div className="w-full max-w-[1600px] mx-auto px-6 py-8 relative z-0 pb-24">
+            <div className="sv-review-page w-full max-w-[1600px] mx-auto px-4 sm:px-6 pt-5 sm:pt-8 relative z-0 pb-24">
                 {error && <SvNotice tone="error">› ERROR: {error}</SvNotice>}
                 {/* Subtitle failure and any other job error are independent now that
                     subtitle detail lives on its own field — both can surface. */}
@@ -1368,6 +1380,7 @@ function ReviewQueue() {
                         </div>
                         {missingRefCodes.length > 0 && (
                             <div
+                                className="sv-review-missing-ref"
                                 style={{
                                     marginBottom: 10,
                                     display: 'flex',
@@ -1405,15 +1418,11 @@ function ReviewQueue() {
                 )}
 
                 {/* List + inspector — the Inspector is the page's main
-                    workspace, so it takes the larger share of the row. */}
-                <div
-                    style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.4fr)',
-                        gap: 18,
-                        alignItems: 'start',
-                    }}
-                >
+                    workspace, so it takes the larger share of the row. The grid
+                    itself is in theme.css (.sv-review-split): two columns from
+                    768px, one below, where the inspector opens under the
+                    selected title instead. */}
+                <div className="sv-review-split">
                     {/* Left: title list */}
                     <div>
                         <div style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -1495,6 +1504,7 @@ function ReviewQueue() {
                             onSelect={setSelectedTitleId}
                             selectedIds={bulkSelectedIds}
                             onToggleSelect={handleBulkToggle}
+                            detailSlot={isWide ? undefined : setInspectorSlot}
                         />
 
                         {completedTitles.length > 0 && (
@@ -1536,7 +1546,7 @@ function ReviewQueue() {
                     </div>
 
                     {/* Right: inspector */}
-                    <div>
+                    <InspectorPlacement inline={!isWide && !!selectedTitle} slot={inspectorSlot}>
                         <div style={{ marginBottom: 12 }}>
                             <SvLabel>Inspector{selectedTitle ? ` — title #${selectedTitle.title_index}` : ''}</SvLabel>
                         </div>
@@ -1579,10 +1589,12 @@ function ReviewQueue() {
                                 </div>
                             </SvPanel>
                         )}
-                    </div>
+                    </InspectorPlacement>
                 </div>
                 </>)}
             </div>
+            {/* Phone layout: where the header's actions go (see ReviewActions). */}
+            {!isWide && <div ref={setActionBar} className="sv-review-actionbar" data-testid="review-actionbar" />}
             {showShortcuts && <ShortcutsOverlay onClose={() => setShowShortcuts(false)} />}
         </SvAtmosphere>
     );

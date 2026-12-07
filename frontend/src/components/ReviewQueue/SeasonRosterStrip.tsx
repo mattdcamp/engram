@@ -74,6 +74,7 @@ export function SeasonRosterStrip({
                     <div
                         key={ep.episode_code}
                         title={tooltip}
+                        className="sv-roster-chip"
                         style={{
                             position: 'relative',
                             flex: '1 1 78px',

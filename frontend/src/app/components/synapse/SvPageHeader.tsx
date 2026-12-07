@@ -62,7 +62,7 @@ export function SvPageHeader({
 
     return (
         <header style={root} data-testid={testid}>
-            <div style={inner}>
+            <div style={inner} className="sv-page-header-inner">
                 <div style={{ display: "flex", alignItems: "center", gap: 16, minWidth: 0 }}>
                     {onBack && <BackButton onClick={onBack} />}
                     {icon && (
@@ -114,7 +114,10 @@ export function SvPageHeader({
                     </div>
                 </div>
                 {right && (
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                    <div
+                        className="sv-page-header-right"
+                        style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}
+                    >
                         {right}
                     </div>
                 )}

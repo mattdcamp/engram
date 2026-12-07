@@ -189,7 +189,7 @@ export function Inspector({
     return (
         <SvPanel pad={0} accent={`${sv.yellow}55`} style={{ position: 'sticky', top: 88 }}>
             {/* header */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '14px 16px', borderBottom: `1px solid ${sv.line}` }}>
+            <div className="sv-inspector-head" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '14px 16px', borderBottom: `1px solid ${sv.line}` }}>
                 <div style={{ minWidth: 0 }}>
                     <div style={{ fontFamily: sv.display, fontSize: 15, color: sv.ink, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {titleDisplayName(title)}
@@ -230,7 +230,7 @@ export function Inspector({
 
                 {/* Conflict → deep re-match all titles claiming this episode */}
                 {inConflict && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', marginBottom: 14, border: `1px solid ${sv.red}`, background: `${sv.red}12` }}>
+                    <div className="sv-inspector-callout" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', marginBottom: 14, border: `1px solid ${sv.red}`, background: `${sv.red}12` }}>
                         <div style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ fontFamily: sv.display, fontSize: 13, color: sv.red }}>
                                 ⚠ {contestedPart ?? displayEpisodeCode(selection as string)} also claimed by {conflictWith.map((id) => `#${titleIndexById[id] ?? id}`).join(', ')}
@@ -253,7 +253,7 @@ export function Inspector({
 
                 {/* disc-aware suggestion */}
                 {suggestion && selection !== suggestion.code && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', marginBottom: 14, border: `1px solid ${sv.yellow}`, background: `${sv.yellow}12` }}>
+                    <div className="sv-inspector-callout" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', marginBottom: 14, border: `1px solid ${sv.yellow}`, background: `${sv.yellow}12` }}>
                         <div style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ fontFamily: sv.display, fontSize: 13, color: sv.yellow }}>
                                 ↳ Suggested: {suggestion.code}{suggestion.name ? ` — ${suggestion.name}` : ''}
@@ -271,7 +271,7 @@ export function Inspector({
                 {/* LLM suggestion */}
                 {llmSuggestion && (
                     <div style={{ marginBottom: 14 }}>
-                        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '12px 14px', border: `1px solid ${sv.cyan}`, background: `${sv.cyan}0d` }}>
+                        <div className="sv-inspector-callout" style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '12px 14px', border: `1px solid ${sv.cyan}`, background: `${sv.cyan}0d` }}>
                             <div style={{ flex: 1, minWidth: 0 }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
                                     <span style={{ fontFamily: sv.mono, fontSize: 10, fontWeight: 700, letterSpacing: '0.16em', color: sv.cyan, background: `${sv.cyan}22`, padding: '1px 6px', border: `1px solid ${sv.cyan}55` }}>
@@ -346,6 +346,7 @@ export function Inspector({
                                         <div style={{ fontFamily: sv.mono, fontSize: 13, fontWeight: 600, color: sv.ink }}>
                                             {rank < 3 && (
                                                 <kbd
+                                                    className="hidden md:inline"
                                                     title={`Press ${rank + 1} to accept`}
                                                     style={{ marginRight: 8, padding: '0 5px', fontSize: 10, color: sv.inkDim, border: `1px solid ${sv.lineMid}` }}
                                                 >
@@ -385,7 +386,7 @@ export function Inspector({
                                 </div>
 
                                 {/* evidence + assign */}
-                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 9 }}>
+                                <div className="sv-inspector-evidence" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 9 }}>
                                     <div style={{ ...monoFaint, fontSize: 10, display: 'flex', gap: 14, letterSpacing: '0.04em' }}>
                                         {cand.voteCount != null && (
                                             <span>
@@ -426,6 +427,7 @@ export function Inspector({
                             data-review-picker
                             style={{
                                 flex: 1,
+                                minWidth: 0,
                                 background: sv.bg0,
                                 border: `1px solid ${sv.lineMid}`,
                                 color: sv.ink,
@@ -465,6 +467,7 @@ export function Inspector({
                                 title="For a track that holds several consecutive episodes, like a cartoon's two segments"
                                 style={{
                                     flex: 1,
+                                    minWidth: 0,
                                     background: sv.bg0,
                                     border: `1px solid ${alsoCoversValue ? sv.cyan : sv.lineMid}`,
                                     color: alsoCoversValue ? sv.ink : sv.inkDim,
@@ -493,7 +496,7 @@ export function Inspector({
                         </div>
                     )}
                     {/* row 2: action buttons */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, justifyContent: 'flex-end' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
                         <SvActionButton
                             tone={action === 'extra' ? 'cyan' : 'neutral'}
                             size="sm"
