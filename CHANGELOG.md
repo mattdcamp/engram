@@ -51,6 +51,15 @@ All notable changes to Engram will be documented in this file.
   rip** was hidden and refused ("This disc has already been ripped"), and answering the name or
   season prompt for the show went to episode matching with nothing ripped. Such a title now
   counts as not ripped until it has a file.
+- STOP on a ripping track now only ever stops that track. It used to end whatever MakeMKV was
+  writing, so during a re-rip of several tracks (which all show as ripping) stopping one that
+  was still waiting cut off the one in progress, and a click that landed just as a track
+  finished could cut off the next one or delete the finished file. A waiting re-rip track is
+  now taken out of the queue without touching the one in progress, a track that has already
+  finished is left alone ("not being ripped right now"), and the card then shows its real
+  state. Stopping the last track of a movie no longer sends the job to review for a moment or
+  risks ending it as failed: it finishes with the track skipped. The message after stopping a
+  re-rip now says the track is back in review.
 
 ## [0.46.2] - 2026-12-05
 

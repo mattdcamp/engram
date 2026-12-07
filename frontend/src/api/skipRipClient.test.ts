@@ -44,9 +44,10 @@ describe("skip-rip client", () => {
 
 describe("stop-rip client", () => {
   it("posts to the title's stop-rip endpoint", async () => {
-    const fetchMock = mockResponse(200, '{"status":"stopped"}');
+    const fetchMock = mockResponse(200, '{"status":"stopped","title_state":"review"}');
     vi.stubGlobal("fetch", fetchMock);
-    await stopRipTitle(69, 382);
+    // Where the track was left comes back, so the caller can say so.
+    await expect(stopRipTitle(69, 382)).resolves.toMatchObject({ title_state: "review" });
     expect(String(fetchMock.mock.calls[0][0])).toBe("/api/jobs/69/titles/382/stop-rip");
     expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: "POST" });
   });

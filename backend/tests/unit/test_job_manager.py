@@ -773,6 +773,47 @@ class TestRunRippingSessionScoping:
             refreshed = await session.get(DiscJob, job.id)
         assert refreshed.state == JobState.MATCHING
 
+    async def test_movie_whose_only_title_the_user_stopped_ends_skipped(self, rip_env, monkeypatch):
+        """Stopping the last track of a movie leaves no file on purpose. That is
+        not a failed rip: the job finishes with the track skipped."""
+        job, title = await _seed(
+            content_type=ContentType.MOVIE, staging=str(rip_env), is_selected=True
+        )
+
+        async def _rip_the_user_stops(*args, **kwargs):
+            async with _unit_session_factory() as session:
+                stopped = await session.get(DiscTitle, title.id)
+                stopped.state = TitleState.SKIPPED
+                stopped.is_selected = False
+                stopped.match_details = json.dumps(jm_mod.STOPPED_MID_RIP_DETAILS)
+                session.add(stopped)
+                await session.commit()
+            return RipResult(success=True, output_files=[])
+
+        monkeypatch.setattr(
+            job_manager._extractor, "rip_titles", AsyncMock(side_effect=_rip_the_user_stops)
+        )
+
+        await job_manager._run_ripping(job.id)
+
+        async with _unit_session_factory() as session:
+            refreshed = await session.get(DiscJob, job.id)
+        assert refreshed.state == JobState.COMPLETED
+        assert refreshed.error_message is None
+
+    async def test_movie_rip_that_left_nothing_on_its_own_still_fails(self, rip_env, monkeypatch):
+        """The control: with no track stopped by the user, no file is a failure."""
+        job, _title = await _seed(
+            content_type=ContentType.MOVIE, staging=str(rip_env), is_selected=True
+        )
+        _mock_rip(monkeypatch, RipResult(success=True, output_files=[]))
+
+        await job_manager._run_ripping(job.id)
+
+        async with _unit_session_factory() as session:
+            refreshed = await session.get(DiscJob, job.id)
+        assert refreshed.state == JobState.FAILED
+
     async def test_movie_single_title_completes(self, rip_env, monkeypatch):
         job, _title = await _seed(
             content_type=ContentType.MOVIE, staging=str(rip_env), is_selected=True
