@@ -79,6 +79,7 @@ from app.services.ripping_helpers import (
     find_title_output,
     resolve_title_from_filename,
     title_owns_output,
+    wanted_rip_bytes,
 )
 from app.services.simulation_service import SimulationService
 from app.services.transcription_prewarm import TranscriptionPrewarmer
@@ -3023,6 +3024,37 @@ class JobManager:
 
     # --- Ripping ---
 
+    async def _wanted_rip_bytes(self, job_id: int, planned_sizes: dict[int, int]) -> int:
+        """Total size of the titles this rip still means to write.
+
+        The planned titles minus any the user has skipped since ripping began
+        (see :func:`wanted_rip_bytes`). Read from the database rather than the
+        extractor's live skip-set, which is cleared between the full-disc pass
+        and the per-title fallback. An un-skipped title counts again; a failed
+        lookup falls back to the whole plan.
+        """
+        try:
+            async with async_session() as session:
+                skipped = (
+                    (
+                        await session.execute(
+                            select(DiscTitle.title_index).where(
+                                DiscTitle.job_id == job_id,
+                                DiscTitle.state == TitleState.SKIPPED,
+                            )
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+        except Exception:
+            logger.debug(
+                f"Job {sanitize_log_value(job_id)}: could not read skipped titles for progress",
+                exc_info=True,
+            )
+            skipped = []
+        return wanted_rip_bytes(planned_sizes, set(skipped))
+
     async def _transition_title_out_of_ripping(
         self,
         job_id: int,
@@ -4023,8 +4055,13 @@ class JobManager:
 
                             _prev_file_sizes.update(file_sizes)
 
-                        if total_job_bytes > 0:
-                            pct = min((total_done / total_job_bytes) * 100, 100.0)
+                        # Measured against what is still wanted, not what the rip
+                        # set out with: a title skipped while queued never gets
+                        # written.
+                        wanted_bytes = await self._wanted_rip_bytes(job_id, title_sizes)
+                        if wanted_bytes > 0:
+                            pct = min((total_done / wanted_bytes) * 100, 100.0)
+                            speed_calc.set_total(wanted_bytes)
                             speed_calc.update(total_done)
 
                             try:

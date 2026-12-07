@@ -9,6 +9,10 @@ All notable changes to Engram will be documented in this file.
 - The resolution badge (4K, 1080p, 480p) now appears on tracks. MakeMKV 2.0 reports the frame
   size on a title's video stream, where Engram did not look for it, so the badge was missing
   and the movie review list showed every title's resolution as "Unknown".
+- The rip percentage and ETA now follow a track skipped or un-skipped while the rip is
+  running. The total was fixed when ripping began, so skipping queued tracks left the ETA
+  counting bytes that were never going to be written: a 97 GB rip with three more tracks
+  skipped by hand showed 30% when it was 61% done.
 
 ## [0.46.2] - 2026-12-05
 

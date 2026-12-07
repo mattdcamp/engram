@@ -7,6 +7,7 @@ SpeedCalculator, title resolution, and title list building.
 import logging
 import time
 from collections import deque
+from collections.abc import Collection
 from pathlib import Path
 
 from sqlmodel import select
@@ -29,6 +30,10 @@ class SpeedCalculator:
         self._bytes_history: deque[int] = deque(maxlen=10)
         self._time_history: deque[float] = deque(maxlen=10)
         self._current_speed: float = 0.0
+
+    def set_total(self, total_bytes: int) -> None:
+        """Change the target, for a rip whose title list changes while it runs."""
+        self._total_bytes = total_bytes
 
     def update(self, current_bytes: int) -> None:
         now = time.time()
@@ -63,6 +68,19 @@ class SpeedCalculator:
             remaining = max(0, self._total_bytes - current)
             return int(remaining / self._current_speed)
         return 0
+
+
+def wanted_rip_bytes(planned_sizes: dict[int, int], skipped: Collection[int]) -> int:
+    """Bytes a rip still means to write.
+
+    ``planned_sizes`` is what the rip set out to write (title index to scan
+    size); ``skipped`` holds the title indices skipped since it began. A title
+    skipped while it was still queued is dropped from the pass, so it leaves
+    the total too. Left in, the percentage and the ETA keep measuring against
+    bytes that will never be written: skipping three of six 32 GB titles made a
+    97 GB rip report 30% when it was 61% done.
+    """
+    return sum(size or 0 for index, size in planned_sizes.items() if index not in skipped)
 
 
 def expected_native_index(title) -> int:
