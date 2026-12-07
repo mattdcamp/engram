@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { skipRipTitle, stopRipTitle, unskipRipTitle } from "./client";
+import { skipRipTitle, startRip, stopRipTitle, unskipRipTitle } from "./client";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -54,5 +54,19 @@ describe("stop-rip client", () => {
   it("rejects with the server's reason", async () => {
     vi.stubGlobal("fetch", mockResponse(400, '{"detail":"That track is not being ripped."}'));
     await expect(stopRipTitle(69, 382)).rejects.toThrow(/^That track is not being ripped\.$/);
+  });
+});
+
+describe("held rip client", () => {
+  it("starts a held rip through the job's start endpoint", async () => {
+    const fetchMock = mockResponse(200, '{"status":"started"}');
+    vi.stubGlobal("fetch", fetchMock);
+    await startRip(69);
+    expect(String(fetchMock.mock.calls[0][0])).toBe("/api/jobs/69/start");
+  });
+
+  it("shows why a start was refused", async () => {
+    vi.stubGlobal("fetch", mockResponse(409, '{"detail":"This disc has already been ripped."}'));
+    await expect(startRip(69)).rejects.toThrow(/^This disc has already been ripped\.$/);
   });
 });

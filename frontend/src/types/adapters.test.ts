@@ -421,6 +421,33 @@ describe('transformJobToDiscData: rip phase of a review (#927)', () => {
   });
 });
 
+describe('transformJobToDiscData: a disc held before its rip', () => {
+  const held = 'Holding before the rip. Skip the tracks you do not want, then start the rip.';
+
+  it('marks a disc waiting on hold before rip, so the card can list tracks and start it', () => {
+    const d = transformJobToDiscData(makeJob({ review_reason: held }), [
+      makeTitle('pending', 1),
+      makeTitle('skipped', 2),
+    ]);
+    expect(d.ripPhase).toBe('before_rip');
+    expect(d.ripHeld).toBe(true);
+  });
+
+  it('does not mark a disc parked on a question about its title', () => {
+    const d = transformJobToDiscData(
+      makeJob({ review_reason: 'Disc label unreadable. Please enter the title.' }),
+      [makeTitle('pending', 1)],
+    );
+    expect(d.ripPhase).toBe('before_rip');
+    expect(d.ripHeld).toBe(false);
+  });
+
+  it('does not mark a disc once anything was ripped, even if the reason was left behind', () => {
+    const d = transformJobToDiscData(makeJob({ review_reason: held }), [makeTitle('review', 1)]);
+    expect(d.ripHeld).toBe(false);
+  });
+});
+
 describe('transformJobToDiscData: a track stopped while it was ripping', () => {
   const stopped = JSON.stringify({ reason: 'Stopped by user', skipped: true, stopped: true });
 

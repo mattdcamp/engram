@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TitleState } from '../../types';
-import { canStartRip, startRipErrorMessage } from './startRip';
+import { RIP_HOLD_REASON_PREFIX, canStartRip, isRipHeld, startRipErrorMessage } from './startRip';
 
 const t = (state: TitleState) => ({ state });
 const noBackup = { backup_status: null };
@@ -81,5 +81,31 @@ describe('startRipErrorMessage', () => {
     expect(startRipErrorMessage('Internal Server Error')).toBe(
       'Failed to start: Internal Server Error',
     );
+  });
+});
+
+describe('isRipHeld', () => {
+  const held = {
+    state: 'review_needed' as const,
+    review_reason: `${RIP_HOLD_REASON_PREFIX}. Skip the tracks you do not want, then start the rip.`,
+    backup_status: null,
+  };
+
+  it('is true for a scanned disc waiting on hold before rip', () => {
+    expect(isRipHeld(held, [t('pending'), t('skipped')])).toBe(true);
+  });
+
+  it('is false for any other review reason', () => {
+    expect(isRipHeld({ ...held, review_reason: 'Low confidence match' }, [t('pending')])).toBe(false);
+    expect(isRipHeld({ ...held, review_reason: null }, [t('pending')])).toBe(false);
+  });
+
+  it('is false once the rip has begun or a track was ripped', () => {
+    expect(isRipHeld({ ...held, state: 'ripping' }, [t('pending')])).toBe(false);
+    expect(isRipHeld(held, [t('pending'), t('review')])).toBe(false);
+  });
+
+  it('is false before the titles are known', () => {
+    expect(isRipHeld(held, [])).toBe(false);
   });
 });

@@ -1,0 +1,33 @@
+"""add hold_before_rip setting
+
+Revision ID: c7d2f4b85a19
+Revises: b4e8a1c96f03
+Create Date: 2026-12-06 23:10:00.000000
+
+"""
+
+from collections.abc import Sequence
+
+import sqlalchemy as sa
+from alembic import op
+
+from app.migration_guards import add_column_if_missing
+
+# revision identifiers, used by Alembic.
+revision: str = "c7d2f4b85a19"
+down_revision: str | Sequence[str] | None = "b4e8a1c96f03"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
+
+
+def upgrade() -> None:
+    """Upgrade schema."""
+    add_column_if_missing(
+        "app_config",
+        sa.Column("hold_before_rip", sa.Boolean(), nullable=False, server_default=sa.text("0")),
+    )
+
+
+def downgrade() -> None:
+    """Downgrade schema."""
+    op.drop_column("app_config", "hold_before_rip")

@@ -5,7 +5,7 @@ import { getRerippableStateFromTitle } from '../components/ReviewQueue/rerip';
 import { parseEpisodeCode } from '../components/ReviewQueue/coverage';
 import { classifyPromptJob } from '../app/promptSelection';
 import { isIdentityUnresolved } from '../components/ReviewQueue/identity';
-import { canStartRip } from '../components/ReviewQueue/startRip';
+import { canStartRip, isRipHeld } from '../components/ReviewQueue/startRip';
 
 /**
  * Adapter layer to transform backend API types into UI component types
@@ -175,6 +175,7 @@ export function transformJobToDiscData(job: Job, titles: DiscTitle[]): DiscData 
     stalledForSeconds: job.stalled_for_seconds ?? null,
     identityReview,
     ripPhase,
+    ripHeld: ripPhase === 'before_rip' && isRipHeld(job, titles),
     identitySource: job.classification_source,
     tmdbId: job.tmdb_id ?? null,
     tmdbName: job.tmdb_name ?? null,

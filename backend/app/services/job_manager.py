@@ -53,6 +53,7 @@ from app.services.finalization_coordinator import (
 )
 from app.services.identification_coordinator import (
     NO_TITLE_REVIEW_REASON,
+    RIP_HOLD_REASON,
     IdentificationCoordinator,
     next_state_after_identify,
 )
@@ -95,6 +96,13 @@ STOPPED_MID_RIP_DETAILS = {"reason": "Stopped by user", "skipped": True, "stoppe
 STOPPED_RERIP_MESSAGE = (
     "You stopped the re-rip of this track, so it still has no file. "
     "Use Re-rip to try again, or skip it."
+)
+
+# Why Start rip is refused on a disc held before its rip (hold_before_rip) once
+# every track has been skipped.
+NOTHING_TO_RIP_MESSAGE = (
+    "Every track on this disc is skipped, so there is nothing to rip. "
+    "Un-skip a track, or cancel the job."
 )
 
 
@@ -1443,19 +1451,35 @@ class JobManager:
             # Same guard as POST /api/jobs/{id}/start, so no future caller can
             # re-rip a post-rip review (#710).
             titles = (
-                await session.execute(select(DiscTitle).where(DiscTitle.job_id == job_id))
-            ).scalars()
+                (await session.execute(select(DiscTitle).where(DiscTitle.job_id == job_id)))
+                .scalars()
+                .all()
+            )
             refusal = start_rip_refusal(job, titles)
             if refusal:
                 raise ValueError(refusal)
+            # A disc held before its rip (hold_before_rip) can have had every
+            # track skipped while it waited. The rip takes "nothing selected" to
+            # mean "rip everything", so it must not start like that.
+            held = job.review_reason == RIP_HOLD_REASON
+            if held and not any(t.is_selected and t.state == TitleState.PENDING for t in titles):
+                raise ValueError(NOTHING_TO_RIP_MESSAGE)
 
             # A resume from review honours backup_before_rip exactly as a
             # fresh identification does; next_state_after_identify is the one
             # place that decision is made.
             next_state = next_state_after_identify(config, job.drive_id)
             job.state = next_state
+            # A disc held before its rip (hold_before_rip) carries the hold as
+            # its review reason; left behind, a review after the rip would show it.
+            if held:
+                job.review_reason = None
             job.updated_at = datetime.now(UTC)
             await session.commit()
+            if held:
+                # State broadcasts carry no reason, so without this the dashboard
+                # keeps the hold's reason until its next full refresh.
+                await ws_manager.broadcast_job_update(job_id, next_state.value, review_reason="")
 
             coro = (
                 self._run_backup(job_id)
@@ -2375,14 +2399,29 @@ class JobManager:
             await session.commit()
             title_index = title.title_index
 
-            # Live skip for an in-progress per-title rip loop.
-            self._extractor.skip_title_index(job_id, title_index)
+            # Live skip for an in-progress per-title rip loop. Only while the
+            # job is ripping: before that the rip is simply never given this
+            # title (it reads the rows when it starts), and an entry made then
+            # is keyed by a title number a backup re-scan can change, so it
+            # would drop whichever wanted title that number lands on.
+            job = await session.get(DiscJob, job_id)
+            if job is not None and job.state == JobState.RIPPING:
+                self._extractor.skip_title_index(job_id, title_index)
 
             logger.info(
                 f"Job {sanitize_log_value(job_id)}: title "
                 f"{sanitize_log_value(title_index)} skipped by user -> SKIPPED"
             )
             await ws_manager.broadcast_title_update(job_id, title_id, TitleState.SKIPPED.value)
+            # A disc held before its rip (hold_before_rip) has ripped nothing
+            # yet. With its last track skipped it has no active title, which
+            # would complete the job, and un-skipping could not bring it back.
+            if (
+                job is not None
+                and job.state == JobState.REVIEW_NEEDED
+                and job.review_reason == RIP_HOLD_REASON
+            ):
+                return True
             await self._finalization.check_job_completion(session, job_id)
         return True
 
@@ -5650,7 +5689,18 @@ class JobManager:
                     DiscJob.state.in_(disc_required_states),
                 )
             )
-            jobs = result.scalars().all()
+            jobs = list(result.scalars().all())
+            # A disc held before its rip (hold_before_rip) is waiting on the disc
+            # too. Left behind, its Start rip would rip whatever disc is put in
+            # next under this job's identity.
+            held = await session.execute(
+                select(DiscJob).where(
+                    DiscJob.drive_id == drive_letter,
+                    DiscJob.state == JobState.REVIEW_NEEDED,
+                    DiscJob.review_reason == RIP_HOLD_REASON,
+                )
+            )
+            jobs.extend(held.scalars().all())
 
             for job in jobs:
                 await self.cancel_job(job.id)

@@ -371,6 +371,7 @@ class ConfigResponse(BaseModel):
     always_review: bool
     skip_duplicate_titles: bool
     stop_track_enabled: bool
+    hold_before_rip: bool
     naming_season_format: str
     naming_episode_format: str
     naming_movie_format: str
@@ -2040,6 +2041,7 @@ async def get_config() -> ConfigResponse:
         always_review=config.always_review,
         skip_duplicate_titles=config.skip_duplicate_titles,
         stop_track_enabled=config.stop_track_enabled,
+        hold_before_rip=config.hold_before_rip,
         naming_season_format=config.naming_season_format,
         naming_episode_format=config.naming_episode_format,
         naming_movie_format=config.naming_movie_format,
@@ -3824,6 +3826,7 @@ async def _collect_environment() -> dict:
             "always_review": config.always_review,
             "skip_duplicate_titles": config.skip_duplicate_titles,
             "stop_track_enabled": config.stop_track_enabled,
+            "hold_before_rip": config.hold_before_rip,
             "discdb_enabled": config.discdb_enabled,
             "makemkv_min_title_length": config.makemkv_min_title_length,
         },

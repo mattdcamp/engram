@@ -697,6 +697,81 @@ describe('DiscCard: review before vs after the rip (#927)', () => {
   });
 });
 
+describe('DiscCard: a disc held before its rip', () => {
+  function track(id: number, state: Track['state']): Track {
+    return { id: String(id), title: `Title ${id}`, duration: '0:57:00', state, progress: 0 };
+  }
+
+  const held = (overrides: Partial<DiscData> = {}) =>
+    makeDisc({
+      ripPhase: 'before_rip',
+      ripHeld: true,
+      tracks: [track(1, 'pending'), track(2, 'pending'), track(5, 'skipped')],
+      ...overrides,
+    });
+
+  it('lists the tracks so they can be skipped, and starts the rip from the card', () => {
+    const onStartRip = vi.fn();
+    const onSkipTrack = vi.fn();
+    const onUnskipTrack = vi.fn();
+    render(
+      <DiscCard
+        disc={held()}
+        onStartRip={onStartRip}
+        onSkipTrack={onSkipTrack}
+        onUnskipTrack={onUnskipTrack}
+      />,
+    );
+
+    expect(screen.getByTestId('review-rip-status')).toHaveTextContent(
+      /skip the tracks you don't want, then start the rip/i,
+    );
+
+    fireEvent.click(screen.getByTestId('skip-track-2'));
+    expect(onSkipTrack).toHaveBeenCalledExactlyOnceWith(2);
+    fireEvent.click(screen.getByTestId('unskip-track-5'));
+    expect(onUnskipTrack).toHaveBeenCalledExactlyOnceWith(5);
+
+    fireEvent.click(screen.getByTestId('disccard-start-rip'));
+    expect(onStartRip).toHaveBeenCalledOnce();
+  });
+
+  it('does not offer to start a rip with every track skipped', () => {
+    const onStartRip = vi.fn();
+    render(
+      <DiscCard
+        disc={held({ tracks: [track(1, 'skipped'), track(2, 'skipped')] })}
+        onStartRip={onStartRip}
+      />,
+    );
+
+    const start = screen.getByTestId('disccard-start-rip');
+    expect(start).toBeDisabled();
+    expect(start).toHaveTextContent(/nothing to rip/i);
+    fireEvent.click(start);
+    expect(onStartRip).not.toHaveBeenCalled();
+  });
+
+  it('works for a movie, whose review page has no Start rip', () => {
+    render(<DiscCard disc={held({ mediaType: 'movie' })} onStartRip={vi.fn()} />);
+    expect(screen.getByTestId('disccard-start-rip')).toBeInTheDocument();
+  });
+
+  it('leaves a disc parked on a question about its title as it was', () => {
+    render(
+      <DiscCard
+        disc={held({ ripHeld: false })}
+        onStartRip={vi.fn()}
+        onSkipTrack={vi.fn()}
+        onReview={vi.fn()}
+      />,
+    );
+    expect(screen.queryByTestId('disccard-start-rip')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('sv-track-grid')).not.toBeInTheDocument();
+    expect(screen.getByTestId('review-rip-status')).toHaveTextContent(/once you confirm the title/i);
+  });
+});
+
 describe('DiscCard: stopping the track being ripped', () => {
   it('offers STOP on the ripping track while the disc is ripping', () => {
     const onStopTrack = vi.fn();
