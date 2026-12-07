@@ -164,6 +164,10 @@ class AppConfig(SQLModel, table=True):
         default=False, sa_column_kwargs={"server_default": text("0")}
     )
 
+    # Offer a Stop control on the track MakeMKV is ripping (dashboard and API).
+    # Stopping kills the running MakeMKV command and discards that track.
+    stop_track_enabled: bool = Field(default=False, sa_column_kwargs={"server_default": text("0")})
+
     # Write a full decrypted disc copy under backup_path after identification and
     # extract from that copy instead of the drive. server_default 0, like
     # discord_notify_ripped: an opt-in feature must read a NULL as disabled.

@@ -420,3 +420,22 @@ describe('transformJobToDiscData: rip phase of a review (#927)', () => {
     ).toBeUndefined();
   });
 });
+
+describe('transformJobToDiscData: a track stopped while it was ripping', () => {
+  const stopped = JSON.stringify({ reason: 'Stopped by user', skipped: true, stopped: true });
+
+  it('marks the track so the card offers no UN-SKIP', () => {
+    const d = transformJobToDiscData(makeJob({ state: 'ripping' }), [
+      makeTitle('skipped', 4, { match_details: stopped }),
+    ]);
+    expect(d.tracks?.[0].stoppedMidRip).toBe(true);
+    expect(d.tracks?.[0].autoSkipReason).toBeUndefined();
+  });
+
+  it('does not mark a track skipped while it was still queued', () => {
+    const d = transformJobToDiscData(makeJob({ state: 'ripping' }), [
+      makeTitle('skipped', 4, { match_details: JSON.stringify({ reason: 'Skipped by user', skipped: true }) }),
+    ]);
+    expect(d.tracks?.[0].stoppedMidRip).toBeUndefined();
+  });
+});

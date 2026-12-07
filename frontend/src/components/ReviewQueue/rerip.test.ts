@@ -19,6 +19,19 @@ describe('getRerippableState', () => {
     expect(s.attempts).toBe(2);
   });
 
+  it('offers Re-rip for a re-rip the user stopped, without the automatic retry', () => {
+    const md = JSON.stringify({
+      error: 'rerip_stopped',
+      message: 'You stopped the re-rip of this track.',
+      rerip_eligible: false,
+      rerip_attempts: 1,
+    });
+    const s = getRerippableState(md);
+    expect(s.isRerippable).toBe(true);
+    expect(s.autoEligible).toBe(false);
+    expect(s.attempts).toBe(1);
+  });
+
   it('returns not-rerippable for a match-level review code (low_confidence)', () => {
     expect(getRerippableState(JSON.stringify({ error: 'low_confidence' })).isRerippable).toBe(false);
   });

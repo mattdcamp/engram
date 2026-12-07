@@ -1080,6 +1080,12 @@ class MakeMKVExtractor:
         # Single-writer per job under the rip thread + async skip calls; set
         # mutation is atomic under the GIL.
         self._skipped_indices: dict[int, set[int]] = {}
+        # Jobs whose running MakeMKV command the user stopped to skip the title
+        # it was writing: job id -> (that process, the title's output filename
+        # when known). Unlike a cancel or an eject the rip carries on. The
+        # process is recorded so a request that loses the race with a command
+        # finishing on its own is never applied to the next command.
+        self._stopped_titles: dict[int, tuple[subprocess.Popen, str | None]] = {}
         # Per-source locks prevent concurrent MakeMKV operations on one source.
         # Two makemkvcon processes fighting over one drive causes both to stall.
         self._source_locks: dict[str, asyncio.Lock] = {}
@@ -1779,6 +1785,36 @@ class MakeMKVExtractor:
                         )
                     )
 
+                    stopped = self._stopped_titles.pop(job_id, None)
+                    if stopped is not None and stopped[0] is process:
+                        # The user stopped the title this command was writing.
+                        # Neither a failure nor a stall: what was written of the
+                        # title is dropped and the rip moves on. The command
+                        # does not count as run, so stopping the only title of a
+                        # rip is not reported as MakeMKV writing nothing.
+                        logger.info(
+                            f"Job {job_id}: command {current_title_idx}/{len(commands)} "
+                            f"stopped by the user; discarding the title it was writing"
+                        )
+                        stalled_commands.discard(current_title_idx)
+                        commands_run[0] -= 1
+                        if title_index is None:
+                            # One command writes the whole disc, so stopping a
+                            # title ends the pass. Leave through the skip-abort
+                            # path below: finished titles are kept and the
+                            # caller rips what is still wanted per title.
+                            aborted_for_skip[0] = True
+                            aborted_stub[0] = stopped[1]
+                        else:
+                            _delete_partials_at_abort(
+                                output_dir,
+                                completion,
+                                stopped[1],
+                                lock=_fs_lock,
+                                reason="user-stopped title",
+                            )
+                            continue
+
                     if aborted_for_skip[0]:
                         # The 'all' pass was terminated to honor a mid-rip skip.
                         # Delete only the title MakeMKV was actively writing plus
@@ -1916,6 +1952,7 @@ class MakeMKVExtractor:
                 self._processes.pop(job_id, None)
                 self._eject_preparers.pop(job_id, None)
                 self._skipped_indices.pop(job_id, None)
+                self._stopped_titles.pop(job_id, None)
 
         try:
             # Start ripping in thread
@@ -2271,6 +2308,39 @@ class MakeMKVExtractor:
         if s:
             s.discard(title_index)
 
+    def stop_current_title(self, job_id: int, output_name: str | None = None) -> bool:
+        """Stop the MakeMKV command that is writing a title, so the rip moves on.
+
+        MakeMKV cannot drop a title from a command that is running, so the
+        command is killed and what it wrote of the title is deleted. A per-title
+        pass then runs its next command; a full-disc pass ends the way a
+        boundary skip-abort does (``RipResult.aborted_for_skip``), leaving the
+        caller to rip what is still wanted one title at a time.
+
+        ``output_name`` is the title's file in the staging directory. It is
+        named because a title stuck on a read error is not growing, and a file
+        that is not growing reads as finished (see ``_delete_partials_at_abort``).
+
+        Blocking, for the same reason as ``eject_abort``: the completion poll
+        taken first runs under the rip's filesystem lock. Call it through
+        ``asyncio.to_thread``.
+
+        Returns False when no rip command is running for the job.
+        """
+        proc = self._processes.get(job_id)
+        prepare = self._eject_preparers.get(job_id)
+        # The preparer exists only while a rip is running; a scan or a backup
+        # registers a process but must not be stopped this way.
+        if proc is None or prepare is None or proc.poll() is not None:
+            return False
+        prepare()
+        self._stopped_titles[job_id] = (proc, output_name)
+        try:
+            proc.terminate()
+        except (ProcessLookupError, PermissionError) as e:
+            logger.debug(f"Could not terminate MakeMKV process for job {job_id}: {e}")
+        return True
+
     def cancel(self, job_id: int) -> None:
         """Cancel ripping for a specific job."""
         self._cancelled_jobs.add(job_id)
@@ -2331,6 +2401,7 @@ class MakeMKVExtractor:
         self._cancelled_jobs.clear()
         self._ejected_jobs.clear()
         self._skipped_indices.clear()
+        self._stopped_titles.clear()
 
     def _parse_disc_info(self, output: str) -> tuple[list[TitleInfo], str]:
         """Parse MakeMKV robot-mode output to extract title information and disc name.

@@ -2,7 +2,13 @@
 // Both must be updated together: this set gates whether the Re-rip button renders,
 // so a code registered only on the backend parks tracks as re-rippable that the UI
 // then offers no way to recover.
-const RIP_FAILURE_CODES = new Set(['incomplete_rip', 'rip_stalled', 'rip_ejected']);
+const RIP_FAILURE_CODES = new Set([
+  'incomplete_rip',
+  'rip_stalled',
+  'rip_ejected',
+  // A re-rip the user stopped: no file yet, and `rerip_eligible` is always false.
+  'rerip_stopped',
+]);
 
 export interface RerippableState {
   /** True when this REVIEW title failed at the rip level (re-rippable). */

@@ -19,6 +19,56 @@ interface TrackGridProps {
   onSkipTrack?: (titleId: number) => void;
   /** Reverse a skip while still reversible (SKIPPED, not yet ripped). */
   onUnskipTrack?: (titleId: number) => void;
+  /** Stop the track being ripped now and skip it (RIPPING only). */
+  onStopTrack?: (titleId: number) => void;
+}
+
+/** How long an armed STOP waits for its second click before disarming. */
+const STOP_CONFIRM_MS = 4000;
+
+/**
+ * Stop the track MakeMKV is writing. Two clicks: MakeMKV cannot pause a track,
+ * so stopping throws away what was ripped of it, and that can be tens of GB.
+ */
+function StopTrackButton({ track, onStop }: { track: Track; onStop: (titleId: number) => void }) {
+  const [armed, setArmed] = React.useState(false);
+  React.useEffect(() => {
+    if (!armed) return;
+    const timer = window.setTimeout(() => setArmed(false), STOP_CONFIRM_MS);
+    return () => window.clearTimeout(timer);
+  }, [armed]);
+
+  const tone = armed ? sv.red : sv.magenta;
+  return (
+    <button
+      type="button"
+      data-testid={`stop-track-${track.id}`}
+      data-armed={armed ? "true" : "false"}
+      aria-label={
+        armed
+          ? `Confirm: stop ripping ${track.title} and discard it`
+          : `Stop ripping track ${track.title}`
+      }
+      title="Stop ripping this track and skip it. What was ripped of it so far is discarded; the rip moves on to the next track."
+      onClick={(e) => {
+        e.stopPropagation();
+        if (!armed) {
+          setArmed(true);
+          return;
+        }
+        setArmed(false);
+        onStop(Number(track.id));
+      }}
+      style={{
+        fontFamily: sv.mono, fontSize: 10, fontWeight: 700, letterSpacing: "0.12em",
+        color: tone, background: armed ? `${sv.red}1a` : "transparent",
+        border: `1px solid ${tone}${armed ? "" : "66"}`, borderRadius: 0, padding: "2px 6px",
+        cursor: "pointer", lineHeight: 1, whiteSpace: "nowrap",
+      }}
+    >
+      {armed ? "DISCARD?" : "STOP ■"}
+    </button>
+  );
 }
 
 /** Parse "… pass N of M" out of a conflict_status note, if present. */
@@ -147,7 +197,7 @@ function trackFacts(track: Track): string {
     .join(" · ");
 }
 
-export const TrackGrid = React.memo(function TrackGrid({ tracks, conflictStatus, onSkipTrack, onUnskipTrack }: TrackGridProps) {
+export const TrackGrid = React.memo(function TrackGrid({ tracks, conflictStatus, onSkipTrack, onUnskipTrack, onStopTrack }: TrackGridProps) {
   const passInfo = parsePassInfo(conflictStatus);
   const autoSkipNote = autoSkipSummary(tracks);
   const [showTrackDetails] = useDisplayPreference("trackDetails");
@@ -345,7 +395,7 @@ export const TrackGrid = React.memo(function TrackGrid({ tracks, conflictStatus,
                       SKIP ✕
                     </button>
                   )}
-                  {onUnskipTrack && track.state === "skipped" && (
+                  {onUnskipTrack && track.state === "skipped" && !track.stoppedMidRip && (
                     <button
                       type="button"
                       data-testid={`unskip-track-${track.id}`}
@@ -373,6 +423,9 @@ export const TrackGrid = React.memo(function TrackGrid({ tracks, conflictStatus,
                     >
                       UN-SKIP
                     </button>
+                  )}
+                  {onStopTrack && track.state === "ripping" && (
+                    <StopTrackButton track={track} onStop={onStopTrack} />
                   )}
                   {Icon && (
                     <motion.div
@@ -434,7 +487,11 @@ export const TrackGrid = React.memo(function TrackGrid({ tracks, conflictStatus,
                         textDecorationColor: `${sv.inkDim}66`,
                       }}
                     >
-                      {track.autoSkipReason ? "AUTO-SKIPPED, WILL NOT RIP" : "SKIPPED, WILL NOT RIP"}
+                      {track.stoppedMidRip
+                        ? "STOPPED, NOT RIPPED"
+                        : track.autoSkipReason
+                        ? "AUTO-SKIPPED, WILL NOT RIP"
+                        : "SKIPPED, WILL NOT RIP"}
                     </span>
                   </div>
                   {track.autoSkipReason && (
