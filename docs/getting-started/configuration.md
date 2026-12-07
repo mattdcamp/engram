@@ -371,6 +371,37 @@ never deleted regardless of this setting (the source folder is yours). See
 
 Disable `auto_eject_enabled` if you want to keep the disc in the drive after ripping — for example, to manually verify the output or to re-rip a title without re-inserting the disc. Applies to both normal rips and re-rips triggered from the review queue.
 
+#### Stopping and holding a rip
+
+| Field | Description | Default |
+|-------|-------------|---------|
+| `stop_track_enabled` | Show a **STOP** button on the track that is being ripped | `false` |
+| `hold_before_rip` | After the scan, wait for **Start rip** instead of ripping at once | `false` |
+
+Both are off by default, under Settings → Preferences.
+
+**Stop control on a ripping track.** MakeMKV cannot pause a track or drop one from a
+running rip, so **STOP** ends the MakeMKV command that is ripping that track, discards
+what was ripped of it and moves on to the next track. The button asks for a second
+press (**DISCARD?**) before it acts. A stopped track ends skipped and cannot be
+un-skipped; a stopped re-rip goes back to review, where it can be tried again.
+
+**Hold before rip.** With this on, a scanned disc waits on its dashboard card with its
+track list and a **Start rip** button, so tracks can be **SKIP**ped before anything is
+read. A disc that is waiting for an answer about its title is unchanged, and answering
+still starts its rip. Imports are never held.
+
+#### Display preferences
+
+These are saved in the browser, not on the server, so each browser (a desktop and a
+phone, say) chooses for itself. All are under Settings → Preferences.
+
+| Preference | What it does | Default |
+|------------|--------------|---------|
+| Background Animation | The falling-code animation behind the dashboard while a disc rips | on |
+| Track details | Size, chapter count and source playlist or clip on a track that has not been ripped yet | off |
+| Plain interface | Solid panels and bars, no background texture, glow or animation, and no dashboard side panel | off |
+
 ### Disc Backup
 
 | Field | Description | Default |
