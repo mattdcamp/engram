@@ -14,6 +14,10 @@ All notable changes to Engram will be documented in this file.
   the same runtime and exact size. The listing with chapters is kept, the other shows "Same
   video as title N" on the card and can be un-skipped. This does not depend on the extras
   policy, and DVDs are unaffected.
+- Track details, a new display preference (off by default, under Preferences, saved per
+  browser). With it on, a track waiting to be ripped shows its size, chapter count and source
+  playlist or clip on its dashboard card, so two tracks of the same length can be told apart
+  before the rip, and the review page shows the source too.
 
 ### Fixed
 

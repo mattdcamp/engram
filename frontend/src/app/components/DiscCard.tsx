@@ -56,6 +56,8 @@ export interface Track {
   expectedSizeBytes?: number;
   actualSizeBytes?: number;
   chapterCount?: number;
+  /** MakeMKV's source playlist or clip for the track, e.g. "00802.mpls". */
+  sourceFilename?: string;
 
   errorMessage?: string;
   /** Set when the backend skipped this track before the rip (too short to be an

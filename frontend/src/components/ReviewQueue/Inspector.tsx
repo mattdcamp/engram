@@ -4,6 +4,7 @@ import { IcoRetry } from '../../app/components/icons';
 import { SvActionButton, SvBadge, SvLabel, SvNotice, SvPanel, sv } from '../../app/components/synapse';
 import { FEATURES, EPISODE_CONFIG } from '../../config/constants';
 import type { DiscTitle } from '../../types';
+import { useDisplayPreference } from '../../app/hooks/useDisplayPreference';
 import { PlayerControls } from './PlayerControls';
 import { displayEpisodeCode, episodeParts, formatEpisodeCode, isRealCode, parseEpisodeCode } from './coverage';
 import type { Candidate, CoverageEntry } from './coverage';
@@ -88,6 +89,7 @@ export function Inspector({
     onTryLLMMatch: (titleId: number, force?: boolean) => void;
     onAcceptLLMSuggestion: (titleId: number, episodeNumber: number) => void;
 }) {
+    const [showTrackDetails] = useDisplayPreference('trackDetails');
     const details = parseMatchDetails(title);
     const fileExists = details.error === 'file_exists';
     // A failed file move (permissions, full disk, vanished staging) is NOT an
@@ -195,6 +197,7 @@ export function Inspector({
                     <div style={{ ...monoFaint, marginTop: 3 }}>
                         {formatDuration(title.duration_seconds)} · {formatSize(title.file_size_bytes)}
                         {title.video_resolution ? ` · ${title.video_resolution}` : ''} · {title.chapter_count} chapters
+                        {showTrackDetails && title.source_filename ? ` · ${title.source_filename}` : ''}
                         {matchLanguage ? ` · matched in ${matchLanguage}` : ''}
                     </div>
                     <PlayerControls title={title} />

@@ -253,6 +253,30 @@ describe('ConfigWizard — background pre-transcription toggles', () => {
     });
 });
 
+// Per-browser display preferences: off until ticked, kept in localStorage, and
+// never part of the settings save.
+describe.each([
+    [/track details/i, 'engram:display:trackDetails'],
+])('ConfigWizard — display preference %s', (label, storageKey) => {
+    it('is off by default and is stored in this browser without an API call', async () => {
+        render(<ConfigWizard {...noop} isOnboarding={false} />);
+        const nav = await screen.findByRole('navigation', { name: /settings sections/i });
+        fireEvent.click(within(nav).getByRole('button', { name: 'Preferences' }));
+
+        const toggle = await screen.findByRole('checkbox', { name: label });
+        expect(toggle).not.toBeChecked();
+
+        await waitFor(() => expect((fetch as unknown as Mock).mock.calls.length).toBeGreaterThan(0));
+        const callsBeforeToggle = (fetch as unknown as Mock).mock.calls.length;
+
+        fireEvent.click(toggle);
+
+        expect(toggle).toBeChecked();
+        expect(localStorage.getItem(storageKey)).toBe('true');
+        expect((fetch as unknown as Mock).mock.calls.length).toBe(callsBeforeToggle);
+    });
+});
+
 // Settings that switch on optional behaviour. Each ships off, so the default
 // experience is unchanged until someone asks for it.
 describe.each([

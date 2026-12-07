@@ -350,10 +350,11 @@ describe('transformJobToDiscData: auto-skipped duplicate tracks', () => {
 
   it('carries the reason and the title it repeats', () => {
     const disc = transformJobToDiscData(makeJob({ state: 'ripping' }), [
-      makeTitle('skipped', 5, { match_details: DUPLICATE }),
+      makeTitle('skipped', 5, { match_details: DUPLICATE, source_filename: '00047.m2ts' }),
     ]);
     expect(disc.tracks?.[0].autoSkipReason).toBe('Same video as title 1 (00802.mpls)');
     expect(disc.tracks?.[0].duplicateOf).toBe(1);
+    expect(disc.tracks?.[0].sourceFilename).toBe('00047.m2ts');
   });
 
   it('keeps title 0 as the duplicated title', () => {
