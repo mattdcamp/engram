@@ -60,6 +60,9 @@ All notable changes to Engram will be documented in this file.
   state. Stopping the last track of a movie no longer sends the job to review for a moment or
   risks ending it as failed: it finishes with the track skipped. The message after stopping a
   re-rip now says the track is back in review.
+- When a full-disc rip is followed by a second pass for the tracks it left behind, a track that
+  stalled in that second pass could send a different, already-ripped track to review as
+  "stalled". The stall is now recorded on the track that stalled.
 
 ## [0.46.2] - 2026-12-05
 
