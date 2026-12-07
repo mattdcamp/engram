@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom";
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { TrackGrid } from "./TrackGrid";
 import type { Track } from "./DiscCard";
 
@@ -187,6 +187,60 @@ describe("TrackGrid: auto-skipped short tracks", () => {
     render(<TrackGrid tracks={[makeTrack({ id: "1", state: "skipped" })]} />);
     expect(screen.queryByTestId("auto-skip-note")).not.toBeInTheDocument();
     expect(screen.getByText("SKIPPED, WILL NOT RIP")).toBeInTheDocument();
+  });
+});
+
+describe("TrackGrid: track details preference", () => {
+  const playlist = {
+    fileSizeBytes: 32_265_867_264,
+    chapterCount: 9,
+    sourceFilename: "00802.mpls",
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("shows nothing extra until the preference is turned on", () => {
+    render(<TrackGrid tracks={[makeTrack({ id: "1", state: "pending", ...playlist })]} />);
+    expect(screen.queryByTestId("track-facts-1")).not.toBeInTheDocument();
+  });
+
+  describe("turned on", () => {
+    beforeEach(() => {
+      localStorage.setItem("engram:display:trackDetails", "true");
+    });
+
+    it("shows size, chapters and source while the track is still to be ripped", () => {
+      render(
+        <TrackGrid
+          tracks={[
+            makeTrack({ id: "1", state: "pending", ...playlist }),
+            // The bare clip of the same episode: no chapters to show
+            makeTrack({
+              id: "5",
+              state: "skipped",
+              fileSizeBytes: 32_265_867_264,
+              sourceFilename: "00047.m2ts",
+            }),
+          ]}
+        />,
+      );
+      expect(screen.getByTestId("track-facts-1")).toHaveTextContent(
+        "30.0 GB · 9 chapters · 00802.mpls",
+      );
+      expect(screen.getByTestId("track-facts-5")).toHaveTextContent("30.0 GB · 00047.m2ts");
+    });
+
+    it("leaves a ripped track to its filename and match", () => {
+      render(<TrackGrid tracks={[makeTrack({ id: "1", state: "matched", ...playlist })]} />);
+      expect(screen.queryByTestId("track-facts-1")).not.toBeInTheDocument();
+    });
+
+    it("renders no empty line when the scan gave nothing", () => {
+      render(<TrackGrid tracks={[makeTrack({ id: "1", state: "pending" })]} />);
+      expect(screen.queryByTestId("track-facts-1")).not.toBeInTheDocument();
+    });
   });
 });
 

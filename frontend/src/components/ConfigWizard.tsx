@@ -9,6 +9,7 @@ import { BootstrapLibraryFlow } from './BootstrapLibraryFlow';
 import GpuAccelerationSetting from './GpuAccelerationSetting';
 import SettingsTransferSection from './SettingsTransferSection';
 import BackgroundEffectsSetting from './BackgroundEffectsSetting';
+import DisplayPreferenceSetting from './DisplayPreferenceSetting';
 import { PathStatusHint } from './PathStatusHint';
 import { requestTmdbValidation } from '../utils/tmdbValidation';
 import { requestAiValidation } from '../utils/aiValidation';
@@ -2715,6 +2716,13 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                             <div className="wizard-group-body">
 
                         <BackgroundEffectsSetting />
+
+                        <DisplayPreferenceSetting name="trackDetails" title="Track details">
+                            Show each unripped track&apos;s size, chapter count and source playlist or
+                            clip (for example 00802.mpls) on its dashboard card, and the source on the
+                            review page, so two tracks of the same length can be told apart before the
+                            rip. Saved in this browser only, and takes effect immediately.
+                        </DisplayPreferenceSetting>
 
                             </div>
                         </details>

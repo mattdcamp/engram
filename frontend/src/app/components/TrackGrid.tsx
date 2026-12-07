@@ -6,6 +6,7 @@ import type { Track, TrackState } from "./DiscCard";
 import { sv, SvBadge, SvBar, SvLabel, MarkMono } from "./synapse";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { formatBytesBinary } from "../../utils/formatting";
+import { useDisplayPreference } from "../hooks/useDisplayPreference";
 
 interface TrackGridProps {
   tracks: Track[];
@@ -134,9 +135,22 @@ function autoSkipSummary(tracks: Track[]): string | null {
   return parts.length > 0 ? `Auto-skipped ${parts.join(" and ")}.` : null;
 }
 
+/** The facts that tell one unripped track from another: size on disc, chapter
+ *  count, and the playlist or clip it comes from. */
+function trackFacts(track: Track): string {
+  return [
+    track.fileSizeBytes ? formatBytesBinary(track.fileSizeBytes) : null,
+    track.chapterCount ? plural(track.chapterCount, "chapter") : null,
+    track.sourceFilename ?? null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 export const TrackGrid = React.memo(function TrackGrid({ tracks, conflictStatus, onSkipTrack, onUnskipTrack }: TrackGridProps) {
   const passInfo = parsePassInfo(conflictStatus);
   const autoSkipNote = autoSkipSummary(tracks);
+  const [showTrackDetails] = useDisplayPreference("trackDetails");
   return (
     <div
       data-testid="sv-track-grid"
@@ -184,6 +198,14 @@ export const TrackGrid = React.memo(function TrackGrid({ tracks, conflictStatus,
             (track.state === "matched" || track.state === "completed") && !!track.finalMatch;
           const chipSource =
             track.isExtra || !isConfidentMatch ? undefined : track.matchSource ?? "engram";
+
+          // With the Track details preference on: before the rip a track is only
+          // "Title 3" and a runtime, so say what sets it apart. Once ripped, its
+          // filename and match take over.
+          const facts =
+            showTrackDetails && (track.state === "pending" || track.state === "skipped")
+              ? trackFacts(track)
+              : "";
 
           return (
             <motion.div
@@ -241,6 +263,24 @@ export const TrackGrid = React.memo(function TrackGrid({ tracks, conflictStatus,
                   {track.duration && (
                     <div className="sv-tnum" style={{ fontFamily: sv.mono, fontSize: 10, color: sv.inkDim, marginTop: 3 }}>
                       {track.duration}
+                    </div>
+                  )}
+                  {facts && (
+                    <div
+                      className="sv-tnum"
+                      data-testid={`track-facts-${track.id}`}
+                      title={facts}
+                      style={{
+                        fontFamily: sv.mono,
+                        fontSize: 10,
+                        color: sv.inkDim,
+                        marginTop: 3,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {facts}
                     </div>
                   )}
 
