@@ -13,6 +13,7 @@ from app.services.ripping_helpers import (
     find_title_output,
     resolve_title_from_filename,
     title_owns_output,
+    wanted_rip_bytes,
 )
 from tests.unit.conftest import _unit_session_factory
 
@@ -389,3 +390,27 @@ def test_shared_suggested_name_is_owned_by_every_title_sharing_it():
     a = SimpleNamespace(suggested_filename="B1.mkv", output_index=None, title_index=0)
     b = SimpleNamespace(suggested_filename="B1.mkv", output_index=None, title_index=1)
     assert title_owns_output(a, "B1.mkv") and title_owns_output(b, "B1.mkv")
+
+
+@pytest.mark.unit
+def test_wanted_rip_bytes_leaves_out_titles_skipped_since_the_rip_began():
+    """The two failed Game of Thrones rips: six ~32 GB titles planned, three
+    duplicates skipped by hand after ripping had started."""
+    planned = {
+        1: 32_265_867_264,
+        2: 31_150_239_744,
+        4: 33_794_291_712,
+        5: 32_265_867_264,
+        6: 33_794_291_712,
+        7: 31_150_239_744,
+    }
+    assert wanted_rip_bytes(planned, set()) == 194_420_797_440
+    assert wanted_rip_bytes(planned, {5, 6, 7}) == 97_210_398_720
+    # A skipped index outside the plan changes nothing
+    assert wanted_rip_bytes(planned, {0, 3}) == 194_420_797_440
+
+
+@pytest.mark.unit
+def test_wanted_rip_bytes_tolerates_a_title_without_a_size():
+    assert wanted_rip_bytes({1: 100, 2: None}, set()) == 100
+    assert wanted_rip_bytes({}, {1}) == 0

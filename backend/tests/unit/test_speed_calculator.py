@@ -86,3 +86,23 @@ class TestSpeedCalculator:
         """No progress data → ETA is 0."""
         calc = SpeedCalculator(total_bytes=1_000_000_000)
         assert calc.eta_seconds == 0
+
+    def test_eta_follows_a_changed_total(self):
+        """Skipping a queued title mid-rip shrinks what is left to write."""
+        calc = SpeedCalculator(total_bytes=1_000_000_000)
+
+        with patch("time.time") as mock_time:
+            mock_time.return_value = 1000.0
+            calc.update(0)
+
+            mock_time.return_value = 1001.0
+            calc.update(100_000_000)  # 100 MB/s
+
+        assert calc.eta_seconds == 9
+
+        calc.set_total(500_000_000)
+        assert calc.eta_seconds == 4
+
+        # Already past a shrunken total: nothing left, never negative
+        calc.set_total(50_000_000)
+        assert calc.eta_seconds == 0

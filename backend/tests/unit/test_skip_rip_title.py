@@ -121,3 +121,22 @@ async def test_skip_rip_rejects_queued_title():
         t = await s.get(DiscTitle, title_id)
         assert t.state == TitleState.QUEUED
         assert t.is_selected is True
+
+
+async def test_rip_total_drops_a_title_skipped_while_queued():
+    """Percentage and ETA are measured against what will still be written."""
+    job_id, title_id = await _make_job(title_state=TitleState.PENDING)
+    planned = {3: 32_000, 99: 30_000}
+    assert await job_manager._wanted_rip_bytes(job_id, planned) == 62_000
+
+    await job_manager.skip_rip_title(job_id, title_id)
+    assert await job_manager._wanted_rip_bytes(job_id, planned) == 30_000
+
+    await job_manager.unskip_rip_title(job_id, title_id)
+    assert await job_manager._wanted_rip_bytes(job_id, planned) == 62_000
+
+
+async def test_rip_total_is_untouched_by_a_title_skipped_before_the_rip():
+    """Such a title was never in the plan, so there is nothing to take out."""
+    job_id, _ = await _make_job(title_state=TitleState.SKIPPED)
+    assert await job_manager._wanted_rip_bytes(job_id, {99: 30_000}) == 30_000
