@@ -155,6 +155,39 @@ describe("Synapse v2 primitives — smoke", () => {
     expect(screen.queryByTestId("sv-scanlines")).toBeNull();
   });
 
+  it("SvAtmosphere draws only its solid base when the plain interface is on", () => {
+    const { unmount } = render(
+      <SvAtmosphere>
+        <span>app content</span>
+      </SvAtmosphere>,
+    );
+    // Default: every decorative layer is there.
+    expect(screen.getByTestId("sv-haze")).toBeDefined();
+    expect(screen.getByTestId("sv-scanlines")).toBeDefined();
+    expect(screen.getByTestId("sv-atmosphere").querySelector("svg")).not.toBeNull();
+    unmount();
+
+    localStorage.setItem("engram:display:plainInterface", "true");
+    try {
+      // ripActive would mount the rip animation (which needs matchMedia, absent
+      // in jsdom) if the plain interface did not leave it out.
+      render(
+        <SvAtmosphere ripActive>
+          <span>app content</span>
+        </SvAtmosphere>,
+      );
+      const root = screen.getByTestId("sv-atmosphere");
+      expect(root.hasAttribute("data-plain")).toBe(true);
+      expect(screen.getByText("app content")).toBeDefined();
+      expect(screen.queryByTestId("sv-haze")).toBeNull();
+      expect(screen.queryByTestId("sv-scanlines")).toBeNull();
+      expect(root.querySelector("svg")).toBeNull();
+      expect(root.querySelector("canvas")).toBeNull();
+    } finally {
+      localStorage.removeItem("engram:display:plainInterface");
+    }
+  });
+
   it("SvDiscInsert renders SVG radar + breadcrumb, marks active phase", () => {
     render(<SvDiscInsert phase="classify" testid="t-insert" bestMatch="Arrested Development" />);
     expect(screen.getByTestId("t-insert").getAttribute("data-phase")).toBe("classify");
