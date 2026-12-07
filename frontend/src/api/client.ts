@@ -326,6 +326,11 @@ export async function stopRipTitle(jobId: number, titleId: number): Promise<void
   );
 }
 
+/** Start the rip of a disc that is waiting before it. Rejects with the server's reason. */
+export async function startRip(jobId: number): Promise<void> {
+  return withDetail(apiFetchVoid(`/api/jobs/${jobId}/start`, { method: 'POST' }));
+}
+
 // ---------------------------------------------------------------------------
 // Manual disc identity (#520)
 // ---------------------------------------------------------------------------

@@ -163,7 +163,7 @@ function MainDashboard() {
   }, [showImport]);
 
   // Job management with WebSocket
-  const { jobs, titlesMap, isConnected, updateStatus, parkedDiscs, armedDrives, cancelJob, advanceJob, skipTrack, unskipTrack, stopTrack, retryJobFromStaging, ejectJob, clearFinished, setJobName, reIdentifyJob, disclosure, clearDisclosure } = useJobManagement(DEV_MODE);
+  const { jobs, titlesMap, isConnected, updateStatus, parkedDiscs, armedDrives, cancelJob, advanceJob, skipTrack, unskipTrack, stopTrack, startHeldRip, retryJobFromStaging, ejectJob, clearFinished, setJobName, reIdentifyJob, disclosure, clearDisclosure } = useJobManagement(DEV_MODE);
 
   // Footer facts (#720): the detected optical drives and the effective ASR device.
   // Both are hardware/runtime facts that change rarely, so refresh on (re)connect
@@ -809,6 +809,7 @@ function MainDashboard() {
                   onSkipTrack={(titleId) => { void skipTrack(disc.id, titleId); }}
                   onUnskipTrack={(titleId) => { void unskipTrack(disc.id, titleId); }}
                   onStopTrack={stopTrackEnabled ? (titleId) => { void stopTrack(disc.id, titleId); } : undefined}
+                  onStartRip={disc.ripHeld ? () => { void startHeldRip(disc.id); } : undefined}
                   onAdvance={disc.state !== 'completed' && disc.state !== 'error' ? () => advanceJob(disc.id) : undefined}
                   onEject={() => ejectJob(disc.id)}
                   onRetryFromStaging={disc.state === 'error' ? () => { void retryJobFromStaging(disc.id); } : undefined}

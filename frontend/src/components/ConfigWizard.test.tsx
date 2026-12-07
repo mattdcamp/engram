@@ -282,6 +282,7 @@ describe.each([
 describe.each([
     [/skip duplicate titles/i, 'skip_duplicate_titles'],
     [/stop control on a ripping track/i, 'stop_track_enabled'],
+    [/hold before rip/i, 'hold_before_rip'],
 ])('ConfigWizard — opt-in setting %s', (label, field) => {
     it('is off by default and is sent as true once ticked', async () => {
         const onComplete = vi.fn();

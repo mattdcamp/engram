@@ -113,6 +113,10 @@ export interface DiscData {
    *  like the second (#927). Undefined when it can't be told (no titles yet,
    *  an import, or not in review). See transformJobToDiscData. */
   ripPhase?: 'before_rip' | 'after_rip';
+  /** Scanned and waiting for Start rip because hold before rip is on, not
+   *  because of a question about the title. The card then lists the tracks so
+   *  they can be skipped, and starts the rip itself. */
+  ripHeld?: boolean;
   /** Resolved TMDB identity (null/absent until confirmed). */
   tmdbId?: number | null;
   tmdbName?: string | null;
@@ -151,6 +155,8 @@ interface DiscCardProps {
   onUnskipTrack?: (titleId: number) => void;
   /** Stop the track being ripped and skip it; the rip moves on to the next. */
   onStopTrack?: (titleId: number) => void;
+  /** Start the rip of a disc held before it (see DiscData.ripHeld). */
+  onStartRip?: () => void;
   onReview?: () => void;
   onReIdentify?: () => void;
   onAdvance?: () => void;
@@ -259,7 +265,7 @@ function CoverOverlay({ children }: { children: React.ReactNode }) {
 }
 
 const DiscCardComponent = React.forwardRef<HTMLDivElement, DiscCardProps>(
-  ({ disc, onCancel, onSkipTrack, onUnskipTrack, onStopTrack, onReview, onReIdentify, onAdvance, onEject, onReportBug, onOpenSettings, onIdentify, identifyLabel, onRetryFromStaging }, ref) => {
+  ({ disc, onCancel, onSkipTrack, onUnskipTrack, onStopTrack, onStartRip, onReview, onReIdentify, onAdvance, onEject, onReportBug, onOpenSettings, onIdentify, identifyLabel, onRetryFromStaging }, ref) => {
     const [isHovered, setIsHovered] = React.useState(false);
     const recovery = useJobRecovery(disc.state === "error" && onRetryFromStaging ? disc.id : null);
     const posterUrl = usePosterImage(disc.id, disc.title);
@@ -657,10 +663,56 @@ const DiscCardComponent = React.forwardRef<HTMLDivElement, DiscCardProps>(
                     {disc.ripPhase === 'before_rip' ? "⏸" : "✓"}
                   </span>
                   <span>
-                    {disc.ripPhase === 'before_rip'
+                    {disc.ripHeld
+                      ? "Nothing ripped yet. Leave the disc in the drive, skip the tracks you don't want, then start the rip."
+                      : disc.ripPhase === 'before_rip'
                       ? "Nothing ripped yet. Leave the disc in the drive: the rip starts once you confirm the title."
                       : "Already ripped. The disc is no longer read unless you re-rip a track."}
                   </span>
+                </div>
+              )}
+
+              {/* Held before the rip: the tracks to choose from, and the button
+                  that starts it. A movie's review page has no Start rip, so the
+                  card is the one place that always can. */}
+              {disc.state === 'review_needed' && disc.ripHeld && disc.tracks && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 16 }}>
+                  {onStartRip && (
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); onStartRip(); }}
+                      // With every track skipped the server refuses the start:
+                      // a rip with nothing selected would rip everything.
+                      disabled={!disc.tracks.some((t) => t.state === 'pending')}
+                      data-testid="disccard-start-rip"
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 8,
+                        width: "100%",
+                        padding: "12px 16px",
+                        fontFamily: sv.mono,
+                        fontSize: 12,
+                        fontWeight: 700,
+                        letterSpacing: "0.18em",
+                        textTransform: "uppercase",
+                        color: sv.cyanHi,
+                        border: `1px solid ${sv.cyan}`,
+                        background: `${sv.cyan}1f`,
+                        cursor: disc.tracks.some((t) => t.state === 'pending') ? "pointer" : "not-allowed",
+                        opacity: disc.tracks.some((t) => t.state === 'pending') ? 1 : 0.45,
+                      }}
+                    >
+                      <IcoDisc size={14} />
+                      <span>
+                        {disc.tracks.some((t) => t.state === 'pending')
+                          ? "Start rip →"
+                          : "Nothing to rip: un-skip a track"}
+                      </span>
+                    </button>
+                  )}
+                  <TrackGrid tracks={disc.tracks} onSkipTrack={onSkipTrack} onUnskipTrack={onUnskipTrack} />
                 </div>
               )}
 

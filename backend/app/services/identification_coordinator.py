@@ -65,6 +65,11 @@ logger = logging.getLogger(__name__)
 # substring) can't drift between the two sites. job_manager imports it; the
 # import goes this direction because job_manager already imports this module.
 NO_TITLE_REVIEW_REASON = "Could not determine title. Please enter the title to continue."
+# Review reason a disc held before its rip carries (the hold_before_rip setting).
+# The dashboard keys on the first sentence (RIP_HOLD_REASON_PREFIX in
+# frontend/.../ReviewQueue/startRip.ts) to list the tracks and offer Start rip on
+# the card, so keep the two in step. job_manager imports it, like the one above.
+RIP_HOLD_REASON = "Holding before the rip. Skip the tracks you don't want, then start the rip."
 
 # Permissive title-selection floor for identity-unknown discs (walk-away B2):
 # anything >= 15 minutes could plausibly be an episode or a feature.
@@ -707,13 +712,65 @@ class IdentificationCoordinator:
             )
         return skipped
 
+    async def _hold_before_rip(self, job_id: int) -> bool:
+        """Park a freshly identified disc for Start rip. True when it was parked.
+
+        Opt-in: only with the ``hold_before_rip`` setting on. MakeMKV cannot
+        drop a title from a pass that has begun, so the cheap moment to choose
+        tracks is between the scan and the rip.
+
+        The disc waits in REVIEW_NEEDED with every title still PENDING or
+        SKIPPED, the state ``JobManager.start_ripping`` already resumes from
+        (and backs up from first, when backups are on). Titles can be skipped
+        and un-skipped while it waits.
+
+        Only a disc in a drive is held: an import or a staging job has no disc
+        waiting and nothing the user could change by looking first. The sites
+        that resume a job after the user answered a question do not come through
+        here, so answering starts the rip as it always did.
+        """
+        from app.services.config_service import get_config
+
+        # getattr: a config stub written before the setting existed has no such
+        # field, and means "off" like the default.
+        if not getattr(await get_config(), "hold_before_rip", False):
+            return False
+        async with async_session() as session:
+            job = await session.get(DiscJob, job_id)
+            if job is None or job.drive_id in ("import", "staging"):
+                return False
+            if job.state not in (JobState.RIPPING, JobState.BACKING_UP):
+                return False
+            if not await self._state_machine.transition_to_review(
+                job, session, reason=RIP_HOLD_REASON, broadcast=False
+            ):
+                return False
+            # The state machine's own broadcast carries no reason, and the
+            # reason is what tells the dashboard this review is a hold.
+            await ws_manager.broadcast_job_update(
+                job_id,
+                job.state.value,
+                total_titles=job.total_titles,
+                review_reason=RIP_HOLD_REASON,
+            )
+        logger.info(
+            f"Job {job_id}: hold_before_rip is on; waiting for Start rip instead of ripping"
+        )
+        return True
+
     async def _hand_off_after_identify(self, job_id: int, state: JobState) -> None:
         """Run the phase chosen by :func:`next_state_after_identify`.
 
         Awaited rather than spawned, matching the direct ``_run_ripping`` await
         every identification site already used; the backup coroutine registers
         and log-tags itself.
+
+        With "hold before rip" on, a disc in the drive is parked for Start rip
+        instead (see ``_hold_before_rip``). Every identification site hands off
+        through here, so this is the one place the hold is applied.
         """
+        if await self._hold_before_rip(job_id):
+            return
         if state is JobState.BACKING_UP:
             await self._run_backup(job_id)
         else:

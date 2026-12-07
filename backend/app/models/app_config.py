@@ -168,6 +168,10 @@ class AppConfig(SQLModel, table=True):
     # Stopping kills the running MakeMKV command and discards that track.
     stop_track_enabled: bool = Field(default=False, sa_column_kwargs={"server_default": text("0")})
 
+    # Park a scanned disc for Start rip instead of ripping at once, so tracks can
+    # be skipped before anything is read. Only for a disc in a drive.
+    hold_before_rip: bool = Field(default=False, sa_column_kwargs={"server_default": text("0")})
+
     # Write a full decrypted disc copy under backup_path after identification and
     # extract from that copy instead of the drive. server_default 0, like
     # discord_notify_ripped: an opt-in feature must read a NULL as disabled.

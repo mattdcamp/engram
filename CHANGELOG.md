@@ -28,6 +28,14 @@ All notable changes to Engram will be documented in this file.
   start again on its own when the disc goes back in. Stopping a track during a full-disc pass
   ends that pass; the tracks still wanted are then ripped one at a time, which re-opens the
   disc for each.
+- Hold before rip, a new setting (off by default, under Maintenance & watchdog). With it on,
+  a disc is scanned and then waits instead of ripping at once: its dashboard card lists the
+  tracks with SKIP and UN-SKIP and a **Start rip** button, so the tracks can be chosen before
+  MakeMKV starts (it cannot drop a track from a rip that is running). Start rip then backs
+  the disc up first when backups are on, as usual. Start rip is not offered while every track
+  is skipped. Taking the disc out cancels the waiting job. Answering a name or season question
+  on a waiting disc starts the rip, as it always did. Imports and staged folders are never
+  held.
 
 ### Fixed
 

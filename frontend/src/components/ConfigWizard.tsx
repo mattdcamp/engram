@@ -197,6 +197,7 @@ interface ConfigData {
     alwaysReview: boolean;
     skipDuplicateTitles: boolean;
     stopTrackEnabled: boolean;
+    holdBeforeRip: boolean;
     backupBeforeRip: boolean;
     backupPath: string;
     namingSeasonFormat: string;
@@ -299,6 +300,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
         alwaysReview: false,
         skipDuplicateTitles: false,
         stopTrackEnabled: false,
+        holdBeforeRip: false,
         backupBeforeRip: false,
         backupPath: '',
         namingSeasonFormat: 'Season {season:02d}',
@@ -517,6 +519,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                     alwaysReview: data.always_review ?? false,
                     skipDuplicateTitles: data.skip_duplicate_titles ?? false,
                     stopTrackEnabled: data.stop_track_enabled ?? false,
+                    holdBeforeRip: data.hold_before_rip ?? false,
                     backupBeforeRip: data.backup_before_rip ?? false,
                     backupPath: data.backup_path || '',
                     namingSeasonFormat: data.naming_season_format || 'Season {season:02d}',
@@ -813,6 +816,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                     always_review: config.alwaysReview,
                     skip_duplicate_titles: config.skipDuplicateTitles,
                     stop_track_enabled: config.stopTrackEnabled,
+                    hold_before_rip: config.holdBeforeRip,
                     backup_before_rip: config.backupBeforeRip,
                     backup_path: config.backupPath,
                     naming_season_format: config.namingSeasonFormat,
@@ -2140,6 +2144,26 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                                         a track or drop one from a running rip, so stopping ends the current
                                         MakeMKV command, discards what was ripped of that track and moves on to
                                         the next. A stopped track ends skipped and cannot be un-skipped.
+                                    </span>
+                                </span>
+                            </label>
+                        </div>
+
+                        <div className="form-group checkbox-group">
+                            <label className="checkbox-label checkbox-plain">
+                                <input
+                                    type="checkbox"
+                                    checked={config.holdBeforeRip}
+                                    onChange={(e) => handleInputChange('holdBeforeRip', e.target.checked)}
+                                />
+                                <span className="checkbox-text">
+                                    <strong>Hold before rip</strong>
+                                    <span className="checkbox-hint">
+                                        After a disc is scanned, wait on its dashboard card with the track list and
+                                        a Start rip button instead of ripping at once, so tracks can be skipped
+                                        before anything is read. A disc that is waiting for an answer about its
+                                        title is unchanged, and answering still starts its rip. Imports are never
+                                        held.
                                     </span>
                                 </span>
                             </label>

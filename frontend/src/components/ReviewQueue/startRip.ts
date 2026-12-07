@@ -43,6 +43,26 @@ export function canStartRip(job: Pick<Job, 'backup_status'>, titles: RipTitle[])
   return titles.every((t) => PRE_RIP_STATES.has(t.state) || isUnrippedPlayAll(t));
 }
 
+/** How the review reason of a disc held before its rip begins (hold before
+ *  rip is on). Mirrors RIP_HOLD_REASON in
+ *  backend/app/services/identification_coordinator.py: the card keys on it to
+ *  offer the track list and Start rip in place. */
+export const RIP_HOLD_REASON_PREFIX = 'Holding before the rip';
+
+/** True for a disc that was scanned and is waiting for Start rip because hold
+ *  before rip is on, as opposed to one parked on a question about its title. */
+export function isRipHeld(
+  job: Pick<Job, 'state' | 'review_reason' | 'backup_status'>,
+  titles: RipTitle[],
+): boolean {
+  return (
+    job.state === 'review_needed' &&
+    !!job.review_reason?.startsWith(RIP_HOLD_REASON_PREFIX) &&
+    titles.length > 0 &&
+    canStartRip(job, titles)
+  );
+}
+
 /** The user-facing message from a failed /start response: FastAPI's `detail`
  *  when the body is JSON, otherwise the raw text. */
 export function startRipErrorMessage(body: string): string {

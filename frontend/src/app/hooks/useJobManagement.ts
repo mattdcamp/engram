@@ -5,7 +5,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
 import { useWebSocket } from '../../hooks/useWebSocket';
-import { apiFetch, apiFetchVoid, seasonAnswerBody, skipRipTitle, stopRipTitle, unskipRipTitle } from '../../api/client';
+import { apiFetch, apiFetchVoid, seasonAnswerBody, skipRipTitle, startRip, stopRipTitle, unskipRipTitle } from '../../api/client';
 import { recoveryErrorMessage, retryFromStaging } from '../../api/recoveryClient';
 import type { Job, DiscTitle, SeasonAnswer, WebSocketMessage, UpdateStatus, UpdateStatusMessage, ParkedDisc, ParkedDiscsMessage, BackupProgressMessage } from '../../types';
 import type { ArmedIdentity } from '../components/ArmedDriveCard';
@@ -329,6 +329,17 @@ export function useJobManagement(devMode: boolean = false) {
         }
     }
 
+    async function startHeldRip(jobId: string) {
+        try {
+            await startRip(Number(jobId));
+            // Job state arrives via WebSocket.
+        } catch (error) {
+            console.error('Failed to start rip:', error);
+            toast.error(`Could not start the rip. ${errorText(error)}`);
+            void fetchJobsAndTitles();
+        }
+    }
+
     async function advanceJob(jobId: string) {
         try {
             await apiFetchVoid(`/api/jobs/${jobId}/advance`, { method: 'POST' });
@@ -582,6 +593,7 @@ export function useJobManagement(devMode: boolean = false) {
         skipTrack,
         unskipTrack,
         stopTrack,
+        startHeldRip,
         retryJobFromStaging,
         clearFinished,
         setJobName,
