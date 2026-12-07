@@ -67,6 +67,13 @@ All notable changes to Engram will be documented in this file.
 - When a full-disc rip is followed by a second pass for the tracks it left behind, a track that
   stalled in that second pass could send a different, already-ripped track to review as
   "stalled". The stall is now recorded on the track that stalled.
+- The review pages now work on a phone. Below 768px wide the title list and the inspector no longer
+  sit side by side: tapping a title opens its inspector right under that row. Save, Process, Start
+  rip and Re-match all dock to the bottom of the screen instead of running off the right edge of the
+  header, and so does the bulk-selection bar once rows are checked. The page title is visible again,
+  and the movie version picker stacks its details, edition field and buttons. Buttons and
+  checkboxes are finger-sized there, and the episode pickers stay readable on the dark page and no
+  longer make iOS zoom in when tapped. From 768px up the pages are unchanged.
 
 ## [0.46.2] - 2026-12-05
 
