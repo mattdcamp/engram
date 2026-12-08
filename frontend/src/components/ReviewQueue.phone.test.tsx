@@ -89,6 +89,14 @@ describe('ReviewQueue on a wide screen', () => {
         expect(within(header).getByRole('button', { name: /re-match all/i })).toBeInTheDocument();
         expect(within(header).getByRole('button', { name: /keyboard shortcuts/i })).toBeInTheDocument();
     });
+
+    it('opens on the first ripped track, not on one that was skipped', async () => {
+        mockBackend([title(1, { state: 'skipped' }), title(2), title(3)]);
+        renderPage();
+
+        expect(await screen.findByText(/inspector — title #2/i)).toBeInTheDocument();
+        expect(row(1)).toHaveTextContent('skipped, not ripped');
+    });
 });
 
 describe('ReviewQueue on a phone', () => {

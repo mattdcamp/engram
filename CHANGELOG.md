@@ -77,6 +77,10 @@ All notable changes to Engram will be documented in this file.
 - On a phone, the SKIP, UN-SKIP and STOP buttons on a track are large enough to tap (they were
   16px tall), and a disc's name wraps onto a second line instead of being cut off after a dozen
   letters. Applies below 768px wide only.
+- On the TV review page, a track that was skipped and never ripped no longer reads "needs
+  review". It is dimmed and says "skipped, not ripped", and the page opens on the first ripped
+  track that needs attention instead of on a skipped one. The server never waited on those
+  tracks; only the list said otherwise.
 
 ## [0.46.2] - 2026-12-05
 
