@@ -439,12 +439,15 @@ function ReviewQueue() {
         if (selectedTitleId !== null) return;
         const active = titles.filter((t) => t.state !== 'completed' && t.state !== 'failed');
         if (active.length === 0) return;
-        const firstReview = active.find(
+        // A skipped track was never ripped, so it is not the one to look at
+        // first, however unmatched it is.
+        const ripped = active.filter((t) => t.state !== 'skipped');
+        const firstReview = ripped.find(
             (t) => !t.matched_episode || t.match_confidence < MATCHING_CONFIG.AUTO_MATCH_THRESHOLD,
         );
         // Functional, so a j/k pressed before this passive effect flushes is not
         // overwritten by the stale `null` this closure saw.
-        setSelectedTitleId((current) => current ?? (firstReview ?? active[0]).id);
+        setSelectedTitleId((current) => current ?? (firstReview ?? ripped[0] ?? active[0]).id);
     }, [titles, selectedTitleId]);
 
     const handleEpisodeChange = (titleId: number, episodeCode: string) => {

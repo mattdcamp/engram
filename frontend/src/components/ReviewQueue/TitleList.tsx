@@ -21,7 +21,11 @@ const truncate: CSSProperties = {
 function assignmentLabel(
     selection: string | undefined,
     episodeName: (code: string) => string,
+    unripped: boolean,
 ): { text: string; color: string } {
+    // A skipped track was never ripped. Nothing waits on it (the server leaves
+    // it out when it counts what is unresolved), so it must not ask for review.
+    if (!selection && unripped) return { text: 'skipped, not ripped', color: sv.inkFaint };
     if (!selection) return { text: 'needs review', color: sv.yellow };
     if (selection === 'extra') return { text: 'extra', color: sv.cyan };
     if (selection === 'skip') return { text: 'discarded', color: sv.inkFaint };
@@ -93,10 +97,11 @@ export function TitleList({
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {titles.map((title) => {
                 const selection = selections[title.id];
-                const assignment = assignmentLabel(selection, episodeName);
+                const unripped = title.state === 'skipped';
+                const assignment = assignmentLabel(selection, episodeName, unripped);
                 const inConflict = selectionCollides(selection, collisions);
                 const isActive = title.id === selectedTitleId;
-                const needsReview = !selection;
+                const needsReview = !selection && !unripped;
                 // Live, per-title in-flight signal driven by the WebSocket title
                 // state (persists for the real match duration — unlike the parent's
                 // ephemeral isRematching, which clears the instant the POST returns).
@@ -169,6 +174,7 @@ export function TitleList({
                             border: `1px solid ${accent}${accent === sv.line ? '' : '66'}`,
                             color: sv.ink,
                             cursor: 'pointer',
+                            opacity: unripped && !selection ? 0.55 : undefined,
                             boxShadow: isActive ? `0 0 0 1px ${sv.cyan}, 0 0 18px ${sv.cyan}28` : undefined,
                             transition: 'border-color 120ms, box-shadow 120ms, background 120ms',
                         }}

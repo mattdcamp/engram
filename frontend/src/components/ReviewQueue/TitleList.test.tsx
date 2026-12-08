@@ -36,6 +36,20 @@ function renderList(titles: DiscTitle[]) {
     );
 }
 
+describe('TitleList: tracks that were never ripped', () => {
+    it('does not ask for a review of a skipped track', () => {
+        renderList([makeTitle({ id: 1 }), makeTitle({ id: 2, title_index: 2, state: 'skipped' })]);
+
+        const ripped = document.querySelector<HTMLElement>('[data-title-row="1"]')!;
+        const skipped = document.querySelector<HTMLElement>('[data-title-row="2"]')!;
+        expect(ripped).toHaveTextContent('needs review');
+        expect(skipped).toHaveTextContent('skipped, not ripped');
+        expect(skipped).not.toHaveTextContent('needs review');
+        expect(skipped).toHaveStyle({ opacity: '0.55' });
+        expect(ripped.style.opacity).toBe('');
+    });
+});
+
 describe('TitleList: organize failure (#563)', () => {
     it('flags a track whose file could not be moved', () => {
         renderList([
