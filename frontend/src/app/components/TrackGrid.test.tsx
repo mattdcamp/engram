@@ -202,8 +202,20 @@ describe("TrackGrid: track details preference", () => {
   });
 
   it("shows nothing extra until the preference is turned on", () => {
-    render(<TrackGrid tracks={[makeTrack({ id: "1", state: "pending", ...playlist })]} />);
+    render(
+      <TrackGrid
+        tracks={[
+          makeTrack({
+            id: "1",
+            state: "pending",
+            ...playlist,
+            rippedBefore: [{ job_id: 16, outcome: "filed", filed_as: "S01E03" }],
+          }),
+        ]}
+      />,
+    );
     expect(screen.queryByTestId("track-facts-1")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("track-before-1")).not.toBeInTheDocument();
   });
 
   describe("turned on", () => {
@@ -240,6 +252,43 @@ describe("TrackGrid: track details preference", () => {
     it("renders no empty line when the scan gave nothing", () => {
       render(<TrackGrid tracks={[makeTrack({ id: "1", state: "pending" })]} />);
       expect(screen.queryByTestId("track-facts-1")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("track-before-1")).not.toBeInTheDocument();
+    });
+
+    it("says what became of the track the earlier times the disc was ripped", () => {
+      render(
+        <TrackGrid
+          tracks={[
+            makeTrack({
+              id: "1",
+              state: "pending",
+              ...playlist,
+              rippedBefore: [
+                { job_id: 19, outcome: "skipped" },
+                { job_id: 16, outcome: "filed", filed_as: "S01E03" },
+              ],
+            }),
+            makeTrack({ id: "2", state: "skipped", rippedBefore: [{ job_id: 19, outcome: "did_not_rip" }] }),
+          ]}
+        />,
+      );
+      expect(screen.getByTestId("track-before-1")).toHaveTextContent("In library as S01E03 (job 16)");
+      expect(screen.getByTestId("track-before-1")).toHaveAttribute("data-tone", "filed");
+      expect(screen.getByTestId("track-before-1")).toHaveAttribute(
+        "title",
+        "job 19: skipped\njob 16: in library as S01E03",
+      );
+      expect(screen.getByTestId("track-before-2")).toHaveTextContent(/^Last time: did not rip/);
+      expect(screen.getByTestId("track-before-2")).toHaveAttribute("data-tone", "failed");
+    });
+
+    it("leaves the earlier rips off a track once it is being ripped", () => {
+      render(
+        <TrackGrid
+          tracks={[makeTrack({ id: "1", state: "ripping", rippedBefore: [{ job_id: 16, outcome: "skipped" }] })]}
+        />,
+      );
+      expect(screen.queryByTestId("track-before-1")).not.toBeInTheDocument();
     });
   });
 });

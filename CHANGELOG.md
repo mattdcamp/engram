@@ -17,7 +17,12 @@ All notable changes to Engram will be documented in this file.
 - Track details, a new display preference (off by default, under Preferences, saved per
   browser). With it on, a track waiting to be ripped shows its size, chapter count and source
   playlist or clip on its dashboard card, so two tracks of the same length can be told apart
-  before the rip, and the review page shows the source too.
+  before the rip, and the review page shows the source too. On a disc that was ripped before,
+  each waiting track also says what became of it then: "In library as S01E03 (job 16)" (or the
+  film's file name), or for the latest rip "Last time: skipped", "did not rip" or "not filed".
+  A track counts as the same when its disc has the same label and it has the same source and
+  scanned size, so a film's Blu-ray and 4K disc sharing a label and playlist names are kept
+  apart. The titles API gives each title a `ripped_before` list for this.
 - Stop control on a ripping track, a new setting (off by default, under Maintenance &
   watchdog). With it on, the track that is being ripped has a STOP button on its dashboard
   card (STOP, then a second click to confirm). MakeMKV cannot pause a track or drop one from a

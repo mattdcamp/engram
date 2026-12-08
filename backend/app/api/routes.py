@@ -183,6 +183,17 @@ def _job_response(job: DiscJob) -> JobResponse:
     return resp
 
 
+class PriorRipResponse(BaseModel):
+    """The same track on an earlier job of the same disc, and what became of it."""
+
+    job_id: int
+    # filed | extra | skipped | discarded | did_not_rip | in_review | unfinished
+    outcome: str
+    # The episode code, or the file's name for a movie or an extra.
+    filed_as: str | None = None
+    created_at: str | None = None
+
+
 class TitleResponse(BaseModel):
     """Response model for a disc title with match results."""
 
@@ -211,6 +222,9 @@ class TitleResponse(BaseModel):
     discdb_match_details: str | None = None
     discdb_flagged: bool = False
     discdb_flag_reason: str | None = None
+    # The same track on earlier jobs of this disc, newest first. Only the
+    # titles endpoint fills it in.
+    ripped_before: list[PriorRipResponse] = []
 
     model_config = {"from_attributes": True}
 
@@ -740,12 +754,33 @@ async def get_job(job: DiscJob = Depends(get_job_or_404)) -> JobResponse:
 async def get_job_titles(
     job: DiscJob = Depends(get_job_or_404),
     session: AsyncSession = Depends(get_session),
-) -> list[DiscTitle]:
-    """Get all titles with match results for a job."""
+) -> list[TitleResponse]:
+    """Get all titles with match results for a job.
+
+    Each title also says what became of the same track the earlier times this
+    disc was ripped (see ``app.services.prior_rips``).
+    """
+    from app.services.prior_rips import prior_rips
+
     result = await session.execute(
         select(DiscTitle).where(DiscTitle.job_id == job.id).order_by(DiscTitle.title_index)
     )
-    return list(result.scalars().all())
+    titles = list(result.scalars().all())
+    earlier = await prior_rips(session, job, titles)
+    responses = []
+    for title in titles:
+        response = TitleResponse.model_validate(title)
+        response.ripped_before = [
+            PriorRipResponse(
+                job_id=rip.job_id,
+                outcome=rip.outcome,
+                filed_as=rip.filed_as,
+                created_at=rip.created_at.isoformat() if rip.created_at else None,
+            )
+            for rip in earlier.get(title.id, [])
+        ]
+        responses.append(response)
+    return responses
 
 
 class RosterClaim(BaseModel):
