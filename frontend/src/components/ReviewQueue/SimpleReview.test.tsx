@@ -248,6 +248,75 @@ describe('SimpleReview', () => {
         });
     });
 
+    describe('the season list', () => {
+        const season: RosterEpisode[] = [
+            { episode_code: 'S01E01', episode_number: 1, name: 'Pilot' },
+            { episode_code: 'S01E02', episode_number: 2, name: 'Top Banana' },
+            {
+                episode_code: 'S01E03',
+                episode_number: 3,
+                name: 'Bringing Up Buster',
+                filed_by: [{ job_id: 7, disc_number: 2, volume_label: 'SHOW_S1_D2' }],
+            },
+            { episode_code: 'S01E05', episode_number: 5, name: 'Charity Drive' },
+        ];
+        const seasonRows = () => screen.getAllByTestId('simple-season-row');
+
+        it('shows every episode of the season with who has it', () => {
+            renderList({ 1: 'S01E01' }, { episodes: season });
+
+            expect(seasonRows()).toHaveLength(4);
+            expect(seasonRows()[0]).toHaveAttribute('data-status', 'here');
+            expect(seasonRows()[0]).toHaveTextContent('S01E01');
+            expect(seasonRows()[0]).toHaveTextContent('Pilot');
+            expect(seasonRows()[0]).toHaveTextContent('Track #1');
+
+            expect(seasonRows()[1]).toHaveAttribute('data-status', 'open');
+            expect(seasonRows()[1]).toHaveTextContent('Unclaimed');
+
+            // Filed by another disc, and filed by a track of this one.
+            expect(seasonRows()[2]).toHaveAttribute('data-status', 'filed');
+            expect(seasonRows()[2]).toHaveTextContent('In library · disc 2');
+            expect(seasonRows()[3]).toHaveAttribute('data-status', 'filed');
+            expect(seasonRows()[3]).toHaveTextContent('In library · track #4');
+
+            expect(screen.getByTestId('simple-season-summary')).toHaveTextContent(
+                'Season 1 episodes [4] — 2 in library · 1 on this disc · 1 unclaimed',
+            );
+        });
+
+        it('says in the picker that an episode is already in the library', () => {
+            renderList({ 1: 'S01E01' }, { episodes: season });
+
+            const picker = screen.getByRole('combobox', { name: 'Choice for title 2' });
+            expect(
+                within(picker).getByRole('option', { name: 'S01E03 · Bringing Up Buster (in library, disc 2)' }),
+            ).toBeInTheDocument();
+        });
+
+        it('warns when a track is set to an episode another disc already filed', () => {
+            renderList({ 1: 'S01E01', 2: 'S01E03' }, { episodes: season });
+
+            expect(seasonRows()[2]).toHaveAttribute('data-status', 'again');
+            expect(seasonRows()[2]).toHaveTextContent('Track #2 · already in library (disc 2)');
+        });
+
+        it('can be folded away', () => {
+            renderList({ 1: 'S01E01' }, { episodes: season });
+
+            fireEvent.click(screen.getByRole('button', { name: /season 1 episodes/i }));
+
+            expect(screen.queryByTestId('simple-season-row')).not.toBeInTheDocument();
+            expect(screen.getByTestId('simple-season-summary')).toBeInTheDocument();
+        });
+
+        it('is left out when the season has no episode list', () => {
+            renderList({ 1: 'S01E01' }, { episodes: [] });
+
+            expect(screen.queryByTestId('simple-season')).not.toBeInTheDocument();
+        });
+    });
+
     it('freezes the pickers while a save is in flight', () => {
         renderList({ 1: 'S01E01' }, { disabled: true });
         for (const picker of screen.getAllByRole('combobox')) expect(picker).toBeDisabled();

@@ -420,6 +420,16 @@ gives the reason, and offers **Re-rip this title** (clean the disc and put it
 back in) or the one choice **Leave this track out**. A track that failed
 outright waits on nothing and is shown under the list as **Failed**, so a
 missing episode is not mistaken for a finished one.
+
+Under the tracks is the whole season, one line per episode, so you can see
+what a disc adds and what is still missing. Each line says where the episode
+stands: **Track #N** (a track of this disc is set to it), **In library** with
+the disc that filed it (another disc of the show, or a track of this one),
+or **Unclaimed**. The list follows your choices as you make them. An episode
+another disc has already filed is marked **in library** in the picker too, and
+a track set to one is flagged in yellow, since filing it would put the same
+episode in the library twice. The line above the list adds the season up and
+folds it away.
 Everything else the usual page offers is still there: tapping a track's name
 opens its candidates, playback, AI match and re-match under the row, and
 **Save and finish later** and **Re-match all** sit under the list. A disc that
