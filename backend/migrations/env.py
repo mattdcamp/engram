@@ -28,7 +28,12 @@ config.set_main_option("sqlalchemy.url", _sync_url)
 # tear down the app's already-configured loggers — fileConfig defaults to
 # disabling them, which silently broke loguru->caplog propagation for any test
 # running after an init_db() call.
-if config.config_file_name is not None:
+#
+# The app's own startup upgrade opts out altogether (configure_logger=False on
+# the Config): even with existing loggers kept, fileConfig replaces the root
+# logger's handlers and level, which cut the app's stdlib loggers off from its
+# log for the rest of the process whenever a revision was applied.
+if config.config_file_name is not None and config.attributes.get("configure_logger", True):
     fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 # Use SQLModel's metadata for autogenerate support

@@ -81,6 +81,10 @@ All notable changes to Engram will be documented in this file.
   review". It is dimmed and says "skipped, not ripped", and the page opens on the first ripped
   track that needs attention instead of on a skipped one. The server never waited on those
   tracks; only the list said otherwise.
+- **Logging after a database upgrade.** A startup that applied a database migration left Engram
+  logging almost nothing afterwards: the job manager, the rip and the drive monitor went quiet below
+  warnings, and what they did log missed the log file, until the next restart. Migrations no longer
+  reconfigure logging when Engram runs them itself.
 
 ## [0.46.2] - 2026-12-05
 

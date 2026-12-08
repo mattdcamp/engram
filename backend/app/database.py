@@ -130,6 +130,10 @@ def _run_alembic_upgrade() -> None:
         from alembic.config import Config
 
         alembic_cfg = Config(str(_ALEMBIC_INI))
+        # Logging is set up before this runs. Left to itself, migrations/env.py
+        # would configure it again from alembic.ini, which replaces the root
+        # logger's handler and level for the rest of the process.
+        alembic_cfg.attributes["configure_logger"] = False
 
         # Check if alembic_version table exists (i.e., Alembic has been initialized)
         from sqlalchemy import create_engine, inspect

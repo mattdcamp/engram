@@ -174,6 +174,45 @@ class TestWholeChainIdempotency:
 
 
 @pytest.mark.unit
+class TestStartupUpgradeKeepsLogging:
+    """Applying a revision at startup must leave the app's logging alone.
+
+    migrations/env.py configures logging from alembic.ini. Run in process, that
+    replaced the root logger's handler (the bridge into Loguru) with Alembic's
+    console handler and raised the root level to WARNING. After any startup
+    that applied a revision, the job manager, the extractor and the drive
+    monitor logged nothing below WARNING until the next restart, and what they
+    did log missed the log file.
+    """
+
+    def test_root_logger_is_untouched(self, alembic_db):
+        import logging
+
+        from alembic import command
+
+        import app.database as db_mod
+
+        cfg, engine = alembic_db
+        command.stamp(cfg, BEFORE_DROP_REV)
+
+        root = logging.getLogger()
+        saved_handlers, saved_level = root.handlers[:], root.level
+        bridge = logging.NullHandler()
+        root.handlers = [bridge]
+        root.setLevel(logging.INFO)
+        try:
+            db_mod._run_alembic_upgrade()
+
+            # The upgrade really ran, so env.py was loaded.
+            assert _current_rev(engine) == _head(cfg)
+            assert root.handlers == [bridge]
+            assert root.level == logging.INFO
+        finally:
+            root.handlers = saved_handlers
+            root.setLevel(saved_level)
+
+
+@pytest.mark.unit
 class TestSelfHealFailureReporting:
     """A non-duplicate-column failure must still propagate (stamping past it
     would silently skip its work), but it has to be reported ONCE, as an error
