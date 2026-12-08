@@ -101,6 +101,12 @@ All notable changes to Engram will be documented in this file.
   logging almost nothing afterwards: the job manager, the rip and the drive monitor went quiet below
   warnings, and what they did log missed the log file, until the next restart. Migrations no longer
   reconfigure logging when Engram runs them itself.
+- **A disc with two damaged tracks no longer loses the rest.** When a track stops ripping
+  part-way, Engram ends it and goes on to the next. After two such stalls with nothing saved
+  it gave up on the whole disc, which is right for a disc that cannot be opened at all, but it
+  also ended a rip whose first two tracks each had an unreadable spot: a third, readable track
+  was never tried. Only a stall that came before any video was written (under 16 MB) now
+  counts toward giving up.
 
 ## [0.46.2] - 2026-12-05
 

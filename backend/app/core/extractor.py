@@ -77,13 +77,21 @@ _LICENSE_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
 # Post-process force checks bypass this requirement (process exit guarantees write done).
 STABLE_CHECKS_REQUIRED = 3
 
-# Consecutive stalled commands, with nothing written by any of them, after which
-# a rip gives up instead of re-opening the disc once per remaining title. A disc
-# that has failed this many times in a row at disc-open is not going to succeed
-# on the next title, and each retry costs a full ripping_stall_timeout.
-# Abandoning is safe because every skipped title still routes to REVIEW as
-# re-rippable (see route_rip_failure_to_review).
+# Stalled commands that got nowhere (see STALL_PROGRESS_FLOOR_BYTES), with no
+# title finished by any command, after which a rip gives up instead of
+# re-opening the disc once per remaining title. A disc that has failed this many
+# times at disc-open is not going to succeed on the next title, and each retry
+# costs a full ripping_stall_timeout. Abandoning is safe because every skipped
+# title still routes to REVIEW as re-rippable (see route_rip_failure_to_review).
 ZERO_OUTPUT_STALL_LIMIT = 2
+
+# A stalled command that had written at least this much was reading the disc
+# when it stopped: it met a spot it could not read in its own title, which says
+# nothing about the next title. Only a command that wrote less (a region-locked
+# disc never gets as far as creating the file) counts toward giving up. Sixteen
+# megabytes is a second or two of video, well past a header written before the
+# first read.
+STALL_PROGRESS_FLOOR_BYTES = 16 * 1024 * 1024
 
 # Seconds between stall-watchdog polls. A module constant so tests can shorten it;
 # production behaviour is unchanged at 5 s.
@@ -130,11 +138,16 @@ def _is_stalled(now: float, last_progress: float, timeout: float) -> bool:
 def _should_abandon_zero_output_rip(stall_count: int, completed_outputs: int) -> bool:
     """Whether to stop issuing rip commands because the disc is unreadable.
 
-    True only when this invocation has stalled ``ZERO_OUTPUT_STALL_LIMIT`` times
-    **and** produced no completed output at all. Requiring zero output is what
-    keeps the "one bad title, rest of the disc fine" case working: as soon as a
-    single file lands, the rip is partially succeeding and every remaining title
-    is still worth attempting.
+    ``stall_count`` is the number of stalled commands that got nowhere: ones
+    that stalled after writing less than ``STALL_PROGRESS_FLOOR_BYTES``. A
+    command that stalled part-way through a title is not counted, so a disc
+    whose first two titles each have a damaged spot still has its third tried.
+
+    True only when that count has reached ``ZERO_OUTPUT_STALL_LIMIT`` **and**
+    this invocation produced no completed output at all. Requiring zero output
+    is what keeps the "one bad title, rest of the disc fine" case working: as
+    soon as a single file lands, the rip is partially succeeding and every
+    remaining title is still worth attempting.
     """
     if completed_outputs > 0:
         return False
@@ -1560,6 +1573,8 @@ class MakeMKVExtractor:
             final_returncode = 0
             # Tracks which commands were terminated due to stall detection
             stalled_commands: set[int] = set()
+            # How many of them got nowhere (see STALL_PROGRESS_FLOOR_BYTES).
+            dead_stalls = 0
             # Liveness timestamp shared with the stdout reader. It is bumped both on
             # MakeMKV progress lines (see PRGC/PRGV parsing below) and on output-file
             # growth, so a small/fast track that has finished writing but is still
@@ -1925,31 +1940,37 @@ class MakeMKVExtractor:
                             # should_preserve also shields pre-existing files from
                             # a prior rip (another title's good episode in the
                             # staging dir during a single-title re-rip).
+                            partial_bytes = 0
                             for mkv in glob_media(output_dir, "*.mkv"):
                                 if not completion.should_preserve(mkv.name):
                                     try:
-                                        size_mb = mkv.stat().st_size / 1024 / 1024
+                                        size = mkv.stat().st_size
+                                        partial_bytes += size
                                         mkv.unlink()
                                         logger.info(
                                             f"Deleted incomplete file: {mkv.name} "
-                                            f"({size_mb:.0f} MB)"
+                                            f"({size / 1024 / 1024:.0f} MB)"
                                         )
                                     except OSError as e:
                                         logger.warning(
                                             f"Failed to delete incomplete file {mkv.name}: {e}"
                                         )
+                            # A command that was reading the disc when it
+                            # stalled met a bad spot in its own title; the next
+                            # title may be fine. Only one that got nowhere says
+                            # the disc itself cannot be read.
+                            if partial_bytes < STALL_PROGRESS_FLOOR_BYTES:
+                                dead_stalls += 1
                             # Give up rather than re-opening a disc that has
                             # already failed at disc-open this many times with
                             # nothing written. Each retry costs a full
                             # stall_timeout, which is what made a region-locked
                             # disc take ~26 minutes to resolve (issue #506).
-                            if _should_abandon_zero_output_rip(
-                                len(stalled_commands), len(output_files)
-                            ):
+                            if _should_abandon_zero_output_rip(dead_stalls, len(output_files)):
                                 remaining = list(range(current_title_idx + 1, len(commands) + 1))
                                 if remaining:
                                     logger.warning(
-                                        f"Abandoning rip after {len(stalled_commands)} "
+                                        f"Abandoning rip after {dead_stalls} "
                                         f"stalled command(s) with no output. Skipping "
                                         f"{len(remaining)} remaining command(s)."
                                     )

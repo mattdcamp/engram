@@ -181,6 +181,72 @@ class TestZeroOutputAbandonWiring:
         assert result.stalled_titles == [1, 2, 3, 4]
         assert sorted(idx for idx, _ in errors) == [1, 2, 3, 4]
 
+    async def test_keeps_going_when_each_stall_came_part_way_through_a_title(self, tmp_path):
+        """Three titles that each stall after writing video: every one is tried.
+
+        A disc with a damaged spot in its first two titles used to lose its
+        third as well, because two stalls of any kind ended the rip.
+        """
+        spawned = []
+
+        def _fake_popen(cmd, **kwargs):
+            # MakeMKV was writing the title when the drive stopped answering.
+            (tmp_path / f"title_t{len(spawned):02d}.mkv").write_bytes(b"x" * 64)
+            proc = _FakeProc(["PRGV:14417,11915,65536"])
+            spawned.append(proc)
+            return proc
+
+        errors: list[tuple[int, str]] = []
+        ex = MakeMKVExtractor(makemkv_path=Path("/usr/bin/makemkvcon"))
+
+        with (
+            patch("app.core.extractor.subprocess.Popen", side_effect=_fake_popen),
+            patch("app.core.extractor.STALL_POLL_INTERVAL", 0.05),
+            patch("app.core.extractor.STALL_PROGRESS_FLOOR_BYTES", 16),
+        ):
+            result = await ex.rip_titles(
+                "/dev/sr0",
+                tmp_path,
+                title_indices=[0, 1, 2],
+                stall_timeout=0.2,
+                title_error_callback=lambda idx, reason: errors.append((idx, reason)),
+                job_id=4,
+            )
+
+        assert len(spawned) == 3
+        assert result.stalled_titles == [1, 2, 3]
+        assert sorted(idx for idx, _ in errors) == [1, 2, 3]
+        # What each command had written is gone: a part of a title is not a title.
+        assert list(tmp_path.glob("*.mkv")) == []
+
+    async def test_a_stall_that_wrote_only_a_header_still_counts(self, tmp_path):
+        """Under the floor is "got nowhere": the rip gives up as it did before."""
+        spawned = []
+
+        def _fake_popen(cmd, **kwargs):
+            (tmp_path / f"title_t{len(spawned):02d}.mkv").write_bytes(b"x" * 8)
+            proc = _FakeProc(["PRGV:14417,11915,65536"])
+            spawned.append(proc)
+            return proc
+
+        ex = MakeMKVExtractor(makemkv_path=Path("/usr/bin/makemkvcon"))
+
+        with (
+            patch("app.core.extractor.subprocess.Popen", side_effect=_fake_popen),
+            patch("app.core.extractor.STALL_POLL_INTERVAL", 0.05),
+            patch("app.core.extractor.STALL_PROGRESS_FLOOR_BYTES", 16),
+        ):
+            result = await ex.rip_titles(
+                "/dev/sr0",
+                tmp_path,
+                title_indices=[0, 1, 2, 3],
+                stall_timeout=0.2,
+                job_id=5,
+            )
+
+        assert len(spawned) == 2
+        assert result.stalled_titles == [1, 2, 3, 4]
+
     async def test_region_mismatch_sets_the_specific_reason(self, tmp_path):
         """A stall preceded by MSG:3032 reports the region cause, not 'dirty'."""
         region_line = (
