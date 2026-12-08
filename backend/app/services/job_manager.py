@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 from sqlmodel import select
 
 from app.api.websocket import manager as ws_manager
-from app.core.analyst import DiscAnalyst
+from app.core.analyst import DiscAnalyst, _is_generic_disc_name
 from app.core.backup_paths import backup_destination, has_room_for_backup
 from app.core.disc_source import DiscSource, resolve_disc_index
 from app.core.extractor import (
@@ -811,14 +811,16 @@ class JobManager:
             # that contends that lock is the insert sentinel — and the sentinel is
             # what triggered this call, so nothing else is waiting on it here.
             new_hash = await self._compute_disc_hash(drive_letter)
-            # Feature C: a reinsert of the SAME disc (hash match) with re-rippable
-            # titles re-rips just those titles instead of spawning a new job.
-            rerip = await self._find_rerip_job(new_hash)
+            # Feature C: a reinsert of the SAME disc (hash match, or its label
+            # when it cannot be fingerprinted) with re-rippable titles re-rips
+            # just those titles instead of spawning a new job.
+            rerip = await self._find_rerip_job(new_hash, volume_label, drive_letter)
             if rerip is not None:
                 rerip_job_id, rerip_title_ids = rerip
                 logger.info(
-                    f"Disc reinserted (hash match) for job {rerip_job_id}; re-ripping "
-                    f"{len(rerip_title_ids)} failed title(s) instead of creating a new job."
+                    f"Disc reinserted ({'hash' if new_hash else 'label'} match) for job "
+                    f"{rerip_job_id}; re-ripping {len(rerip_title_ids)} failed title(s) "
+                    f"instead of creating a new job."
                 )
                 task = asyncio.create_task(
                     with_job_log_context(
@@ -940,20 +942,37 @@ class JobManager:
                 # to spawn it doesn't silently block retries for the next 15s.
                 self._last_job_created_at[drive_letter] = time.monotonic()
 
-    async def _find_rerip_job(self, new_hash: str | None) -> tuple[int, list[int]] | None:
+    async def _find_rerip_job(
+        self,
+        new_hash: str | None,
+        volume_label: str = "",
+        drive_id: str | None = None,
+    ) -> tuple[int, list[int]] | None:
         """Find a REVIEW_NEEDED job for this disc with auto-re-rippable titles.
 
-        Returns ``(job_id, [title_id])`` when the inserted disc's ContentHash
-        matches a settled job holding rip-failed titles still eligible for an
-        automatic re-rip; ``None`` for a different/unfingerprintable disc, a job
-        still actively matching, or no eligible titles (Feature C).
+        Returns ``(job_id, [title_id])`` when the inserted disc is the one a
+        settled job holds rip-failed titles for, still eligible for an automatic
+        re-rip; ``None`` for a different disc, a job still actively matching, or
+        no eligible titles (Feature C).
+
+        The disc is recognised by its ContentHash. One that cannot be
+        fingerprinted is recognised by its volume label instead, in the drive
+        the job was ripped from: the fallback ``_same_disc`` already makes. On
+        Linux the hash needs the disc mounted, which a container holding only
+        the device node never has, so without the fallback a reinsert there
+        always started a new job and ripped the whole disc again. An empty or
+        placeholder label names no particular disc and never matches.
         """
-        if not new_hash:
+        if new_hash:
+            same_disc = DiscJob.content_hash == new_hash
+        elif volume_label and drive_id and not _is_generic_disc_name(volume_label):
+            same_disc = (DiscJob.volume_label == volume_label) & (DiscJob.drive_id == drive_id)
+        else:
             return None
         async with async_session() as session:
             result = await session.execute(
                 select(DiscJob).where(
-                    DiscJob.content_hash == new_hash,
+                    same_disc,
                     DiscJob.state == JobState.REVIEW_NEEDED,
                 )
             )
@@ -3454,11 +3473,23 @@ class JobManager:
 
             await self._release_drive(job_id, drive_id, RIP_OUTCOME_RERIP)
 
+    async def _disc_label_in_drive(self, drive_id: str) -> str | None:
+        """Volume label of the disc in ``drive_id``; None when the drive is empty.
+
+        The label may be an empty string: a disc is there, but unnamed.
+        """
+        from app.core.sentinel import get_volume_label, is_disc_present
+
+        if not await asyncio.to_thread(is_disc_present, drive_id):
+            return None
+        return await asyncio.to_thread(get_volume_label, drive_id)
+
     async def rerip_title_manual(self, job_id: int, title_id: int) -> None:
         """Manually re-rip one title using the disc currently in the drive.
 
-        Verifies the inserted disc matches the job by ContentHash and bypasses
-        the automatic retry cap (the user explicitly asked). Spawns the re-rip in
+        Verifies the inserted disc matches the job, by ContentHash or, for a
+        disc that cannot be fingerprinted, by volume label, and bypasses the
+        automatic retry cap (the user explicitly asked). Spawns the re-rip in
         the background so the request returns promptly (Feature C).
         """
         async with async_session() as session:
@@ -3474,11 +3505,24 @@ class JobManager:
                 raise ValueError("Job is not awaiting re-rip review")
             drive_id = job.drive_id
             job_hash = job.content_hash
+            job_label = job.volume_label
 
         current_hash = await self._compute_disc_hash(drive_id)
         if not current_hash:
-            raise ValueError("No readable disc in the drive — insert the matching disc first")
-        if job_hash:
+            # No fingerprint is not no disc. On Linux the hash needs the disc
+            # mounted, which a container holding only the device node never
+            # has: there this refused every re-rip. Go by the label instead.
+            current_label = await self._disc_label_in_drive(drive_id)
+            if current_label is None:
+                raise ValueError("No readable disc in the drive — insert the matching disc first")
+            if current_label and job_label and current_label != job_label:
+                raise ValueError("A different disc is in the drive — insert the original disc")
+            logger.info(
+                f"Job {sanitize_log_value(job_id)}: the disc cannot be fingerprinted; "
+                f"manual re-rip checked it by volume label "
+                f"({sanitize_log_value(current_label) or 'unnamed'})"
+            )
+        elif job_hash:
             if current_hash != job_hash:
                 raise ValueError("A different disc is in the drive — insert the original disc")
         else:

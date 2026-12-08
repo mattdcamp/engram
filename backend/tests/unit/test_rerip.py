@@ -345,6 +345,107 @@ async def test_find_rerip_job_excludes_ineligible_and_busy():
 
 
 @pytest.mark.asyncio
+async def test_find_rerip_job_goes_by_label_without_a_fingerprint():
+    """A container that cannot mount the disc has no hash: the label stands in."""
+    from app.services.job_manager import job_manager
+
+    job_id, title_id = await _seed_rerip_job(eligible=True, hash_=None)
+
+    assert await job_manager._find_rerip_job(None, "SHOW_S2D1", "F:") == (job_id, [title_id])
+    # Another disc of the set, another drive, and a disc with no name at all.
+    assert await job_manager._find_rerip_job(None, "SHOW_S2D2", "F:") is None
+    assert await job_manager._find_rerip_job(None, "SHOW_S2D1", "G:") is None
+    assert await job_manager._find_rerip_job(None, "", "F:") is None
+
+
+@pytest.mark.asyncio
+async def test_find_rerip_job_ignores_a_placeholder_label():
+    """Every unnamed disc is LOGICAL_VOLUME_ID: that is not the same disc."""
+    from app.services.job_manager import job_manager
+
+    async with _unit_session_factory() as session:
+        job = DiscJob(
+            drive_id="F:",
+            volume_label="LOGICAL_VOLUME_ID",
+            content_type=ContentType.TV,
+            state=JobState.REVIEW_NEEDED,
+            staging_path="/tmp/staging",
+        )
+        session.add(job)
+        await session.commit()
+        await session.refresh(job)
+        session.add(
+            DiscTitle(
+                job_id=job.id,
+                title_index=1,
+                duration_seconds=2819,
+                state=TitleState.REVIEW,
+                match_details=json.dumps({"error": "rip_stalled", "rerip_eligible": True}),
+            )
+        )
+        await session.commit()
+
+    assert await job_manager._find_rerip_job(None, "LOGICAL_VOLUME_ID", "F:") is None
+
+
+@pytest.mark.asyncio
+async def test_find_rerip_job_prefers_the_fingerprint_when_there_is_one():
+    """A disc that can be fingerprinted is never matched by its label alone."""
+    from app.services.job_manager import job_manager
+
+    await _seed_rerip_job(eligible=True)  # hash ABC123, label SHOW_S2D1
+
+    assert await job_manager._find_rerip_job("DIFFERENT", "SHOW_S2D1", "F:") is None
+
+
+@pytest.mark.asyncio
+async def test_rerip_title_manual_goes_by_label_without_a_fingerprint(monkeypatch):
+    import asyncio
+
+    from app.services.job_manager import job_manager
+
+    job_id, title_id = await _seed_rerip_job(eligible=True, hash_=None)
+    monkeypatch.setattr(job_manager, "_compute_disc_hash", AsyncMock(return_value=None))
+    monkeypatch.setattr(job_manager, "_disc_label_in_drive", AsyncMock(return_value="SHOW_S2D1"))
+    spawned = {}
+
+    async def fake_rerip(jid, tids):
+        spawned["args"] = (jid, tids)
+
+    monkeypatch.setattr(job_manager, "rerip_titles", fake_rerip)
+
+    await job_manager.rerip_title_manual(job_id, title_id)
+    await asyncio.sleep(0)
+    assert spawned["args"] == (job_id, [title_id])
+
+
+@pytest.mark.asyncio
+async def test_rerip_title_manual_without_a_fingerprint_rejects_another_label(monkeypatch):
+    from app.services.job_manager import job_manager
+
+    job_id, title_id = await _seed_rerip_job(eligible=True, hash_=None)
+    monkeypatch.setattr(job_manager, "_compute_disc_hash", AsyncMock(return_value=None))
+    monkeypatch.setattr(job_manager, "_disc_label_in_drive", AsyncMock(return_value="SHOW_S2D2"))
+    monkeypatch.setattr(job_manager, "rerip_titles", AsyncMock())
+
+    with pytest.raises(ValueError, match="different disc"):
+        await job_manager.rerip_title_manual(job_id, title_id)
+
+
+@pytest.mark.asyncio
+async def test_rerip_title_manual_rejects_an_empty_drive(monkeypatch):
+    from app.services.job_manager import job_manager
+
+    job_id, title_id = await _seed_rerip_job(eligible=True, hash_=None)
+    monkeypatch.setattr(job_manager, "_compute_disc_hash", AsyncMock(return_value=None))
+    monkeypatch.setattr(job_manager, "_disc_label_in_drive", AsyncMock(return_value=None))
+    monkeypatch.setattr(job_manager, "rerip_titles", AsyncMock())
+
+    with pytest.raises(ValueError, match="No readable disc"):
+        await job_manager.rerip_title_manual(job_id, title_id)
+
+
+@pytest.mark.asyncio
 async def test_rerip_title_manual_verifies_hash_and_spawns(monkeypatch):
     import asyncio
 
