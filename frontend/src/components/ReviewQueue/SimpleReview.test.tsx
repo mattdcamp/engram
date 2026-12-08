@@ -44,6 +44,7 @@ function renderList(
     const onToggleDetails = vi.fn();
     render(
         <SimpleReview
+            jobId={1}
             titles={titles}
             selections={selections}
             collisions={collidingCodes(selections)}
@@ -162,6 +163,89 @@ describe('SimpleReview', () => {
         expect(screen.getByRole('button', { name: 'Details for title 2' })).toHaveAttribute('aria-expanded', 'true');
         fireEvent.click(closed);
         expect(onToggleDetails).toHaveBeenCalledWith(1);
+    });
+
+    describe('a track whose rip stopped part-way', () => {
+        const stalled = title(2, {
+            output_filename: null,
+            match_details: JSON.stringify({
+                error: 'rip_stalled',
+                message: 'Ripping stalled — no progress; the disc may be dirty or damaged.',
+                rerip_eligible: true,
+                rerip_attempts: 0,
+            }),
+        });
+        const withStalled = [titles[0], stalled, titles[2], titles[3]];
+
+        it('says it did not rip, in the list and on its row', () => {
+            renderList({ 1: 'S01E01' }, { titles: withStalled });
+
+            expect(screen.getByTestId('simple-rip-failed-count')).toHaveTextContent('1 did not rip');
+            const row = rows()[1];
+            expect(row).toHaveAttribute('data-rip-failed', 'true');
+            expect(within(row).getByTestId('simple-row-status')).toHaveTextContent('Did not rip');
+            expect(within(row).getByTestId('simple-rip-failed')).toHaveTextContent(/ripping stalled/i);
+            expect(within(row).getByTestId('simple-rip-failed')).toHaveTextContent(/nothing was saved/i);
+            expect(within(row).getByTestId('rerip-button')).toBeInTheDocument();
+        });
+
+        it('offers to leave it out, not an episode it has no file for', () => {
+            const { onAction, onAssign } = renderList({ 1: 'S01E01' }, { titles: withStalled });
+
+            const picker = within(rows()[1]).getByLabelText('Choice for title 2');
+            const offered = within(picker)
+                .getAllByRole('option')
+                .map((option) => option.textContent);
+            expect(offered).toEqual(['Choose…', 'Leave this track out (it will be missing)']);
+
+            fireEvent.change(picker, { target: { value: 'discard' } });
+            expect(onAction).toHaveBeenCalledWith(2, 'discard');
+            expect(onAssign).not.toHaveBeenCalled();
+        });
+
+        it('reads as settled once it is left out', () => {
+            renderList({ 1: 'S01E01', 2: 'skip' }, { titles: withStalled });
+
+            expect(within(rows()[1]).getByTestId('simple-row-status')).toHaveTextContent('✓');
+        });
+
+        it('leaves a ripped track’s row as it was', () => {
+            renderList({ 1: 'S01E01' });
+
+            expect(screen.queryByTestId('simple-rip-failed-count')).not.toBeInTheDocument();
+            expect(rows()[1]).not.toHaveAttribute('data-rip-failed');
+            expect(screen.queryByTestId('simple-rip-failed')).not.toBeInTheDocument();
+        });
+    });
+
+    describe('a track that failed outright', () => {
+        const failed = title(5, {
+            state: 'failed',
+            output_filename: null,
+            match_details: JSON.stringify({ reason: 'Ripping ended with no output file' }),
+        });
+        const discarded = title(6, { state: 'failed', matched_episode: 'skip' });
+
+        it('is shown under the list with the reason, without being asked about', () => {
+            renderList({ 1: 'S01E01' }, { titles: [...titles, failed] });
+
+            expect(rows()).toHaveLength(2);
+            const section = screen.getByTestId('simple-failed');
+            expect(section).toHaveTextContent('Failed [1]');
+            expect(within(section).getByTestId('simple-failed-row')).toHaveTextContent(
+                /ripping ended with no output file.*nothing was saved/i,
+            );
+        });
+
+        it('does not count a track the user discarded as a failure', () => {
+            renderList({ 1: 'S01E01' }, { titles: [...titles, discarded] });
+
+            expect(screen.queryByTestId('simple-failed')).not.toBeInTheDocument();
+            const handled = screen.getByTestId('simple-processed');
+            expect(handled).toHaveTextContent('2 tracks already handled');
+            fireEvent.click(within(handled).getByRole('button'));
+            expect(handled).toHaveTextContent('Discarded');
+        });
     });
 
     it('freezes the pickers while a save is in flight', () => {

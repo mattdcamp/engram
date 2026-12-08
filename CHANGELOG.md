@@ -45,7 +45,10 @@ All notable changes to Engram will be documented in this file.
   episode, Extra or Discard) and the page has one button: it reads "Choose N more" and takes you to
   the next track without a choice until every ripped track has one, then it reads "Proceed" and
   files the disc. Tracks that were never ripped are kept out of the list, behind a line that says
-  how many there are; the usual page lists them among the others, dimmed. Tapping a track's name
+  how many there are; the usual page lists them among the others, dimmed. A track whose rip
+  stopped part-way (a dirty or damaged disc) says "Did not rip" on its row, with the reason, the
+  Re-rip button and one choice, to leave it out, since there is no file to give an episode to. A
+  track that failed outright is shown under the list as not saved. Tapping a track's name
   opens its candidates, playback, AI match and re-match under the row, and Save and finish later
   and Re-match all are under the list. A disc that has not been ripped yet keeps the usual page.
   With it off, nothing changes.

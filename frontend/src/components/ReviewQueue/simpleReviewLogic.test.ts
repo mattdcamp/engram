@@ -4,6 +4,7 @@ import {
     CHOICE_DISCARD,
     choiceValue,
     episodeChoices,
+    failureReason,
     groupReviewTitles,
     proceedLabel,
     proceedState,
@@ -44,7 +45,34 @@ describe('groupReviewTitles', () => {
         ]);
         expect(groups.decide.map((t) => t.id)).toEqual([1, 3, 6]);
         expect(groups.notRipped.map((t) => t.id)).toEqual([2]);
-        expect(groups.processed.map((t) => t.id)).toEqual([4, 5]);
+        expect(groups.processed.map((t) => t.id)).toEqual([4]);
+        expect(groups.failed.map((t) => t.id)).toEqual([5]);
+    });
+
+    it('files a discarded track with the handled ones, not the failures', () => {
+        const discarded = { ...title(7, 'failed'), matched_episode: 'skip' } as DiscTitle;
+        const groups = groupReviewTitles([title(5, 'failed'), discarded]);
+        expect(groups.failed.map((t) => t.id)).toEqual([5]);
+        expect(groups.processed.map((t) => t.id)).toEqual([7]);
+    });
+});
+
+describe('failureReason', () => {
+    it('reads the server’s reason from a string or an object', () => {
+        expect(failureReason(JSON.stringify({ reason: 'Ripping ended with no output file' }))).toBe(
+            'Ripping ended with no output file',
+        );
+        expect(failureReason(JSON.stringify({ error: 'rip_stalled', message: 'Ripping stalled' }))).toBe(
+            'Ripping stalled',
+        );
+        expect(failureReason({ reason: 'No file' } as DiscTitle['match_details'])).toBe('No file');
+    });
+
+    it('is null when there is nothing to read', () => {
+        expect(failureReason(null)).toBeNull();
+        expect(failureReason(undefined)).toBeNull();
+        expect(failureReason('not json')).toBeNull();
+        expect(failureReason(JSON.stringify({ score: 0.4 }))).toBeNull();
     });
 });
 

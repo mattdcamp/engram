@@ -4,11 +4,14 @@ import { IcoRetry } from '../../app/components/icons';
 import { SvBadge, SvLabel, sv } from '../../app/components/synapse';
 import type { DiscTitle } from '../../types';
 import { episodeParts } from './coverage';
+import { DamagedTrackNotice } from './DamagedTrackNotice';
+import { getRerippableStateFromTitle } from './rerip';
 import {
     CHOICE_DISCARD,
     CHOICE_EXTRA,
     choiceValue,
     episodeChoices,
+    failureReason,
     groupReviewTitles,
     rowStatus,
     type RowStatus,
@@ -27,6 +30,9 @@ const STATUS: Record<RowStatus, { color: string; mark: string; label: string }> 
     conflict: { color: sv.red, mark: 'Conflict', label: 'Conflict' },
     done: { color: sv.green, mark: '✓', label: 'Chosen' },
 };
+
+/** A track with no choice yet because its rip stopped part-way. */
+const RIP_FAILED_TONE = { color: sv.magenta, mark: 'Did not rip', label: 'Did not rip' };
 
 /** A line that opens a group of tracks nothing has to be decided for. */
 function OtherTracks({ label, testid, children }: { label: string; testid: string; children: ReactNode }) {
@@ -78,17 +84,67 @@ function SettledRow({ title, badge, struck }: { title: DiscTitle; badge: string;
     );
 }
 
+/** A track that failed by itself. Nothing to choose, but it must not go unnoticed. */
+function FailedRow({ title }: { title: DiscTitle }) {
+    return (
+        <div
+            data-testid="simple-failed-row"
+            style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+                padding: '12px 14px',
+                background: sv.bg1,
+                border: `1px solid ${sv.red}88`,
+                fontFamily: sv.mono,
+            }}
+        >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, color: sv.ink }}>
+                <SvBadge size="sm" tone={sv.inkDim} dot={false}>
+                    #{title.title_index}
+                </SvBadge>
+                <span style={{ ...truncate, flex: 1, minWidth: 0 }}>{titleDisplayName(title)}</span>
+                <span style={{ flexShrink: 0, fontSize: 11, color: sv.inkDim }}>
+                    {formatDuration(title.duration_seconds)}
+                </span>
+                <span
+                    style={{
+                        flexShrink: 0,
+                        fontSize: 10,
+                        fontWeight: 700,
+                        letterSpacing: '0.16em',
+                        textTransform: 'uppercase',
+                        color: sv.red,
+                    }}
+                >
+                    Failed
+                </span>
+            </div>
+            <div style={{ fontSize: 11, lineHeight: 1.5, color: sv.inkDim }}>
+                {failureReason(title.match_details) ?? 'This track failed.'} Nothing was saved for it, so it
+                will be missing. Rip the disc again to get it.
+            </div>
+        </div>
+    );
+}
+
 /**
  * The simple episode review: one list of the tracks that were ripped. Each row
  * has one picker (an episode, Extra or Discard) and the page's one button
  * proceeds once every row has a choice. Tracks that were never ripped are kept
  * out of the list, behind a line that says how many there are.
  *
+ * A track whose rip stopped part-way has no file to give an episode to. It is
+ * still listed, because the disc cannot be filed until it is dealt with: its
+ * row says what happened and offers to rip it again or leave it out. A track
+ * that failed outright waits on nothing and is shown under the list.
+ *
  * The full inspector for a track (candidates, AI match, re-match, playback) is
  * still there: the track's name line opens it under the row, in the element
  * handed to `detailSlot`.
  */
 export function SimpleReview({
+    jobId,
     titles,
     selections,
     collisions,
@@ -104,6 +160,7 @@ export function SimpleReview({
     onAction,
     footer,
 }: {
+    jobId: number;
     titles: DiscTitle[];
     selections: Record<number, string>;
     collisions: Set<string>;
@@ -125,7 +182,10 @@ export function SimpleReview({
     /** Secondary actions, shown under the lists. */
     footer?: ReactNode;
 }) {
-    const { decide, notRipped, processed } = groupReviewTitles(titles);
+    const { decide, notRipped, failed, processed } = groupReviewTitles(titles);
+    const ripFailedCount = decide.filter(
+        (title) => getRerippableStateFromTitle(title.match_details).isRerippable,
+    ).length;
 
     const choose = (titleId: number, value: string) => {
         if (value === '') onAction(titleId, 'skip');
@@ -138,6 +198,12 @@ export function SimpleReview({
         <div className="sv-simple-review" data-testid="simple-review">
             <SvLabel>
                 Ripped tracks [{decide.length}] &#8212; each needs a choice
+                {ripFailedCount > 0 && (
+                    <span data-testid="simple-rip-failed-count" style={{ color: sv.magenta }}>
+                        {' '}
+                        &#183; {ripFailedCount} did not rip
+                    </span>
+                )}
             </SvLabel>
 
             {decide.length === 0 && (
@@ -159,7 +225,11 @@ export function SimpleReview({
             {decide.map((title) => {
                 const selection = selections[title.id];
                 const status = rowStatus(selection, collisions);
-                const tone = STATUS[status];
+                // The rip of this track stopped part-way: there is no file, so
+                // an episode cannot be chosen for it.
+                const rerip = getRerippableStateFromTitle(title.match_details);
+                const ripFailed = rerip.isRerippable;
+                const tone = ripFailed && status === 'todo' ? RIP_FAILED_TONE : STATUS[status];
                 const open = openDetailsId === title.id;
                 const isMatching = title.state === 'matching';
                 const takenBy = (code: string) =>
@@ -178,6 +248,7 @@ export function SimpleReview({
                         data-testid="simple-row"
                         data-simple-row={title.id}
                         data-status={status}
+                        data-rip-failed={ripFailed || undefined}
                         style={{
                             display: 'flex',
                             flexDirection: 'column',
@@ -256,6 +327,16 @@ export function SimpleReview({
                             />
                         </button>
 
+                        {ripFailed && (
+                            <div data-testid="simple-rip-failed">
+                                <DamagedTrackNotice jobId={jobId} titleId={title.id} state={rerip} />
+                                <div style={{ fontFamily: sv.mono, fontSize: 11, lineHeight: 1.5, color: sv.inkDim }}>
+                                    Nothing was saved for this track. Clean the disc and put it back in to rip
+                                    it again, or leave it out below.
+                                </div>
+                            </div>
+                        )}
+
                         <select
                             className="sv-simple-choice"
                             data-empty={status === 'todo'}
@@ -266,17 +347,23 @@ export function SimpleReview({
                             aria-invalid={status === 'conflict'}
                         >
                             <option value="">Choose…</option>
-                            <optgroup label="Episode">
-                                {choices.map((choice) => (
-                                    <option key={choice.value} value={choice.value}>
-                                        {choice.label}
-                                    </option>
-                                ))}
-                            </optgroup>
-                            <optgroup label="Not an episode">
-                                <option value={CHOICE_EXTRA}>Extra (keep as bonus content)</option>
-                                <option value={CHOICE_DISCARD}>Discard (delete this rip)</option>
-                            </optgroup>
+                            {ripFailed ? (
+                                <option value={CHOICE_DISCARD}>Leave this track out (it will be missing)</option>
+                            ) : (
+                                <>
+                                    <optgroup label="Episode">
+                                        {choices.map((choice) => (
+                                            <option key={choice.value} value={choice.value}>
+                                                {choice.label}
+                                            </option>
+                                        ))}
+                                    </optgroup>
+                                    <optgroup label="Not an episode">
+                                        <option value={CHOICE_EXTRA}>Extra (keep as bonus content)</option>
+                                        <option value={CHOICE_DISCARD}>Discard (delete this rip)</option>
+                                    </optgroup>
+                                </>
+                            )}
                         </select>
 
                         {status === 'conflict' && (
@@ -290,6 +377,23 @@ export function SimpleReview({
                 );
             })}
 
+            {failed.length > 0 && (
+                <div
+                    data-testid="simple-failed"
+                    role="status"
+                    style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
+                >
+                    <SvLabel>
+                        <span style={{ color: sv.red }}>
+                            Failed [{failed.length}] &#8212; not saved
+                        </span>
+                    </SvLabel>
+                    {failed.map((title) => (
+                        <FailedRow key={title.id} title={title} />
+                    ))}
+                </div>
+            )}
+
             {processed.length > 0 && (
                 <OtherTracks
                     testid="simple-processed"
@@ -299,7 +403,7 @@ export function SimpleReview({
                         <SettledRow
                             key={title.id}
                             title={title}
-                            badge={title.state === 'completed' ? title.matched_episode || 'Filed' : 'Failed'}
+                            badge={title.state === 'completed' ? title.matched_episode || 'Filed' : 'Discarded'}
                         />
                     ))}
                 </OtherTracks>

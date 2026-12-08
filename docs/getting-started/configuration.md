@@ -412,6 +412,14 @@ given the same episode are flagged on both rows and hold the button back too.
 
 Tracks that were skipped and never ripped are not in the list. A line under it
 says how many there are and shows them, marked **Not ripped**, when opened.
+
+A track whose rip stopped part-way, usually because the disc is dirty or
+damaged, has no file to give an episode to. It stays in the list, because the
+disc cannot be filed until it is dealt with: its row reads **Did not rip**,
+gives the reason, and offers **Re-rip this title** (clean the disc and put it
+back in) or the one choice **Leave this track out**. A track that failed
+outright waits on nothing and is shown under the list as **Failed**, so a
+missing episode is not mistaken for a finished one.
 Everything else the usual page offers is still there: tapping a track's name
 opens its candidates, playback, AI match and re-match under the row, and
 **Save and finish later** and **Re-match all** sit under the list. A disc that

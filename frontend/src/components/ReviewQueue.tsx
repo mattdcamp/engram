@@ -1489,6 +1489,7 @@ function ReviewQueue() {
                     <div>
                         {simpleMode ? (
                             <SimpleReview
+                                jobId={job.id}
                                 titles={titles}
                                 selections={selectedEpisodes}
                                 collisions={collisions}

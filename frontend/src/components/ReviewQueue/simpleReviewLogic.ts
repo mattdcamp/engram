@@ -16,9 +16,17 @@ export interface SimpleReviewGroups {
     decide: DiscTitle[];
     /** Tracks skipped before or during the rip. There is no file to decide on. */
     notRipped: DiscTitle[];
-    /** Tracks already filed, and tracks that failed. */
+    /**
+     * Tracks that failed by themselves (a rip that left no file, say). Nothing
+     * waits on them, but they are missing from the library, so they are shown.
+     */
+    failed: DiscTitle[];
+    /** Tracks already filed or discarded. */
     processed: DiscTitle[];
 }
+
+/** The server's code for a track the user chose to discard. */
+const DISCARDED = 'skip';
 
 /**
  * Sort a job's titles into the three groups the simple review shows. "Not
@@ -27,13 +35,38 @@ export interface SimpleReviewGroups {
  * same tracks the server waits for.
  */
 export function groupReviewTitles(titles: DiscTitle[]): SimpleReviewGroups {
-    const groups: SimpleReviewGroups = { decide: [], notRipped: [], processed: [] };
+    const groups: SimpleReviewGroups = { decide: [], notRipped: [], failed: [], processed: [] };
     for (const title of titles) {
         if (title.state === 'skipped') groups.notRipped.push(title);
-        else if (title.state === 'completed' || title.state === 'failed') groups.processed.push(title);
+        else if (title.state === 'completed') groups.processed.push(title);
+        // A discarded track ends in the same state as one that failed; only
+        // the second is news to the user.
+        else if (title.state === 'failed')
+            (title.matched_episode === DISCARDED ? groups.processed : groups.failed).push(title);
         else groups.decide.push(title);
     }
     return groups;
+}
+
+/**
+ * Why a track failed, in the server's words, from its `match_details`. Null
+ * when the server gave no reason.
+ */
+export function failureReason(matchDetails: DiscTitle['match_details']): string | null {
+    if (!matchDetails) return null;
+    let details: unknown = matchDetails;
+    if (typeof matchDetails === 'string') {
+        try {
+            details = JSON.parse(matchDetails);
+        } catch {
+            return null;
+        }
+    }
+    if (!details || typeof details !== 'object') return null;
+    const { message, reason } = details as { message?: unknown; reason?: unknown };
+    if (typeof message === 'string' && message) return message;
+    if (typeof reason === 'string' && reason) return reason;
+    return null;
 }
 
 export type RowStatus = 'todo' | 'conflict' | 'done';
