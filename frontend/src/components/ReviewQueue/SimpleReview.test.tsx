@@ -233,7 +233,7 @@ describe('SimpleReview', () => {
             const section = screen.getByTestId('simple-failed');
             expect(section).toHaveTextContent('Failed [1]');
             expect(within(section).getByTestId('simple-failed-row')).toHaveTextContent(
-                /ripping ended with no output file.*nothing was saved/i,
+                /ripping ended with no output file\. nothing was saved/i,
             );
         });
 

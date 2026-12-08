@@ -86,6 +86,8 @@ function SettledRow({ title, badge, struck }: { title: DiscTitle; badge: string;
 
 /** A track that failed by itself. Nothing to choose, but it must not go unnoticed. */
 function FailedRow({ title }: { title: DiscTitle }) {
+    // The server's reason may or may not end its own sentence.
+    const reason = (failureReason(title.match_details) ?? 'This track failed').replace(/[.!?\s]+$/, '');
     return (
         <div
             data-testid="simple-failed-row"
@@ -121,8 +123,7 @@ function FailedRow({ title }: { title: DiscTitle }) {
                 </span>
             </div>
             <div style={{ fontSize: 11, lineHeight: 1.5, color: sv.inkDim }}>
-                {failureReason(title.match_details) ?? 'This track failed.'} Nothing was saved for it, so it
-                will be missing. Rip the disc again to get it.
+                {reason}. Nothing was saved for it, so it will be missing. Rip the disc again to get it.
             </div>
         </div>
     );
