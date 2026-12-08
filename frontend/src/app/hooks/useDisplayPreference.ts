@@ -6,8 +6,11 @@ import { useCallback, useEffect, useState } from "react";
  *     track that has not been ripped yet.
  *   - plainInterface: solid panels and bars, no background texture or
  *     animation, no dashboard side panel (see usePlainInterfaceRoot).
+ *   - simpleReview: the TV review page as one list of the ripped tracks, each
+ *     with a single picker, and one button that proceeds once every track has
+ *     a choice (see SimpleReview).
  */
-export type DisplayPreference = "trackDetails" | "plainInterface";
+export type DisplayPreference = "trackDetails" | "plainInterface" | "simpleReview";
 
 const STORAGE_PREFIX = "engram:display:";
 // Fired on `window` when a preference changes, so every mounted reader in the
