@@ -48,7 +48,11 @@ All notable changes to Engram will be documented in this file.
   how many there are; the usual page lists them among the others, dimmed. A track whose rip
   stopped part-way (a dirty or damaged disc) says "Did not rip" on its row, with the reason, the
   Re-rip button and one choice, to leave it out, since there is no file to give an episode to. A
-  track that failed outright is shown under the list as not saved. Tapping a track's name
+  track that failed outright is shown under the list as not saved. Under the tracks is the
+  whole season, one line per episode: the track of this disc that has it, "In library" with the
+  disc that filed it when another disc of the show already did, or "Unclaimed". It follows the
+  choices as they are made, the picker marks an episode that is already in the library, and a
+  track set to one is flagged. Tapping a track's name
   opens its candidates, playback, AI match and re-match under the row, and Save and finish later
   and Re-match all are under the list. A disc that has not been ripped yet keeps the usual page.
   With it off, nothing changes.

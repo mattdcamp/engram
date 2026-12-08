@@ -64,7 +64,9 @@ async def _seed_tv_job(**kwargs) -> DiscJob:
         return job
 
 
-async def _seed_title(job_id: int, index: int, matched_episode: str | None) -> DiscTitle:
+async def _seed_title(
+    job_id: int, index: int, matched_episode: str | None, state: TitleState | None = None
+) -> DiscTitle:
     async with _unit_session_factory() as session:
         title = DiscTitle(
             job_id=job_id,
@@ -72,7 +74,7 @@ async def _seed_title(job_id: int, index: int, matched_episode: str | None) -> D
             duration_seconds=3400,
             file_size_bytes=4_000_000_000,
             matched_episode=matched_episode,
-            state=TitleState.MATCHED if matched_episode else TitleState.REVIEW,
+            state=state or (TitleState.MATCHED if matched_episode else TitleState.REVIEW),
         )
         session.add(title)
         await session.commit()
@@ -105,6 +107,83 @@ def _no_episode_groups(monkeypatch):
     # A developer's built-in key also offers TheTVDB ordering even when no TMDB
     # episode groups exist. Exercise that path only in tests that configure it.
     monkeypatch.delenv("TVDB_API_KEY", raising=False)
+
+
+@pytest.mark.unit
+class TestRosterEpisodesFiledByOtherDiscs:
+    """The roster says which episodes the show's other discs already filed, so
+    review can show the whole season and not only this disc's part of it."""
+
+    @staticmethod
+    async def _roster(client, job_id: int) -> dict[str, dict]:
+        with patch("app.matcher.tmdb_client.fetch_season_episodes", return_value=_FAKE_EPISODES):
+            response = await client.get(f"/api/jobs/{job_id}/season-roster")
+        assert response.status_code == 200
+        return {ep["episode_code"]: ep for ep in response.json()["episodes"]}
+
+    async def test_lists_the_disc_that_filed_each_episode(self, client):
+        await _seed_config()
+        first = await _seed_tv_job(
+            volume_label="FAM_S3_D1", disc_number=1, state=JobState.COMPLETED
+        )
+        await _seed_title(first.id, 0, "S03E01", TitleState.COMPLETED)
+        # One track holding two episodes fills both slots.
+        await _seed_title(first.id, 1, "S03E02-E03", TitleState.COMPLETED)
+        job = await _seed_tv_job(volume_label="FAM_S3_D2", disc_number=2)
+        await _seed_title(job.id, 0, "S03E04")
+
+        episodes = await self._roster(client, job.id)
+
+        claim = {"job_id": first.id, "disc_number": 1, "volume_label": "FAM_S3_D1"}
+        assert episodes["S03E01"]["filed_by"] == [claim]
+        assert episodes["S03E02"]["filed_by"] == [claim]
+        assert episodes["S03E03"]["filed_by"] == [claim]
+        # This disc's own match is coverage, not another disc's claim.
+        assert episodes["S03E04"]["filed_by"] == []
+        assert episodes["S03E04"]["status"] == "assigned"
+        assert episodes["S03E05"]["filed_by"] == []
+
+    async def test_counts_only_what_reached_the_library(self, client):
+        """A match still waiting in another disc's review, a discarded track and
+        a failed one have filed nothing."""
+        await _seed_config()
+        other = await _seed_tv_job(volume_label="FAM_S3_D1", state=JobState.REVIEW_NEEDED)
+        await _seed_title(other.id, 0, "S03E01")  # matched, not filed
+        await _seed_title(other.id, 1, "S03E02", TitleState.REVIEW)
+        await _seed_title(other.id, 2, "skip", TitleState.FAILED)
+        await _seed_title(other.id, 3, "extra", TitleState.COMPLETED)
+        job = await _seed_tv_job(volume_label="FAM_S3_D2")
+
+        episodes = await self._roster(client, job.id)
+
+        assert all(ep["filed_by"] == [] for ep in episodes.values())
+
+    async def test_ignores_other_shows_seasons_and_numbering(self, client):
+        await _seed_config()
+        other_show = await _seed_tv_job(tmdb_id=999, state=JobState.COMPLETED)
+        await _seed_title(other_show.id, 0, "S03E01", TitleState.COMPLETED)
+        other_season = await _seed_tv_job(detected_season=2, state=JobState.COMPLETED)
+        await _seed_title(other_season.id, 0, "S02E02", TitleState.COMPLETED)
+        tvdb_job = await _seed_tv_job(episode_namespace="tvdb", state=JobState.COMPLETED)
+        await _seed_title(tvdb_job.id, 0, "S03E03", TitleState.COMPLETED)
+        job = await _seed_tv_job()
+
+        episodes = await self._roster(client, job.id)
+
+        assert all(ep["filed_by"] == [] for ep in episodes.values())
+
+    async def test_lists_each_disc_once_oldest_first(self, client):
+        await _seed_config()
+        first = await _seed_tv_job(volume_label="FAM_S3_D1", state=JobState.COMPLETED)
+        await _seed_title(first.id, 0, "S03E01", TitleState.COMPLETED)
+        await _seed_title(first.id, 1, "S03E01", TitleState.COMPLETED)
+        again = await _seed_tv_job(volume_label="FAM_S3_D1", state=JobState.COMPLETED)
+        await _seed_title(again.id, 0, "S03E01", TitleState.COMPLETED)
+        job = await _seed_tv_job()
+
+        episodes = await self._roster(client, job.id)
+
+        assert [c["job_id"] for c in episodes["S03E01"]["filed_by"]] == [first.id, again.id]
 
 
 @pytest.mark.unit

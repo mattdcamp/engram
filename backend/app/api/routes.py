@@ -748,6 +748,14 @@ async def get_job_titles(
     return list(result.scalars().all())
 
 
+class RosterClaim(BaseModel):
+    """Another disc's job that filed an episode a roster lists."""
+
+    job_id: int
+    disc_number: int | None = None
+    volume_label: str = ""
+
+
 class RosterEpisode(BaseModel):
     """One episode slot in the season roster with cross-disc coverage."""
 
@@ -766,6 +774,9 @@ class RosterEpisode(BaseModel):
     # the review UI must flag. None when the coverage scan was unavailable.
     reference_source: Literal["precomputed", "downloaded", "missing"] | None = None
     has_reference: bool = True
+    # Other discs of this show that have already filed the episode into the
+    # library, oldest first. Empty when none has.
+    filed_by: list[RosterClaim] = []
 
 
 class OrderingOption(BaseModel):
@@ -904,6 +915,42 @@ async def get_season_roster(
     present = sorted(assigned)
     lo, hi = (present[0], present[-1]) if present else (0, -1)
 
+    # Episodes the show's other discs have already filed. Only a finished
+    # title counts: a match that is still waiting in another disc's review has
+    # put nothing in the library. Jobs numbered in the other catalogue are left
+    # out, because their codes may name different episodes.
+    from app.models.disc_job import TitleState
+
+    filed_elsewhere: dict[int, list[RosterClaim]] = {}
+    others = await session.execute(
+        select(DiscTitle, DiscJob)
+        .join(DiscJob, DiscTitle.job_id == DiscJob.id)
+        .where(
+            DiscJob.tmdb_id == job.tmdb_id,
+            DiscJob.id != job.id,
+            DiscJob.content_type == ContentType.TV,
+            DiscTitle.state == TitleState.COMPLETED,
+            DiscTitle.matched_episode.is_not(None),
+        )
+        .order_by(DiscJob.id, DiscTitle.title_index)
+    )
+    for other_title, other_job in others.all():
+        if (other_job.episode_namespace or "tmdb") != namespace:
+            continue
+        parsed = parse_episode_code(other_title.matched_episode)
+        if not parsed or parsed[0] != season_num:
+            continue
+        for episode_number in parsed[1]:
+            claims = filed_elsewhere.setdefault(episode_number, [])
+            if not any(claim.job_id == other_job.id for claim in claims):
+                claims.append(
+                    RosterClaim(
+                        job_id=other_job.id,
+                        disc_number=other_job.disc_number,
+                        volume_label=other_job.volume_label,
+                    )
+                )
+
     # Per-episode subtitle-reference availability: which episodes the matcher
     # actually had a reference for (precomputed vector or downloaded SRT) vs the
     # silent gap (none). Best-effort decoration off the event loop — a cache-scan
@@ -949,6 +996,7 @@ async def get_season_roster(
             assigned_title_ids=assigned.get(ep["episode_number"], []),
             reference_source=coverage.get(code),
             has_reference=coverage.get(code, "precomputed") != "missing",
+            filed_by=filed_elsewhere.get(ep["episode_number"], []),
         )
         for ep in episodes_raw
     ]

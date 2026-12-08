@@ -39,6 +39,13 @@ export interface MatchDetails {
     uncalibrated_language?: string;
 }
 
+/** Another disc's job that already filed an episode into the library. */
+export interface RosterClaim {
+    job_id: number;
+    disc_number?: number | null;
+    volume_label?: string;
+}
+
 /** One episode slot from GET /api/jobs/{id}/season-roster. */
 export interface RosterEpisode {
     episode_code: string;
@@ -61,6 +68,8 @@ export interface RosterEpisode {
      */
     reference_source?: 'precomputed' | 'downloaded' | 'missing' | null;
     has_reference?: boolean;
+    /** Other discs of this show that already filed the episode, oldest first. */
+    filed_by?: RosterClaim[];
 }
 
 /** One selectable output ordering for a show (#200). */

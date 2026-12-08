@@ -9,6 +9,9 @@ import {
     proceedLabel,
     proceedState,
     rowStatus,
+    seasonEpisodeNote,
+    seasonEpisodeRows,
+    seasonSummary,
 } from './simpleReviewLogic';
 import type { RosterEpisode } from './types';
 
@@ -138,6 +141,25 @@ describe('episodeChoices', () => {
         expect(choices[0].label).toBe('S01E01 · Pilot');
     });
 
+    it('says when another disc has already put an episode in the library', () => {
+        const filed: RosterEpisode[] = [
+            { ...roster[0], filed_by: [{ job_id: 4, disc_number: 1, volume_label: 'SHOW_S1_D1' }] },
+            roster[1],
+        ];
+        const choices = episodeChoices({ episodes: filed, season: 1, selection: undefined, takenBy: none });
+        expect(choices[0].label).toBe('S01E01 · Pilot (in library, disc 1)');
+        expect(choices[1].label).toBe('S01E02 · Top Banana');
+
+        // A track of this disc holding it is the nearer problem, so it is the one named.
+        const both = episodeChoices({
+            episodes: filed,
+            season: 1,
+            selection: undefined,
+            takenBy: (code) => (code === 'S01E01' ? [3] : []),
+        });
+        expect(both[0].label).toBe('S01E01 · Pilot (also #3)');
+    });
+
     it('falls back to numbered slots when there is no roster', () => {
         const choices = episodeChoices({ episodes: [], season: 2, selection: undefined, takenBy: none });
         expect(choices[0]).toEqual({ value: 'S02E01', label: 'S02E01' });
@@ -153,5 +175,103 @@ describe('episodeChoices', () => {
         expect(plain).toHaveLength(roster.length);
         const pseudo = episodeChoices({ episodes: roster, season: 1, selection: 'extra', takenBy: none });
         expect(pseudo).toHaveLength(roster.length);
+    });
+});
+
+describe('the season list', () => {
+    const season: RosterEpisode[] = [
+        { episode_code: 'S01E01', episode_number: 1, name: 'Pilot', filed_by: [{ job_id: 4, disc_number: 1 }] },
+        { episode_code: 'S01E02', episode_number: 2, name: 'Top Banana' },
+        { episode_code: 'S01E03', episode_number: 3, name: 'Bringing Up Buster' },
+        { episode_code: 'S01E04', episode_number: 4, name: 'Key Decisions' },
+        { episode_code: 'S01E05', episode_number: 5, name: 'Charity Drive' },
+    ];
+    const statuses = (rows: ReturnType<typeof seasonEpisodeRows>) => rows.map((row) => row.status);
+
+    it('says which track has each episode, and which nothing has claimed', () => {
+        const rows = seasonEpisodeRows(season, [title(1, 'matched'), title(2, 'review')], { 1: 'S01E02' });
+
+        expect(statuses(rows)).toEqual(['filed', 'here', 'open', 'open', 'open']);
+        expect(rows[1].chosenBy).toEqual([1]);
+        expect(seasonEpisodeNote(rows[1])).toBe('Track #1');
+        expect(seasonEpisodeNote(rows[2])).toBe('Unclaimed');
+    });
+
+    it('names the disc that already filed an episode', () => {
+        const rows = seasonEpisodeRows(season, [], {});
+
+        expect(rows[0].status).toBe('filed');
+        expect(seasonEpisodeNote(rows[0])).toBe('In library · disc 1');
+    });
+
+    it('falls back to the disc label, and lists each disc once', () => {
+        const [row] = seasonEpisodeRows(
+            [
+                {
+                    ...season[1],
+                    filed_by: [
+                        { job_id: 4, disc_number: null, volume_label: 'SHOW_BONUS' },
+                        { job_id: 6, disc_number: 2 },
+                        { job_id: 9, disc_number: 2 },
+                    ],
+                },
+            ],
+            [],
+            {},
+        );
+        expect(seasonEpisodeNote(row)).toBe('In library · SHOW_BONUS, disc 2');
+    });
+
+    it('warns when a track is set to an episode that is already in the library', () => {
+        const rows = seasonEpisodeRows(season, [title(1, 'matched')], { 1: 'S01E01' });
+
+        expect(rows[0].status).toBe('again');
+        expect(seasonEpisodeNote(rows[0])).toBe('Track #1 · already in library (disc 1)');
+    });
+
+    it('shows two tracks set to one episode as a conflict', () => {
+        const rows = seasonEpisodeRows(season, [title(1, 'matched'), title(2, 'review')], {
+            1: 'S01E03',
+            2: 'S01E03',
+        });
+
+        expect(rows[2].status).toBe('conflict');
+        expect(seasonEpisodeNote(rows[2])).toBe('Tracks #1, #2');
+    });
+
+    it('counts a track this disc has already filed, by the episode it was filed as', () => {
+        const filed = { ...title(3, 'completed'), matched_episode: 'S01E04' } as DiscTitle;
+        // A stale choice for a filed track is not a second claim.
+        const rows = seasonEpisodeRows(season, [filed], { 3: 'S01E05' });
+
+        expect(statuses(rows)).toEqual(['filed', 'open', 'open', 'filed', 'open']);
+        expect(seasonEpisodeNote(rows[3])).toBe('In library · track #3');
+    });
+
+    it('fills every episode a combined track holds', () => {
+        const rows = seasonEpisodeRows(season, [title(1, 'matched')], { 1: 'S01E02-E03' });
+
+        expect(statuses(rows)).toEqual(['filed', 'here', 'here', 'open', 'open']);
+    });
+
+    it('ignores extras, discards, and tracks that were not ripped or failed', () => {
+        const rows = seasonEpisodeRows(
+            season,
+            [title(1, 'matched'), title(2, 'review'), title(3, 'skipped'), title(4, 'failed')],
+            { 1: 'extra', 2: 'skip', 3: 'S01E02', 4: 'S01E03' },
+        );
+
+        expect(statuses(rows)).toEqual(['filed', 'open', 'open', 'open', 'open']);
+    });
+
+    it('adds the season up', () => {
+        const rows = seasonEpisodeRows(season, [title(1, 'matched'), title(2, 'review'), title(3, 'review')], {
+            1: 'S01E01',
+            2: 'S01E02',
+            3: 'S01E03',
+        });
+
+        // E01 is set here and in the library already: it counts once, as in the library.
+        expect(seasonSummary(rows)).toEqual({ total: 5, filed: 1, here: 2, open: 2 });
     });
 });
