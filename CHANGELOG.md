@@ -107,6 +107,13 @@ All notable changes to Engram will be documented in this file.
   also ended a rip whose first two tracks each had an unreadable spot: a third, readable track
   was never tried. Only a stall that came before any video was written (under 16 MB) now
   counts toward giving up.
+- **Ripping a damaged track again where the disc cannot be fingerprinted.** Engram recognises
+  a disc that is put back in by a fingerprint of its files, which on Linux needs the disc
+  mounted. A container that is given only the drive's device never has one, so putting a disc
+  back in always started a new job that ripped every track again, and **Re-rip** on a damaged
+  track always answered "No readable disc in the drive". A disc with no fingerprint is now
+  recognised by its volume label, in the drive the job was ripped from. A blank or placeholder
+  label (`LOGICAL_VOLUME_ID` and the like) is never taken for the same disc on insert.
 
 ## [0.46.2] - 2026-12-05
 
