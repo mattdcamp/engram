@@ -34,6 +34,9 @@ import { PlayerControls } from './ReviewQueue/PlayerControls';
 import { SubtitleUploadModal } from './ReviewQueue/SubtitleUploadModal';
 import { DockOnPhone, InspectorPlacement } from './ReviewQueue/phoneLayout';
 import { useReviewIsWide } from './ReviewQueue/useReviewIsWide';
+import { SimpleReview } from './ReviewQueue/SimpleReview';
+import { groupReviewTitles, proceedLabel, proceedState } from './ReviewQueue/simpleReviewLogic';
+import { useDisplayPreference } from '../app/hooks/useDisplayPreference';
 import { isLocalProvider } from '../utils/localModels';
 
 /** Heading notice of the movie review, by `movieReviewNotice`. */
@@ -229,6 +232,11 @@ function ReviewQueue() {
     const [inspectorSlot, setInspectorSlot] = useState<HTMLElement | null>(null);
     const [actionBar, setActionBar] = useState<HTMLElement | null>(null);
     const [bulkBar, setBulkBar] = useState<HTMLElement | null>(null);
+    // Simple episode review (a display preference, off by default): one list of
+    // the ripped tracks and one button. A track's inspector opens under its row
+    // on request, at any width.
+    const [simpleReview] = useDisplayPreference('simpleReview');
+    const [simpleDetailsId, setSimpleDetailsId] = useState<number | null>(null);
     // Set when a shortcut moved the selection, so focus follows it to the row
     // (a click already has focus where it needs to be).
     const focusRowRef = useRef(false);
@@ -942,10 +950,48 @@ function ReviewQueue() {
 
     const assignedCount = Object.keys(selectedEpisodes).length;
 
+    // --- Simple episode review ---
+    // It covers a disc that has been ripped. Before the rip there is nothing to
+    // choose between, so that review keeps the usual page.
+    const simpleMode =
+        simpleReview && !!job && job.content_type !== 'movie' && !identityGated && !canStartRip(job, titles);
+    const simpleDecide = groupReviewTitles(titles).decide;
+    const simpleProceed = proceedState(simpleDecide, selectedEpisodes, collisions);
+    const simpleProceedColor = simpleProceed.ready
+        ? sv.green
+        : simpleProceed.remaining > 0
+          ? sv.yellow
+          : simpleProceed.conflicts > 0
+            ? sv.red
+            : sv.inkDim;
+    const simpleOpenId =
+        simpleMode && simpleDetailsId !== null && selectedTitle?.id === simpleDetailsId ? simpleDetailsId : null;
+    const toggleSimpleDetails = (titleId: number) => {
+        if (simpleOpenId === titleId) {
+            setSimpleDetailsId(null);
+            return;
+        }
+        setSelectedTitleId(titleId);
+        setSimpleDetailsId(titleId);
+    };
+    // The one button: proceed once every ripped track has a choice, and until
+    // then go to the first track that still needs one.
+    const handleSimpleProceed = () => {
+        if (simpleProceed.ready) {
+            void handleProcessMatched();
+            return;
+        }
+        const row = document.querySelector<HTMLElement>(
+            `[data-simple-row][data-status="${simpleProceed.remaining > 0 ? 'todo' : 'conflict'}"]`,
+        );
+        row?.scrollIntoView?.({ block: 'center' });
+        row?.querySelector<HTMLSelectElement>('select')?.focus({ preventScroll: true });
+    };
+
     // --- Keyboard shortcuts (#716) ---
     // Registered before the early returns below so hook order is stable; only
     // live on the TV inspector layout, and not behind the identity step.
-    useReviewShortcuts(!!job && job.content_type !== 'movie' && !identityGated, (shortcut: ReviewShortcut) => {
+    useReviewShortcuts(!!job && job.content_type !== 'movie' && !identityGated && !simpleMode, (shortcut: ReviewShortcut) => {
         // A save/process is committing the current picks; don't stage new ones under it.
         const busy = isSaving || isProcessing;
         switch (shortcut.type) {
@@ -1199,6 +1245,16 @@ function ReviewQueue() {
                 maxWidth={sv.layoutMaxWidth}
                 right={identityGated ? undefined : (
                     <DockOnPhone host={isWide ? undefined : actionBar}>
+                        {simpleMode ? (
+                            <HeaderButton
+                                color={simpleProceedColor}
+                                onClick={handleSimpleProceed}
+                                disabled={isSaving || isProcessing || simpleDecide.length === 0}
+                                icon={<Package size={12} />}
+                            >
+                                {isProcessing ? 'Processing…' : proceedLabel(simpleProceed, simpleDecide.length)}
+                            </HeaderButton>
+                        ) : (<>
                         {/* No keyboard on a phone, so no shortcuts button there. */}
                         <span className="hidden md:contents">
                         <HeaderButton
@@ -1248,6 +1304,7 @@ function ReviewQueue() {
                         >
                             {isRematching ? 'Re-matching…' : 'Re-match all'}
                         </HeaderButton>
+                        </>)}
                     </DockOnPhone>
                 )}
             />
@@ -1375,8 +1432,9 @@ function ReviewQueue() {
                     </div>
                 )}
 
-                {/* Season roster */}
-                {roster?.available && rosterEpisodes.length > 0 && (
+                {/* Season roster (the simple review leaves it out: its
+                    pickers say which episodes are taken) */}
+                {!simpleMode && roster?.available && rosterEpisodes.length > 0 && (
                     <div style={{ marginBottom: 24 }}>
                         <div style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 10 }}>
                             <SvLabel>Season roster — coverage across this disc</SvLabel>
@@ -1426,9 +1484,48 @@ function ReviewQueue() {
                     itself is in theme.css (.sv-review-split): two columns from
                     768px, one below, where the inspector opens under the
                     selected title instead. */}
-                <div className="sv-review-split">
+                <div className={simpleMode ? undefined : 'sv-review-split'}>
                     {/* Left: title list */}
                     <div>
+                        {simpleMode ? (
+                            <SimpleReview
+                                titles={titles}
+                                selections={selectedEpisodes}
+                                collisions={collisions}
+                                holders={holders}
+                                titleIndexById={titleIndexById}
+                                episodes={rosterEpisodes}
+                                season={effectiveSeason}
+                                disabled={isSaving || isProcessing}
+                                openDetailsId={simpleOpenId}
+                                onToggleDetails={toggleSimpleDetails}
+                                detailSlot={setInspectorSlot}
+                                onAssign={handleEpisodeChange}
+                                onAction={handleTitleAction}
+                                footer={
+                                    <>
+                                        <SvActionButton
+                                            tone="neutral"
+                                            size="sm"
+                                            onClick={handleSaveAll}
+                                            disabled={isSaving || isProcessing || hasConflicts || assignedCount === 0}
+                                            title="Keep the choices made so far and go back to the dashboard"
+                                        >
+                                            {isSaving ? 'Saving…' : 'Save and finish later'}
+                                        </SvActionButton>
+                                        <SvActionButton
+                                            tone="magenta"
+                                            size="sm"
+                                            onClick={handleRematchAll}
+                                            disabled={isSaving || isProcessing || isRematching}
+                                            title="Run the matcher again on every track"
+                                        >
+                                            {isRematching ? 'Re-matching…' : 'Re-match all'}
+                                        </SvActionButton>
+                                    </>
+                                }
+                            />
+                        ) : (<>
                         <div style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 10 }}>
                             <input
                                 type="checkbox"
@@ -1550,10 +1647,12 @@ function ReviewQueue() {
                                 </div>
                             </div>
                         )}
+                        </>)}
                     </div>
 
-                    {/* Right: inspector */}
-                    <InspectorPlacement inline={!isWide && !!selectedTitle} slot={inspectorSlot}>
+                    {/* Right: inspector. The simple review opens it under a
+                        row only when asked, so it is always placed in a slot. */}
+                    <InspectorPlacement inline={simpleMode || (!isWide && !!selectedTitle)} slot={inspectorSlot}>
                         <div style={{ marginBottom: 12 }}>
                             <SvLabel>Inspector{selectedTitle ? ` — title #${selectedTitle.title_index}` : ''}</SvLabel>
                         </div>

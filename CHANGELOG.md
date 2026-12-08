@@ -40,6 +40,15 @@ All notable changes to Engram will be documented in this file.
   and the top, status and page bars solid, removes the blur behind them and the glow around them,
   drops the background texture and the rip animation, and hides the dashboard side panel, whose
   speed, ETA and per-track progress each disc's card already shows. With it off, nothing changes.
+- **Simple episode review** (Settings → Preferences, off by default, saved per browser). Shows the
+  TV review page as one list of the tracks that were ripped. Each track has a single picker (an
+  episode, Extra or Discard) and the page has one button: it reads "Choose N more" and takes you to
+  the next track without a choice until every ripped track has one, then it reads "Proceed" and
+  files the disc. Tracks that were never ripped are kept out of the list, behind a line that says
+  how many there are; the usual page lists them among the others, dimmed. Tapping a track's name
+  opens its candidates, playback, AI match and re-match under the row, and Save and finish later
+  and Re-match all are under the list. A disc that has not been ripped yet keeps the usual page.
+  With it off, nothing changes.
 
 ### Fixed
 

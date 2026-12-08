@@ -258,6 +258,7 @@ describe('ConfigWizard — background pre-transcription toggles', () => {
 describe.each([
     [/track details/i, 'engram:display:trackDetails'],
     [/plain interface/i, 'engram:display:plainInterface'],
+    [/simple episode review/i, 'engram:display:simpleReview'],
 ])('ConfigWizard — display preference %s', (label, storageKey) => {
     it('is off by default and is stored in this browser without an API call', async () => {
         render(<ConfigWizard {...noop} isOnboarding={false} />);

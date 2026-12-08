@@ -401,6 +401,22 @@ phone, say) chooses for itself. All are under Settings → Preferences.
 | Background Animation | The falling-code animation behind the dashboard while a disc rips | on |
 | Track details | Size, chapter count and source playlist or clip on a track that has not been ripped yet | off |
 | Plain interface | Solid panels and bars, no background texture, glow or animation, and no dashboard side panel | off |
+| Simple episode review | The TV review page as one list of the ripped tracks, with one picker per track and one button | off |
+
+With **Simple episode review** on, reviewing a TV disc comes down to one list.
+Every track that was ripped has a single picker: an episode, **Extra** (keep it
+as bonus content) or **Discard** (delete the rip). The page's one button reads
+**Choose N more** until every ripped track has a choice, and takes you to the
+next one that needs it; then it reads **Proceed** and files the disc. Two tracks
+given the same episode are flagged on both rows and hold the button back too.
+
+Tracks that were skipped and never ripped are not in the list. A line under it
+says how many there are and shows them, marked **Not ripped**, when opened.
+Everything else the usual page offers is still there: tapping a track's name
+opens its candidates, playback, AI match and re-match under the row, and
+**Save and finish later** and **Re-match all** sit under the list. A disc that
+has not been ripped yet (it is waiting for its name, or held before the rip)
+keeps the usual page.
 
 ### Disc Backup
 

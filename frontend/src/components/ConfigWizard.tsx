@@ -2778,6 +2778,14 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                             browser only, and takes effect immediately.
                         </DisplayPreferenceSetting>
 
+                        <DisplayPreferenceSetting name="simpleReview" title="Simple episode review">
+                            Review a TV disc as one list of the tracks that were ripped. Each
+                            track gets one picker (an episode, Extra or Discard) and a single
+                            button proceeds once every track has a choice. Tracks that were not
+                            ripped are kept out of the list. Tapping a track&apos;s name opens its
+                            full details. Saved in this browser only, and takes effect immediately.
+                        </DisplayPreferenceSetting>
+
                             </div>
                         </details>
 

@@ -714,3 +714,101 @@ html[data-sv-plain] * {
     -webkit-line-clamp: 2;
   }
 }
+
+/* ── Simple episode review ────────────────────────────────────────────────
+   The simpleReview display preference (off by default): the TV review page
+   as one list of the ripped tracks, each with a single picker. See
+   SimpleReview.tsx. Nothing here applies while the preference is off. */
+.sv-simple-review {
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+/* The picker is styled here rather than inline so it reads the same in every
+   browser: WebKit otherwise draws its own light control over a dark page. */
+.sv-simple-choice {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 34px 0 12px;
+  border: 1px solid rgba(94, 234, 212, 0.24); /* sv.lineMid */
+  border-radius: 0;
+  background-color: #05070c; /* sv.bg0 */
+  color: #e6ecf5; /* sv.ink */
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 14px;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    right 17px center,
+    right 12px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+.sv-simple-choice:focus-visible {
+  outline: 1px solid #5eead4; /* sv.cyan */
+  outline-offset: 1px;
+}
+.sv-simple-choice:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+/* Nothing chosen yet: the picker itself asks for it. */
+.sv-simple-choice[data-empty="true"] {
+  border-color: rgba(253, 224, 71, 0.6); /* sv.yellow */
+  color: #fde047;
+}
+.sv-simple-choice option,
+.sv-simple-choice optgroup {
+  background-color: #0a0e18; /* sv.bg1 */
+  color: #e6ecf5;
+}
+/* A track's name line: a button that opens its details under the row. */
+.sv-simple-rowhead {
+  width: 100%;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sv-simple-rowhead:focus-visible {
+  outline: 1px solid #5eead4; /* sv.cyan */
+  outline-offset: 4px;
+}
+/* The line that opens the tracks nothing has to be decided for. */
+.sv-simple-more {
+  width: 100%;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 14px;
+  border: 1px dashed rgba(94, 234, 212, 0.14); /* sv.line */
+  background: transparent;
+  color: #8893a8; /* sv.inkDim */
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-align: left;
+  cursor: pointer;
+}
+.sv-simple-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
