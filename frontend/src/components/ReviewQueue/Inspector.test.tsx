@@ -439,3 +439,20 @@ describe('Inspector: manual multi-episode assignment (#830)', () => {
         expect(alsoCovers()).toHaveDisplayValue(/S01E01E03/);
     });
 });
+
+describe('Inspector — earlier rips of the disc', () => {
+    const before = makeTitle({ ripped_before: [{ job_id: 16, outcome: 'filed', filed_as: 'S01E03' }] });
+
+    it('says what became of the track last time when Track details is on', () => {
+        localStorage.setItem('engram:display:trackDetails', 'true');
+        renderInspector({ title: before });
+        expect(screen.getByTestId('inspector-prior-rip')).toHaveTextContent('In library as S01E03 (job 16)');
+        localStorage.clear();
+    });
+
+    it('stays out of the way when Track details is off', () => {
+        localStorage.clear();
+        renderInspector({ title: before });
+        expect(screen.queryByTestId('inspector-prior-rip')).not.toBeInTheDocument();
+    });
+});

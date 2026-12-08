@@ -10,6 +10,7 @@ import { displayEpisodeCode, episodeParts, formatEpisodeCode, isRealCode, parseE
 import type { Candidate, CoverageEntry } from './coverage';
 import type { LLMSuggestion, RosterEpisode } from './types';
 import type { LLMFeedback } from './llmFeedback';
+import { PriorRipLine } from './PriorRipLine';
 import {
     confidenceColor,
     formatDuration,
@@ -200,6 +201,7 @@ export function Inspector({
                         {showTrackDetails && title.source_filename ? ` · ${title.source_filename}` : ''}
                         {matchLanguage ? ` · matched in ${matchLanguage}` : ''}
                     </div>
+                    {showTrackDetails && <PriorRipLine rips={title.ripped_before} testid="inspector-prior-rip" />}
                     <PlayerControls title={title} />
                 </div>
                 {stateBadge}

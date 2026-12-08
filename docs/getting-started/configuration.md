@@ -399,7 +399,7 @@ phone, say) chooses for itself. All are under Settings → Preferences.
 | Preference | What it does | Default |
 |------------|--------------|---------|
 | Background Animation | The falling-code animation behind the dashboard while a disc rips | on |
-| Track details | Size, chapter count and source playlist or clip on a track that has not been ripped yet, and what became of it the earlier times the disc was ripped | off |
+| Track details | Size, chapter count and source playlist or clip on a track that has not been ripped yet (and the source on the review page, movies included), and what became of the track the earlier times the disc was ripped | off |
 | Plain interface | Solid panels and bars, no background texture, glow or animation, and no dashboard side panel | off |
 | Simple episode review | The TV review page as one list of the ripped tracks, with one picker per track and one button | off |
 

@@ -20,6 +20,8 @@ All notable changes to Engram will be documented in this file.
   before the rip, and the review page shows the source too. On a disc that was ripped before,
   each waiting track also says what became of it then: "In library as S01E03 (job 16)" (or the
   film's file name), or for the latest rip "Last time: skipped", "did not rip" or "not filed".
+  The review page says it too: on each version of a movie, with the version's source playlist,
+  and in a TV track's inspector.
   A track counts as the same when its disc has the same label and it has the same source and
   scanned size, so a film's Blu-ray and 4K disc sharing a label and playlist names are kept
   apart. The titles API gives each title a `ripped_before` list for this.
