@@ -4,6 +4,7 @@ import { CheckCircle2, Clock, Database, Folder } from "lucide-react";
 import { IcoDisc, IcoRetry } from "./icons";
 import { StateIndicator } from "./StateIndicator";
 import { TrackGrid } from "./TrackGrid";
+import type { PriorRip } from "../../types";
 import { usePosterImage } from "./DiscCard/hooks/usePosterImage";
 import { MediaTypeBadge } from "./DiscCard/MediaTypeBadge";
 import { DiscMetadata } from "./DiscCard/DiscMetadata";
@@ -58,6 +59,8 @@ export interface Track {
   chapterCount?: number;
   /** MakeMKV's source playlist or clip for the track, e.g. "00802.mpls". */
   sourceFilename?: string;
+  /** The same track on earlier jobs of this disc, newest first. */
+  rippedBefore?: PriorRip[];
 
   errorMessage?: string;
   /** Set when the backend skipped this track before the rip (too short to be an

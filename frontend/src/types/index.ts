@@ -94,6 +94,15 @@ export interface Job {
     stalled_for_seconds?: number | null;
 }
 
+/** The same track on an earlier job of the same disc, and what became of it. */
+export interface PriorRip {
+    job_id: number;
+    outcome: 'filed' | 'extra' | 'skipped' | 'discarded' | 'did_not_rip' | 'in_review' | 'unfinished';
+    /** The episode code, or the file's name for a movie or an extra. */
+    filed_as?: string | null;
+    created_at?: string | null;
+}
+
 export interface DiscTitle {
     id: number;
     job_id: number;
@@ -131,6 +140,8 @@ export interface DiscTitle {
     audio_languages?: string | null;
     /** JSON list of the disc's subtitle stream languages. */
     subtitle_languages?: string | null;
+    /** The same track on earlier jobs of this disc, newest first. */
+    ripped_before?: PriorRip[];
 }
 
 export interface DriveEvent {

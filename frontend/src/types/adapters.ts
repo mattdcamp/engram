@@ -304,6 +304,7 @@ function transformDiscTitleToTrack(title: DiscTitle, _job: Job): Track {
     actualSizeBytes: title.actual_size_bytes || undefined,
     chapterCount: title.chapter_count || undefined,
     sourceFilename: title.source_filename || undefined,
+    rippedBefore: title.ripped_before?.length ? title.ripped_before : undefined,
 
     // Error info (from WebSocket error_message or match_details.reason for FAILED titles)
     errorMessage: title.error_message || extractErrorReason(title) || undefined,

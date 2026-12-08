@@ -18,6 +18,7 @@ import { TvdbSuggestionNotice } from './ReviewQueue/TvdbSuggestionNotice';
 import { TvdbAttribution } from './ReviewQueue/TvdbAttribution';
 import { TitleList } from './ReviewQueue/TitleList';
 import { Inspector } from './ReviewQueue/Inspector';
+import { PriorRipLine } from './ReviewQueue/PriorRipLine';
 import { llmErrorToFeedback, llmResultToFeedback, type LLMFeedback } from './ReviewQueue/llmFeedback';
 import { runLLMMatch, reassignEpisode, setShowOrdering, setEpisodeNamespace, dismissTvdbSuggestion, submitReviewBatch, rematchTitle, reIdentifyJob } from '../api/client';
 import { IdentityGate } from './ReviewQueue/IdentityGate';
@@ -236,6 +237,7 @@ function ReviewQueue() {
     // the ripped tracks and one button. A track's inspector opens under its row
     // on request, at any width.
     const [simpleReview] = useDisplayPreference('simpleReview');
+    const [showTrackDetails] = useDisplayPreference('trackDetails');
     const [simpleDetailsId, setSimpleDetailsId] = useState<number | null>(null);
     // Set when a shortcut moved the selection, so focus follows it to the row
     // (a click already has focus where it needs to be).
@@ -1176,7 +1178,18 @@ function ReviewQueue() {
                                                     {title.video_resolution || 'Unknown'}
                                                 </SvBadge>
                                                 <span>{title.chapter_count} chapters</span>
+                                                {showTrackDetails && title.source_filename && (
+                                                    <span data-testid={`movie-source-${title.id}`}>
+                                                        {title.source_filename}
+                                                    </span>
+                                                )}
                                             </div>
+                                            {showTrackDetails && (
+                                                <PriorRipLine
+                                                    rips={title.ripped_before}
+                                                    testid={`movie-prior-rip-${title.id}`}
+                                                />
+                                            )}
                                             {/* Telling cuts apart (theatrical vs extended) usually
                                                 means watching them, so the same external-player
                                                 handoff the TV inspector has. */}

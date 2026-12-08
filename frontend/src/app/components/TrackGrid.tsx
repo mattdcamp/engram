@@ -7,6 +7,7 @@ import { sv, SvBadge, SvBar, SvLabel, MarkMono } from "./synapse";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { formatBytesBinary } from "../../utils/formatting";
 import { useDisplayPreference } from "../hooks/useDisplayPreference";
+import { priorRipNote } from "./priorRips";
 
 interface TrackGridProps {
   tracks: Track[];
@@ -253,10 +254,13 @@ export const TrackGrid = React.memo(function TrackGrid({ tracks, conflictStatus,
           // With the Track details preference on: before the rip a track is only
           // "Title 3" and a runtime, so say what sets it apart. Once ripped, its
           // filename and match take over.
-          const facts =
-            showTrackDetails && (track.state === "pending" || track.state === "skipped")
-              ? trackFacts(track)
-              : "";
+          const beforeRip = track.state === "pending" || track.state === "skipped";
+          const facts = showTrackDetails && beforeRip ? trackFacts(track) : "";
+          // What became of this track the earlier times the disc was ripped:
+          // whether to rip it again usually turns on that.
+          const prior = showTrackDetails && beforeRip ? priorRipNote(track.rippedBefore) : null;
+          const priorColor =
+            prior?.tone === "filed" ? sv.green : prior?.tone === "failed" ? sv.magenta : sv.inkDim;
 
           return (
             <motion.div
@@ -332,6 +336,24 @@ export const TrackGrid = React.memo(function TrackGrid({ tracks, conflictStatus,
                       }}
                     >
                       {facts}
+                    </div>
+                  )}
+                  {prior && (
+                    <div
+                      data-testid={`track-before-${track.id}`}
+                      data-tone={prior.tone}
+                      title={prior.detail}
+                      style={{
+                        fontFamily: sv.mono,
+                        fontSize: 10,
+                        color: priorColor,
+                        marginTop: 3,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {prior.text}
                     </div>
                   )}
 

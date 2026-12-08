@@ -2768,7 +2768,10 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                             Show each unripped track&apos;s size, chapter count and source playlist or
                             clip (for example 00802.mpls) on its dashboard card, and the source on the
                             review page, so two tracks of the same length can be told apart before the
-                            rip. Saved in this browser only, and takes effect immediately.
+                            rip. On a disc that was ripped before, the card and the review page also
+                            say what became of each track then: in the library (and as what),
+                            skipped, or did not rip.
+                            Saved in this browser only, and takes effect immediately.
                         </DisplayPreferenceSetting>
 
                         <DisplayPreferenceSetting name="plainInterface" title="Plain interface">
