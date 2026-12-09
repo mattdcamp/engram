@@ -306,6 +306,8 @@ function transformDiscTitleToTrack(title: DiscTitle, _job: Job): Track {
     sourceFilename: title.source_filename || undefined,
     rippedBefore: title.ripped_before?.length ? title.ripped_before : undefined,
     audioLanguages: title.audio_languages?.length ? title.audio_languages : undefined,
+    versionRole: title.version_role ?? undefined,
+    alternateOf: title.alternate_of ?? undefined,
 
     // Error info (from WebSocket error_message or match_details.reason for FAILED titles)
     errorMessage: title.error_message || extractErrorReason(title) || undefined,
@@ -333,6 +335,7 @@ interface MatchDetails {
   method?: string;       // e.g. "full_transcription" for the whole-file fallback
   auto_skipped?: boolean; // skipped pre-rip: too short to be an episode, or a duplicate
   duplicate_of?: number;  // with auto_skipped: the title index this one repeats
+  alternate_of?: number;  // with auto_skipped: the original this one is a localized version of
   stopped?: boolean;      // skipped by being stopped while it was ripping
 }
 
@@ -348,11 +351,17 @@ function extractErrorReason(title: DiscTitle): string | null {
 function extractAutoSkip(
   title: DiscTitle,
   trackState: TrackState,
-): Pick<Track, 'autoSkipReason' | 'duplicateOf' | 'stoppedMidRip'> {
+): Pick<Track, 'autoSkipReason' | 'duplicateOf' | 'autoSkippedAlternateOf' | 'stoppedMidRip'> {
   if (trackState !== 'skipped') return {};
   const details = parseMatchDetails(title);
   if (details.stopped) return { stoppedMidRip: true };
   if (!details.auto_skipped) return {};
+  if (typeof details.alternate_of === 'number') {
+    return {
+      autoSkipReason: details.reason || `Alternate version of title ${details.alternate_of}`,
+      autoSkippedAlternateOf: details.alternate_of,
+    };
+  }
   if (typeof details.duplicate_of === 'number') {
     return {
       autoSkipReason: details.reason || `Same video as title ${details.duplicate_of}`,

@@ -63,6 +63,11 @@ export interface Track {
   rippedBefore?: PriorRip[];
   /** The disc scan's audio languages, each once, in stream order ("en", "fr"). */
   audioLanguages?: string[];
+  /** When the disc holds several language versions of the film: "original" for
+   *  the one the others are localized from, "alternate" for those. */
+  versionRole?: "original" | "alternate";
+  /** With versionRole "alternate": the original's title index. */
+  alternateOf?: number;
 
   errorMessage?: string;
   /** Set when the backend skipped this track before the rip (too short to be an
@@ -72,6 +77,9 @@ export interface Track {
   /** With autoSkipReason, when the skip was for being a second listing of
    *  another track's video: that track's title index. */
   duplicateOf?: number;
+  /** With autoSkipReason, when the skip was for being a localized version of
+   *  the film: the original's title index. */
+  autoSkippedAlternateOf?: number;
   /** Skipped by being stopped while it was ripping. Unlike a track skipped
    *  while queued it cannot be un-skipped: the rip has already moved past it. */
   stoppedMidRip?: boolean;

@@ -283,6 +283,7 @@ describe.each([
 // experience is unchanged until someone asks for it.
 describe.each([
     [/skip duplicate titles/i, 'skip_duplicate_titles'],
+    [/rip only the original version of a film/i, 'skip_alternate_versions'],
     [/stop control on a ripping track/i, 'stop_track_enabled'],
     [/hold before rip/i, 'hold_before_rip'],
 ])('ConfigWizard — opt-in setting %s', (label, field) => {

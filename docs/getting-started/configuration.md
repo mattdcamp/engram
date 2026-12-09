@@ -340,6 +340,31 @@ is kept, or the one TheDiscDB names when it knows the disc. The other stays on t
 dashboard card as "Same video as title N" and can be **UN-SKIP**ped like any
 skipped track. DVD titles are never compared this way.
 
+#### Original version of a film
+
+| Field | Description | Default |
+|-------|-------------|---------|
+| `skip_alternate_versions` | Skip a localized version of the film, keeping the original | `false` |
+
+Some discs hold the film once per language: playlists of the same length that play
+the same clips for the film itself and swap the scenes with on-screen text, such as
+a localized title card or opening crawl. Their audio and subtitle tracks are often
+identical, so the playlists cannot be told apart by language.
+
+The original is the odd one out. It plays text clips of its own, while the localized
+versions swap in replacement clips that they share with each other (usually plus one
+clip of their own, that language's title). Engram gives a verdict only when there are
+three or more versions of one length that share the film's clips, exactly one of them
+plays only clips of its own, and every other one shares a replacement clip.
+
+With **Rip only the original version of a film** on (Settings, under Naming & extras),
+the alternates are skipped **before ripping** and stay on the dashboard card as
+"Alternate version of title N, likely localized", ready to **UN-SKIP**. When TheDiscDB
+names an alternate as the feature, its word wins and every version is left alone.
+With [Track details](#display-preferences) on, the versions are marked **LIKELY
+ORIGINAL** and **ALT VERSION** on the dashboard and the movie review page, whether or
+not the setting is on.
+
 ### Import Watch Folder
 
 Engram can auto-ingest pre-ripped MKV files dropped into a watched folder. See the
@@ -399,7 +424,7 @@ phone, say) chooses for itself. All are under Settings → Preferences.
 | Preference | What it does | Default |
 |------------|--------------|---------|
 | Background Animation | The falling-code animation behind the dashboard while a disc rips | on |
-| Track details | Size, chapter count and source playlist or clip on a track that has not been ripped yet (and the source on the review page, movies included), what became of the track the earlier times the disc was ripped, and audio language boxes (EN, FR) next to each track's resolution | off |
+| Track details | Size, chapter count and source playlist or clip on a track that has not been ripped yet (and the source on the review page, movies included), what became of the track the earlier times the disc was ripped, and audio language boxes (EN, FR) next to each track's resolution; marks a film's likely original and alternate versions | off |
 | Plain interface | Solid panels and bars, no background texture, glow or animation, and no dashboard side panel | off |
 | Simple episode review | The TV review page as one list of the ripped tracks, with one picker per track and one button | off |
 

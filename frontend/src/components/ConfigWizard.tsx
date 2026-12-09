@@ -196,6 +196,7 @@ interface ConfigData {
     makemkvMinTitleLength: number;
     alwaysReview: boolean;
     skipDuplicateTitles: boolean;
+    skipAlternateVersions: boolean;
     stopTrackEnabled: boolean;
     holdBeforeRip: boolean;
     backupBeforeRip: boolean;
@@ -299,6 +300,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
         makemkvMinTitleLength: 120,
         alwaysReview: false,
         skipDuplicateTitles: false,
+        skipAlternateVersions: false,
         stopTrackEnabled: false,
         holdBeforeRip: false,
         backupBeforeRip: false,
@@ -518,6 +520,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                     makemkvMinTitleLength: data.makemkv_min_title_length ?? 120,
                     alwaysReview: data.always_review ?? false,
                     skipDuplicateTitles: data.skip_duplicate_titles ?? false,
+                    skipAlternateVersions: data.skip_alternate_versions ?? false,
                     stopTrackEnabled: data.stop_track_enabled ?? false,
                     holdBeforeRip: data.hold_before_rip ?? false,
                     backupBeforeRip: data.backup_before_rip ?? false,
@@ -815,6 +818,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                     makemkv_min_title_length: config.makemkvMinTitleLength,
                     always_review: config.alwaysReview,
                     skip_duplicate_titles: config.skipDuplicateTitles,
+                    skip_alternate_versions: config.skipAlternateVersions,
                     stop_track_enabled: config.stopTrackEnabled,
                     hold_before_rip: config.holdBeforeRip,
                     backup_before_rip: config.backupBeforeRip,
@@ -2332,6 +2336,26 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                                         skipped before the rip instead of being ripped again. A skipped track
                                         stays on the card with the reason and can be un-skipped. DVDs are not
                                         affected.
+                                    </span>
+                                </span>
+                            </label>
+                        </div>
+
+                        <div className="form-group checkbox-group">
+                            <label className="checkbox-label checkbox-plain">
+                                <input
+                                    type="checkbox"
+                                    checked={config.skipAlternateVersions}
+                                    onChange={(e) => handleInputChange('skipAlternateVersions', e.target.checked)}
+                                />
+                                <span className="checkbox-text">
+                                    <strong>Rip only the original version of a film</strong>
+                                    <span className="checkbox-hint">
+                                        Some discs hold the film once per language, alike but for the scenes
+                                        with on-screen text (a localized title or crawl). When three or more
+                                        such versions show which one the others were localized from, the others
+                                        are skipped before the rip. A skipped version stays on the card with the
+                                        reason and can be un-skipped.
                                     </span>
                                 </span>
                             </label>

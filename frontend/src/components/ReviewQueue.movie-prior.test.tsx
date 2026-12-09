@@ -30,8 +30,13 @@ const TITLES = [
     feature(0, '00802.mpls', {
         ripped_before: [{ job_id: 5, outcome: 'filed', filed_as: 'Star Wars (1977) {edition-Theatrical}' }],
         audio_languages: ['en', 'fr'],
+        version_role: 'alternate',
+        alternate_of: 4,
     }),
-    feature(4, '00800.mpls', { ripped_before: [{ job_id: 5, outcome: 'skipped' }] }),
+    feature(4, '00800.mpls', {
+        ripped_before: [{ job_id: 5, outcome: 'skipped' }],
+        version_role: 'original',
+    }),
 ];
 
 function mockBackend() {
@@ -104,6 +109,14 @@ describe('movie review with Track details on', () => {
         expect(screen.getByTestId('movie-languages-0')).toHaveTextContent('ENFR');
         expect(screen.queryByTestId('movie-languages-4')).not.toBeInTheDocument();
     });
+
+    it('marks the likely original and the localized version', async () => {
+        mockBackend();
+        renderPage();
+
+        expect(await screen.findByTestId('movie-version-4')).toHaveTextContent('LIKELY ORIGINAL');
+        expect(screen.getByTestId('movie-version-0')).toHaveTextContent('ALT VERSION');
+    });
 });
 
 describe('movie review with Track details off', () => {
@@ -115,5 +128,6 @@ describe('movie review with Track details off', () => {
         expect(screen.queryByTestId('movie-source-0')).not.toBeInTheDocument();
         expect(screen.queryByTestId('movie-prior-rip-0')).not.toBeInTheDocument();
         expect(screen.queryByTestId('movie-languages-0')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('movie-version-4')).not.toBeInTheDocument();
     });
 });

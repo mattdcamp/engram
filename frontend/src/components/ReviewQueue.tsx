@@ -20,6 +20,7 @@ import { TitleList } from './ReviewQueue/TitleList';
 import { Inspector } from './ReviewQueue/Inspector';
 import { PriorRipLine } from './ReviewQueue/PriorRipLine';
 import { LanguageBadges } from '../app/components/LanguageBadges';
+import { VersionBadge } from '../app/components/VersionBadge';
 import { llmErrorToFeedback, llmResultToFeedback, type LLMFeedback } from './ReviewQueue/llmFeedback';
 import { runLLMMatch, reassignEpisode, setShowOrdering, setEpisodeNamespace, dismissTvdbSuggestion, submitReviewBatch, rematchTitle, reIdentifyJob } from '../api/client';
 import { IdentityGate } from './ReviewQueue/IdentityGate';
@@ -1182,6 +1183,13 @@ function ReviewQueue() {
                                                     <LanguageBadges
                                                         languages={title.audio_languages}
                                                         testid={`movie-languages-${title.id}`}
+                                                    />
+                                                )}
+                                                {showTrackDetails && (
+                                                    <VersionBadge
+                                                        role={title.version_role}
+                                                        alternateOf={title.alternate_of}
+                                                        testid={`movie-version-${title.id}`}
                                                     />
                                                 )}
                                                 <span>{title.chapter_count} chapters</span>
