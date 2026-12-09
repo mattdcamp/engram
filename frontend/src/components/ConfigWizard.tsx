@@ -214,6 +214,7 @@ interface ConfigData {
     fingerprintDisclosureAcceptedAt: string | null;
     aiIdentificationEnabled: boolean;
     aiEpisodeMatchingEnabled: boolean;
+    aiMatchEvidence: boolean;
     aiProvider: string;
     aiApiKey: string;
     aiModel: string;
@@ -318,6 +319,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
         fingerprintDisclosureAcceptedAt: null,
         aiIdentificationEnabled: false,
         aiEpisodeMatchingEnabled: false,
+        aiMatchEvidence: false,
         aiProvider: 'anthropic',
         aiApiKey: '',
         aiModel: '',
@@ -539,6 +541,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                     fingerprintDisclosureAcceptedAt: data.fingerprint_disclosure_accepted_at || null,
                     aiIdentificationEnabled: data.ai_identification_enabled ?? false,
                     aiEpisodeMatchingEnabled: data.ai_episode_matching_enabled ?? false,
+                    aiMatchEvidence: data.ai_match_evidence ?? false,
                     aiProvider: data.ai_provider || 'anthropic',
                     aiApiKey: data.ai_api_key === '***' ? '' : (data.ai_api_key || ''),
                     aiModel: data.ai_model || '',
@@ -833,6 +836,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                     fingerprint_server_url: config.fingerprintServerUrl || null,
                     ai_identification_enabled: config.aiIdentificationEnabled,
                     ai_episode_matching_enabled: config.aiEpisodeMatchingEnabled,
+                    ai_match_evidence: config.aiMatchEvidence,
                     ai_provider: config.aiProvider,
                     ...optional('ai_api_key', config.aiApiKey),
                     // Sent unconditionally, unlike the key: blank is a meaningful
@@ -1727,6 +1731,24 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                                 </span>
                             </label>
                         </div>
+
+                        {config.aiEpisodeMatchingEnabled && (
+                            <div className="form-group checkbox-group">
+                                <label className="checkbox-label">
+                                    <input
+                                        type="checkbox"
+                                        checked={config.aiMatchEvidence}
+                                        onChange={(e) => handleInputChange('aiMatchEvidence', e.target.checked)}
+                                    />
+                                    <span className="checkbox-text">
+                                        <strong>Make the AI show its evidence</strong>
+                                        <span className="checkbox-hint">
+                                            The AI quotes the transcript lines that point to an episode and compares its top two before it picks, and may say it is unsure. Engram checks every quote against the transcript, lowers the confidence of a pick with no real quote, and shuffles the episode list so "Try AI again" is a fresh look.
+                                        </span>
+                                    </span>
+                                </label>
+                            </div>
+                        )}
 
                         {aiProviderNeeded && (
                             <>

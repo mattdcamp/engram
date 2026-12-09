@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { Inspector } from './Inspector';
 import type { DiscTitle } from '../../types';
@@ -128,6 +128,43 @@ describe('Inspector — AI match feedback', () => {
         expect(button).toHaveAttribute('title', 'Run again using the current AI settings');
         fireEvent.click(button);
         expect(onTryLLMMatch).toHaveBeenCalledWith(1, true);
+    });
+
+    it('lists the quoted evidence, marking quotes missing from the transcript', () => {
+        renderInspector({
+            title: makeTitle({ match_details: JSON.stringify({ llm_suggestion: {
+                episode: 3, confidence: 0.9, reasoning: 'Cargo.', runner_up: null,
+                evidence: [
+                    { quote: 'unload the cargo bay', episode: 3, verified: true },
+                    { quote: 'the captain resigns', episode: 2, verified: false },
+                ],
+            } }) }),
+        });
+        const items = within(screen.getByTestId('llm-evidence')).getAllByRole('listitem');
+        expect(items.map((li) => li.getAttribute('data-verified'))).toEqual(['true', 'false']);
+        expect(items[0]).toHaveTextContent('unload the cargo bay');
+        expect(items[0]).toHaveTextContent('E03');
+        expect(screen.queryByTestId('llm-evidence-warning')).not.toBeInTheDocument();
+    });
+
+    it('warns when no real quote backs the suggested episode', () => {
+        renderInspector({
+            title: makeTitle({ match_details: JSON.stringify({ llm_suggestion: {
+                episode: 3, confidence: 0.5, reasoning: 'Cargo.', runner_up: null,
+                evidence: [{ quote: 'the captain resigns', episode: 3, verified: false }],
+            } }) }),
+        });
+        expect(screen.getByTestId('llm-evidence-warning')).toBeInTheDocument();
+    });
+
+    it('shows no evidence block for a suggestion made without evidence mode', () => {
+        renderInspector({
+            title: makeTitle({ match_details: JSON.stringify({ llm_suggestion: {
+                episode: 3, confidence: 0.9, reasoning: 'Cargo.', runner_up: null,
+            } }) }),
+        });
+        expect(screen.queryByTestId('llm-evidence')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('llm-evidence-warning')).not.toBeInTheDocument();
     });
 
     it('disables acceptance of the previous suggestion during a retry', () => {

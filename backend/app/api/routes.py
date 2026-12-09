@@ -425,6 +425,7 @@ class ConfigResponse(BaseModel):
     ai_model: str
     ai_local_base_url: str
     ai_episode_matching_enabled: bool
+    ai_match_evidence: bool
     # Staging watcher
     staging_watch_enabled: bool
     # TheDiscDB
@@ -2190,6 +2191,7 @@ async def get_config() -> ConfigResponse:
         # Not a secret; the wizard must round-trip it to show the endpoint in use.
         ai_local_base_url=config.ai_local_base_url or "",
         ai_episode_matching_enabled=config.ai_episode_matching_enabled,
+        ai_match_evidence=config.ai_match_evidence,
         # Staging watcher
         staging_watch_enabled=config.staging_watch_enabled,
         # TheDiscDB
@@ -5313,7 +5315,7 @@ async def _run_llm_match_for_title(*, title: "DiscTitle", job: "DiscJob") -> LLM
         return LLMMatchOutcome.failed("no_season")
 
     from app.core.curator import curator as episode_curator
-    from app.matcher.llm_episode_matcher import match_episode_via_llm
+    from app.matcher.llm_episode_matcher import match_episode_via_llm, suggestion_to_dict
     from app.matcher.tmdb_client import fetch_show_id
     from app.services.ripping_helpers import find_staging_file
 
@@ -5359,6 +5361,7 @@ async def _run_llm_match_for_title(*, title: "DiscTitle", job: "DiscJob") -> LLM
                 ai_local_base_url=getattr(config, "ai_local_base_url", "") or "",
                 tmdb_api_key=config.tmdb_api_key,
                 raise_on_error=True,
+                evidence_mode=bool(getattr(config, "ai_match_evidence", False)),
             )
         except AIProviderError as e:
             logger.warning(
@@ -5371,22 +5374,7 @@ async def _run_llm_match_for_title(*, title: "DiscTitle", job: "DiscJob") -> LLM
 
     if not suggestion:
         return LLMMatchOutcome.failed("no_match")
-    return LLMMatchOutcome.ok(
-        {
-            "episode": suggestion.episode,
-            "confidence": suggestion.confidence,
-            "reasoning": suggestion.reasoning,
-            "runner_up": (
-                {
-                    "episode": suggestion.runner_up.episode,
-                    "confidence": suggestion.runner_up.confidence,
-                }
-                if suggestion.runner_up is not None
-                else None
-            ),
-            "model": suggestion.model,
-        }
-    )
+    return LLMMatchOutcome.ok(suggestion_to_dict(suggestion))
 
 
 # Share pending work within this server process. Finished attempts are removed

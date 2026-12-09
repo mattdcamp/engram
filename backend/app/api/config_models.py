@@ -79,6 +79,7 @@ class ConfigUpdate(BaseModel):
     ai_model: str | None = None
     ai_local_base_url: str | None = None
     ai_episode_matching_enabled: bool | None = None
+    ai_match_evidence: bool | None = None
     # Staging watcher
     staging_watch_enabled: bool | None = None
     # TheDiscDB

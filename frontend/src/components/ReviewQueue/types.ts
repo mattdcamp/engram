@@ -10,6 +10,8 @@ export interface LLMSuggestion {
     reasoning: string;
     runner_up: { episode: number; confidence: number } | null;
     model: string;
+    /** Transcript lines the AI cited, each checked against the transcript (ai_match_evidence). */
+    evidence?: Array<{ quote: string; episode: number; verified: boolean }>;
 }
 
 export interface MatchDetails {

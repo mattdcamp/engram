@@ -231,6 +231,9 @@ class AppConfig(SQLModel, table=True):
     ai_episode_matching_enabled: bool = (
         False  # Enable LLM-based episode identification fallback (uses ai_provider/ai_api_key)
     )
+    # Ask the episode matcher for quoted transcript lines before its pick, allow
+    # an "unsure" answer, shuffle the candidates and check the quotes.
+    ai_match_evidence: bool = Field(default=False, sa_column_kwargs={"server_default": text("0")})
     # Staging auto-import watcher
     staging_watch_enabled: bool = False  # Auto-import MKV folders from staging directory
 

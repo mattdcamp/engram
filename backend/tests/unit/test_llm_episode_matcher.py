@@ -426,3 +426,148 @@ class TestMatchEpisodeViaLlmRaiseOnError:
             )
         assert result is None
         assert mock_cj.await_args.kwargs["raise_on_error"] is False
+
+
+# --- evidence mode (ai_match_evidence setting) -------------------------------
+
+_EVIDENCE_TRANSCRIPT = (
+    "the water tanks blew and we lost most of the supply. " * 10
+    + "boomer found ice on the moon, there is water down there. " * 10
+)
+
+
+@pytest.fixture
+def evidence_match(monkeypatch):
+    from app.matcher import llm_episode_matcher as matcher
+
+    roster = [
+        {"episode_number": 1, "name": "33", "overview": "The fleet jumps every 33 minutes."},
+        {"episode_number": 2, "name": "Water", "overview": "Sabotage destroys the water tanks."},
+        {"episode_number": 3, "name": "Bastille Day", "overview": "Prisoners mine ice."},
+    ]
+    monkeypatch.setattr(matcher, "season_episodes", lambda *args: roster)
+
+    async def match(raw, *, evidence_mode=True):
+        mock = AsyncMock(return_value=raw)
+        monkeypatch.setattr(matcher, "complete_json", mock)
+        result = await matcher.match_episode_via_llm(
+            transcript=_EVIDENCE_TRANSCRIPT,
+            show_name="Battlestar Galactica",
+            season=1,
+            tmdb_show_id="1972",
+            ai_provider="anthropic",
+            ai_api_key="k",
+            tmdb_api_key="t",
+            evidence_mode=evidence_mode,
+        )
+        return result, mock.await_args.kwargs
+
+    return match
+
+
+@pytest.mark.asyncio
+async def test_evidence_mode_checks_each_quote_against_the_transcript(evidence_match):
+    result, kwargs = await evidence_match(
+        {
+            "evidence": [
+                {"quote": "The water tanks blew, and we lost most of the supply!", "episode": 2},
+                {"quote": "the cylons poisoned the reservoir", "episode": 2},
+                {"quote": "water", "episode": 2},
+            ],
+            "reasoning": "Tanks destroyed, water found on a moon.",
+            "episode": 2,
+            "confidence": 0.9,
+            "runner_up": {"episode": 3, "confidence": 0.05},
+        }
+    )
+    assert result is not None
+    assert result.episode == 2
+    assert result.confidence == 0.9
+    # Case and punctuation may differ; wording may not; one word is too generic.
+    assert [e.verified for e in result.evidence] == [True, False, False]
+    assert '"evidence"' in kwargs["prompt"]
+    assert kwargs["schema"]["required"] == ["evidence", "episode", "confidence"]
+
+
+@pytest.mark.asyncio
+async def test_evidence_mode_caps_a_pick_without_a_real_quote(evidence_match):
+    from app.matcher.llm_episode_matcher import UNVERIFIED_CONFIDENCE_CAP
+
+    result, _ = await evidence_match(
+        {
+            "evidence": [
+                {"quote": "starbuck crashed on the moon", "episode": 3},
+                # Real, but it supports a different episode than the pick.
+                {"quote": "the water tanks blew", "episode": 2},
+            ],
+            "episode": 3,
+            "confidence": 0.97,
+        }
+    )
+    assert result is not None
+    assert result.confidence == UNVERIFIED_CONFIDENCE_CAP
+
+
+@pytest.mark.asyncio
+async def test_evidence_mode_unsure_answer_is_no_match(evidence_match):
+    result, _ = await evidence_match(
+        {
+            "evidence": [{"quote": "the water tanks blew", "episode": 2}],
+            "episode": None,
+            "confidence": 0.4,
+        }
+    )
+    assert result is None
+
+
+@pytest.mark.asyncio
+async def test_evidence_mode_drops_malformed_evidence(evidence_match):
+    result, _ = await evidence_match(
+        {
+            "evidence": [
+                "not an object",
+                {"quote": "the water tanks blew", "episode": 9},
+                {"quote": "", "episode": 2},
+                {"quote": "the water tanks blew", "episode": True},
+                {"quote": "boomer found ice on the moon", "episode": 2},
+            ],
+            "episode": 2,
+            "confidence": 0.8,
+        }
+    )
+    assert result is not None
+    assert [(e.quote, e.verified) for e in result.evidence] == [
+        ("boomer found ice on the moon", True)
+    ]
+
+
+@pytest.mark.asyncio
+async def test_default_mode_keeps_the_original_prompt_and_order(evidence_match):
+    from app.matcher.llm_episode_matcher import RESPONSE_SCHEMA, suggestion_to_dict
+
+    result, kwargs = await evidence_match(
+        {"episode": 2, "confidence": 0.9, "reasoning": "Water."}, evidence_mode=False
+    )
+    assert kwargs["schema"] is RESPONSE_SCHEMA
+    prompt = kwargs["prompt"]
+    assert prompt.index('"33"') < prompt.index('"Water"') < prompt.index('"Bastille Day"')
+    assert result is not None and result.evidence is None
+    assert "evidence" not in suggestion_to_dict(result)
+
+
+@pytest.mark.asyncio
+async def test_suggestion_dict_carries_checked_evidence(evidence_match):
+    from app.matcher.llm_episode_matcher import suggestion_to_dict
+
+    result, _ = await evidence_match(
+        {
+            "evidence": [{"quote": "the water tanks blew", "episode": 2}],
+            "episode": 2,
+            "confidence": 0.8,
+            "runner_up": {"episode": 3, "confidence": 0.1},
+        }
+    )
+    data = suggestion_to_dict(result)
+    assert data["evidence"] == [{"quote": "the water tanks blew", "episode": 2, "verified": True}]
+    assert data["runner_up"] == {"episode": 3, "confidence": 0.1}
+    assert data["model"] == "claude-haiku-4-5-20251001"

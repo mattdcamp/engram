@@ -84,6 +84,24 @@ The cleaned dialogue transcript for the episode is sent over the network to your
 
 Sub-cent per episode at Gemini Flash-Lite pricing. The free tier covers typical home use comfortably.
 
+## Make the AI show its evidence
+
+`ai_match_evidence` (default: `false`), the **Make the AI show its evidence**
+checkbox under the episode matching option. Without it the AI names an episode
+first and gives one sentence of reasons after, it cannot say it is unsure, and
+"Try AI again" sends the identical request, so a second run tends to repeat the
+first rather than check it. With it on:
+
+- The AI first quotes two to four transcript lines that point to an episode,
+  compares its top two candidates, and only then picks. It may answer that it
+  is unsure, which shows as no confident match.
+- Engram looks for every quote in the transcript (ignoring case, punctuation
+  and spacing, not wording). The review page lists the quotes with ✓ or ✗, and
+  a pick with no real quote of its own is held to 50% confidence and flagged.
+- The episode list is shuffled on every run, so "Try AI again" is a fresh look.
+
+The prompt never includes the episode you or the subtitle matcher chose.
+
 ## Confirmation requirement
 
 Suggestions always appear in the review queue with an **Accept AI suggestion** button. The LLM never writes to your library directly; you stay in control of what gets organized.

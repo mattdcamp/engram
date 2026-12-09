@@ -110,6 +110,7 @@ const LABELS: Record<string, string> = {
     ai_api_key: 'AI provider key',
     ai_provider: 'AI provider',
     ai_model: 'AI model',
+    ai_match_evidence: 'Make the AI show its evidence',
     opensubtitles_api_key: 'OpenSubtitles key',
     opensubtitles_username: 'OpenSubtitles username',
     opensubtitles_password: 'OpenSubtitles password',
