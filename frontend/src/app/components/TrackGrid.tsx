@@ -8,6 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { formatBytesBinary } from "../../utils/formatting";
 import { useDisplayPreference } from "../hooks/useDisplayPreference";
 import { priorRipNote } from "./priorRips";
+import { LanguageBadges } from "./LanguageBadges";
 
 interface TrackGridProps {
   tracks: Track[];
@@ -259,6 +260,8 @@ export const TrackGrid = React.memo(function TrackGrid({ tracks, conflictStatus,
           // What became of this track the earlier times the disc was ripped:
           // whether to rip it again usually turns on that.
           const prior = showTrackDetails && beforeRip ? priorRipNote(track.rippedBefore) : null;
+          // One box per audio language, so a dubbed or foreign version stands out.
+          const languages = showTrackDetails ? track.audioLanguages : undefined;
           const priorColor =
             prior?.tone === "filed" ? sv.green : prior?.tone === "failed" ? sv.magenta : sv.inkDim;
 
@@ -358,7 +361,7 @@ export const TrackGrid = React.memo(function TrackGrid({ tracks, conflictStatus,
                   )}
 
                   {/* Quality / source / method / extra / deep-rematch badges */}
-                  {(track.videoResolution || track.edition || track.isExtra || chipSource || (conflictStatus && track.state === "matching")) && (
+                  {(track.videoResolution || languages?.length || track.edition || track.isExtra || chipSource || (conflictStatus && track.state === "matching")) && (
                     <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginTop: 6, alignItems: "center" }}>
                       {conflictStatus && track.state === "matching" && (
                         <SvBadge
@@ -378,6 +381,7 @@ export const TrackGrid = React.memo(function TrackGrid({ tracks, conflictStatus,
                       {track.videoResolution && (
                         <SvBadge size="sm" tone={sv.cyan}>{track.videoResolution}</SvBadge>
                       )}
+                      <LanguageBadges languages={languages} testid={`track-languages-${track.id}`} />
                       {track.edition && (
                         <SvBadge size="sm" tone={sv.magenta}>{track.edition}</SvBadge>
                       )}

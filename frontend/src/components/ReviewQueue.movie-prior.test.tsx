@@ -29,6 +29,7 @@ const feature = (id: number, source: string, extra: Record<string, unknown> = {}
 const TITLES = [
     feature(0, '00802.mpls', {
         ripped_before: [{ job_id: 5, outcome: 'filed', filed_as: 'Star Wars (1977) {edition-Theatrical}' }],
+        audio_languages: ['en', 'fr'],
     }),
     feature(4, '00800.mpls', { ripped_before: [{ job_id: 5, outcome: 'skipped' }] }),
 ];
@@ -100,6 +101,8 @@ describe('movie review with Track details on', () => {
             'In library as Star Wars (1977) {edition-Theatrical} (job 5)',
         );
         expect(screen.getByTestId('movie-prior-rip-4')).toHaveTextContent('Last time: skipped (job 5)');
+        expect(screen.getByTestId('movie-languages-0')).toHaveTextContent('ENFR');
+        expect(screen.queryByTestId('movie-languages-4')).not.toBeInTheDocument();
     });
 });
 
@@ -111,5 +114,6 @@ describe('movie review with Track details off', () => {
         await screen.findByText('Select movie version');
         expect(screen.queryByTestId('movie-source-0')).not.toBeInTheDocument();
         expect(screen.queryByTestId('movie-prior-rip-0')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('movie-languages-0')).not.toBeInTheDocument();
     });
 });

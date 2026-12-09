@@ -19,6 +19,7 @@ import { TvdbAttribution } from './ReviewQueue/TvdbAttribution';
 import { TitleList } from './ReviewQueue/TitleList';
 import { Inspector } from './ReviewQueue/Inspector';
 import { PriorRipLine } from './ReviewQueue/PriorRipLine';
+import { LanguageBadges } from '../app/components/LanguageBadges';
 import { llmErrorToFeedback, llmResultToFeedback, type LLMFeedback } from './ReviewQueue/llmFeedback';
 import { runLLMMatch, reassignEpisode, setShowOrdering, setEpisodeNamespace, dismissTvdbSuggestion, submitReviewBatch, rematchTitle, reIdentifyJob } from '../api/client';
 import { IdentityGate } from './ReviewQueue/IdentityGate';
@@ -1177,6 +1178,12 @@ function ReviewQueue() {
                                                 <SvBadge size="sm" tone={sv.cyan} dot={false}>
                                                     {title.video_resolution || 'Unknown'}
                                                 </SvBadge>
+                                                {showTrackDetails && (
+                                                    <LanguageBadges
+                                                        languages={title.audio_languages}
+                                                        testid={`movie-languages-${title.id}`}
+                                                    />
+                                                )}
                                                 <span>{title.chapter_count} chapters</span>
                                                 {showTrackDetails && title.source_filename && (
                                                     <span data-testid={`movie-source-${title.id}`}>

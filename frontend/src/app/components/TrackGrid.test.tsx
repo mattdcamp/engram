@@ -218,6 +218,11 @@ describe("TrackGrid: track details preference", () => {
     expect(screen.queryByTestId("track-before-1")).not.toBeInTheDocument();
   });
 
+  it("shows no language boxes until the preference is turned on", () => {
+    render(<TrackGrid tracks={[makeTrack({ id: "1", state: "pending", audioLanguages: ["en", "fr"] })]} />);
+    expect(screen.queryByTestId("track-languages-1")).not.toBeInTheDocument();
+  });
+
   describe("turned on", () => {
     beforeEach(() => {
       localStorage.setItem("engram:display:trackDetails", "true");
@@ -289,6 +294,24 @@ describe("TrackGrid: track details preference", () => {
         />,
       );
       expect(screen.queryByTestId("track-before-1")).not.toBeInTheDocument();
+    });
+
+    it("shows one box per audio language, in disc order", () => {
+      render(
+        <TrackGrid
+          tracks={[
+            makeTrack({ id: "1", state: "pending", videoResolution: "1080p", audioLanguages: ["en", "fr"] }),
+            makeTrack({ id: "2", state: "ripping", audioLanguages: ["es"] }),
+            makeTrack({ id: "3", state: "pending" }),
+          ]}
+        />,
+      );
+      const boxes = screen.getByTestId("track-languages-1");
+      expect(Array.from(boxes.children).map((b) => b.textContent)).toEqual(["EN", "FR"]);
+      expect(boxes).toHaveAttribute("title", "Audio: English, French");
+      // Still there while the track rips
+      expect(screen.getByTestId("track-languages-2")).toHaveTextContent("ES");
+      expect(screen.queryByTestId("track-languages-3")).not.toBeInTheDocument();
     });
   });
 });

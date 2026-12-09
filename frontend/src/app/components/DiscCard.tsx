@@ -61,6 +61,8 @@ export interface Track {
   sourceFilename?: string;
   /** The same track on earlier jobs of this disc, newest first. */
   rippedBefore?: PriorRip[];
+  /** The disc scan's audio languages, each once, in stream order ("en", "fr"). */
+  audioLanguages?: string[];
 
   errorMessage?: string;
   /** Set when the backend skipped this track before the rip (too short to be an

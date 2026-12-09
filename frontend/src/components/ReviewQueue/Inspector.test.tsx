@@ -456,3 +456,22 @@ describe('Inspector — earlier rips of the disc', () => {
         expect(screen.queryByTestId('inspector-prior-rip')).not.toBeInTheDocument();
     });
 });
+
+describe('Inspector — audio languages', () => {
+    const dubbed = makeTitle({ audio_languages: ['en', 'es'] });
+
+    it('shows one box per audio language when Track details is on', () => {
+        localStorage.setItem('engram:display:trackDetails', 'true');
+        renderInspector({ title: dubbed });
+        const boxes = screen.getByTestId('inspector-languages');
+        expect(boxes).toHaveTextContent('ENES');
+        expect(boxes).toHaveAttribute('title', 'Audio: English, Spanish');
+        localStorage.clear();
+    });
+
+    it('stays out of the way when Track details is off', () => {
+        localStorage.clear();
+        renderInspector({ title: dubbed });
+        expect(screen.queryByTestId('inspector-languages')).not.toBeInTheDocument();
+    });
+});
