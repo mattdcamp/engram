@@ -17,7 +17,7 @@ from app.core.match_language import (
 )
 from app.core.security import sanitize_log_value
 from app.matcher.audio_streams import plan_title_audio
-from app.matcher.llm_episode_matcher import match_episode_via_llm
+from app.matcher.llm_episode_matcher import match_episode_via_llm, suggestion_to_dict
 from app.matcher.subtitle_utils import (
     AUDIO_LANGUAGE_ERROR_CODE,
     REFERENCES_UNREADABLE_ERROR_CODE,
@@ -737,6 +737,7 @@ class EpisodeCurator:
                 ai_model=getattr(config, "ai_model", "") or None,
                 ai_local_base_url=getattr(config, "ai_local_base_url", "") or "",
                 tmdb_api_key=config.tmdb_api_key,
+                evidence_mode=bool(getattr(config, "ai_match_evidence", False)),
             )
         except Exception as e:
             logger.warning(f"LLM fallback raised: {e}", exc_info=True)
@@ -746,20 +747,7 @@ class EpisodeCurator:
             return None
 
         enriched = dict(match_details) if match_details else {}
-        enriched["llm_suggestion"] = {
-            "episode": suggestion.episode,
-            "confidence": suggestion.confidence,
-            "reasoning": suggestion.reasoning,
-            "runner_up": (
-                {
-                    "episode": suggestion.runner_up.episode,
-                    "confidence": suggestion.runner_up.confidence,
-                }
-                if suggestion.runner_up is not None
-                else None
-            ),
-            "model": suggestion.model,
-        }
+        enriched["llm_suggestion"] = suggestion_to_dict(suggestion)
         return enriched
 
     async def suggest_episode_via_llm(

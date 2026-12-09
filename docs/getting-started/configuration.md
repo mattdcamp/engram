@@ -205,6 +205,8 @@ See [Local AI](#local-ai-ollama-and-lm-studio) to run this against your own mach
 
 See the [LLM Episode Matcher guide](../guide/llm-episode-matcher.md) for accuracy expectations and provider recommendations (Gemini Flash-Lite is best on this task).
 
+`ai_match_evidence` (default: `false`) — with episode matching on, the AI must quote the transcript lines behind its pick, may answer that it is unsure, and sees the episodes in shuffled order. Engram checks each quote against the transcript and holds a pick with no real quote to 50% confidence. See [Make the AI show its evidence](../guide/llm-episode-matcher.md#make-the-ai-show-its-evidence).
+
 ### Local AI (Ollama and LM Studio)
 
 Both AI features above can run against a model on your own machine instead of a

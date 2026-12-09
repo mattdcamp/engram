@@ -6,6 +6,12 @@ All notable changes to Engram will be documented in this file.
 
 ### Added
 
+- Make the AI show its evidence, a new setting (off by default, under AI assistance, shown
+  when AI episode matching is on). The AI episode matcher quotes the transcript lines behind
+  its pick and compares its top two candidates before it answers, and may say it is unsure.
+  Engram checks every quote against the transcript, lists them on the review page with a ✓ or
+  ✗, and holds a pick with no real quote of its own to 50% confidence. The episode list is
+  shuffled on each run, so "Try AI again" is a fresh look instead of a replay.
 - Rip only the original version of a film, a new setting (off by default, under Naming &
   extras). Some discs hold the film once per language: equal-length playlists that play the
   same clips for the film and swap the scenes with on-screen text (a localized title or

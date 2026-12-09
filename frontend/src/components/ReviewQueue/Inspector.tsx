@@ -295,6 +295,25 @@ export function Inspector({
                                 <div style={{ fontFamily: sv.mono, fontSize: 10.5, color: sv.inkDim, lineHeight: 1.5 }}>
                                     {llmSuggestion.reasoning}
                                 </div>
+                                {llmSuggestion.evidence && llmSuggestion.evidence.length > 0 && (
+                                    <ul data-testid="llm-evidence" style={{ listStyle: 'none', margin: '6px 0 0', padding: 0 }}>
+                                        {llmSuggestion.evidence.map((item, i) => (
+                                            <li
+                                                key={i}
+                                                data-verified={item.verified ? 'true' : 'false'}
+                                                title={item.verified ? 'Found in the transcript' : 'Not found in the transcript'}
+                                                style={{ fontFamily: sv.mono, fontSize: 10.5, lineHeight: 1.5, color: item.verified ? sv.inkDim : sv.red }}
+                                            >
+                                                {item.verified ? '✓' : '✗'} “{item.quote}” → E{String(item.episode).padStart(2, '0')}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                                {llmSuggestion.evidence && !llmSuggestion.evidence.some((item) => item.verified && item.episode === llmSuggestion.episode) && (
+                                    <div data-testid="llm-evidence-warning" style={{ fontFamily: sv.mono, fontSize: 10.5, color: sv.red, marginTop: 4 }}>
+                                        None of the AI's quotes for this episode are in the transcript. Check it yourself.
+                                    </div>
+                                )}
                                 {llmSuggestion.model && (
                                     <div style={{ ...monoFaint, marginTop: 4, overflowWrap: 'anywhere' }}>
                                         Requested model: {llmSuggestion.model}
