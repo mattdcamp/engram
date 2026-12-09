@@ -344,6 +344,25 @@ is kept, or the one TheDiscDB names when it knows the disc. The other stays on t
 dashboard card as "Same video as title N" and can be **UN-SKIP**ped like any
 skipped track. DVD titles are never compared this way.
 
+#### Episodes printed on a disc
+
+| Field | Description | Default |
+|-------|-------------|---------|
+| `disc_episode_entry` | Show **Episodes on disc** on a TV disc's card | `false` |
+
+Box sets print each disc's season and episodes on the disc or its sleeve. With
+this on, a TV disc's card has an **Episodes on disc** button: type in the season
+and the first and last episode while the disc rips, and its tracks are matched
+only to those episodes. A track can't then land on an episode from another disc
+of the set, and the AI matcher is offered only those episodes.
+
+A stretch of a track whose best match is an episode outside the range doesn't
+count towards any episode, so a track that isn't one of them goes to review
+rather than being matched to the nearest one. Tracks matched before the range
+was typed in keep their match. Changing the season here re-identifies the disc
+with the new season, the same as **Wrong title?**. Use the numbers printed on the
+disc; for a show matched with TheTVDB numbering, use TheTVDB's numbers.
+
 #### Original version of a film
 
 | Field | Description | Default |

@@ -123,6 +123,7 @@ const LABELS: Record<string, string> = {
     extras_policy: 'Extras handling',
     always_review: 'Always review',
     skip_duplicate_titles: 'Skip duplicate titles',
+    disc_episode_entry: 'Type in the episodes printed on a disc',
     skip_alternate_versions: 'Rip only the original version of a film',
     stop_track_enabled: 'Stop control on a ripping track',
     hold_before_rip: 'Hold before rip',

@@ -39,6 +39,13 @@ The ripping view includes:
 - **ETA** -- estimated time remaining, formatted as minutes or hours.
 - **Track counter** -- shows completed tracks out of total (e.g., `3/8`).
 
+### Episodes on disc
+
+With **Type in the episodes printed on a disc** turned on in Settings, a TV
+disc's card shows **Episodes on disc**. Click it to type in the season and the
+first and last episode printed on the disc; its tracks are then matched only to
+those episodes. See [Episodes printed on a disc](../getting-started/configuration.md#episodes-printed-on-a-disc).
+
 ### Per-Track Progress
 
 Below the summary stats, a **TrackGrid** shows every title on the disc with individual progress.

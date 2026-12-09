@@ -9,6 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from app.core.disc_episodes import current_disc_episodes
 from app.core.episode_namespace import NAMESPACE_TVDB, current_namespace
 from app.core.match_language import (
     UNSPACED_LANGUAGES,
@@ -400,6 +401,12 @@ class EpisodeCurator:
                 )
             except Exception as e:  # noqa: BLE001 — never block matching
                 logger.warning(f"chromaprint prepass failed: {e}", exc_info=True)
+
+        # A fingerprint hit outside the episodes printed on the disc is not taken,
+        # nor held up against the subtitle match as a conflict.
+        disc_episodes = current_disc_episodes()
+        if cp and disc_episodes and cp.get("episode") not in disc_episodes:
+            cp = None
 
         if cp and cp.get("episode") is not None:
             cp_conf = cp.get("confidence", 0.0)

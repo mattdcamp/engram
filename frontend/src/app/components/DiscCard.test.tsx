@@ -32,6 +32,19 @@ afterEach(() => {
 });
 
 describe('DiscCard — review affordances', () => {
+  it('shows the episodes on the disc only with the setting, and opens the editor', () => {
+    const { rerender } = render(<DiscCard disc={makeDisc({ mediaType: 'tv', discEpisodes: 'S01 · E05–E08' })} />);
+    expect(screen.queryByTestId('disccard-episodes-on-disc')).not.toBeInTheDocument();
+
+    const open = vi.fn();
+    rerender(
+      <DiscCard disc={makeDisc({ mediaType: 'tv', discEpisodes: 'S01 · E05–E08' })} onEpisodesOnDisc={open} />,
+    );
+    expect(screen.getByTestId('disccard-episodes-on-disc-value')).toHaveTextContent('S01 · E05–E08');
+    fireEvent.click(screen.getByTestId('disccard-episodes-on-disc'));
+    expect(open).toHaveBeenCalledOnce();
+  });
+
   it('identity review (no tracks): hides the review-queue button, keeps "Wrong title?", and shows the reason banner', () => {
     render(
       <DiscCard

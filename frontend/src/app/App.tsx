@@ -46,6 +46,7 @@ import {
 } from "./components/synapse";
 import { DashboardSideRail } from "./components/DashboardSideRail";
 import { DashboardEmptyState } from "./components/DashboardEmptyState";
+import DiscEpisodesModal from "../components/DiscEpisodesModal";
 
 type ViewMode = "expanded" | "compact";
 
@@ -80,6 +81,7 @@ function MainDashboard() {
   const [tmdbConfigured, setTmdbConfigured] = useState(true);
   // Settings → "Stop control on a ripping track". Off until the config says so.
   const [stopTrackEnabled, setStopTrackEnabled] = useState(false);
+  const [discEpisodeEntry, setDiscEpisodeEntry] = useState(false);
   const [tmdbBannerDismissed, setTmdbBannerDismissed] = useState(false);
   const [contributionPending, setContributionPending] = useState(0);
   // null = not yet known. The what's-new hook must not decide anything until the
@@ -112,6 +114,7 @@ function MainDashboard() {
       // redaction sentinel (#243).
       setTmdbConfigured(data.tmdb_configured ?? !!data.tmdb_api_key);
       setStopTrackEnabled(!!data.stop_track_enabled);
+      setDiscEpisodeEntry(!!data.disc_episode_entry);
       // Fetch contribution stats for nav badge
       if (FEATURES.DISCDB_CONTRIBUTE && data.discdb_contributions_enabled) {
         try {
@@ -187,6 +190,7 @@ function MainDashboard() {
   useUpdateSuccessToast(updateStatus);
   const whatsNew = useWhatsNewModal(updateStatus, setupComplete);
   const [reIdentifyTarget, setReIdentifyTarget] = useState<Job | null>(null);
+  const [discEpisodesTarget, setDiscEpisodesTarget] = useState<Job | null>(null);
   const [bugReportJobId, setBugReportJobId] = useState<number | null>(null);
   const [showUpdateModal, setShowUpdateModal] = useState(false);
   const [updateDismissed, setUpdateDismissed] = useState(false);
@@ -842,6 +846,14 @@ function MainDashboard() {
                   identifyLabel={disc.promptKind ? PROMPT_CTA_LABELS[disc.promptKind] : undefined}
                   onReportBug={() => setBugReportJobId(Number(disc.id))}
                   onOpenSettings={() => openSettings("tmdb")}
+                  onEpisodesOnDisc={
+                    discEpisodeEntry && disc.mediaType === 'tv' && disc.state !== 'completed' && disc.state !== 'error'
+                      ? () => {
+                          const job = jobs.find(j => String(j.id) === disc.id);
+                          if (job) setDiscEpisodesTarget(job);
+                        }
+                      : undefined
+                  }
                 />
               ))}
             </AnimatePresence>
@@ -943,6 +955,14 @@ function MainDashboard() {
               setReIdentifyTarget(null);
             }}
           />
+        )}
+      </AnimatePresence>
+
+      {/* Episodes on disc — the season and episodes printed on a TV disc
+          (disc_episode_entry setting). */}
+      <AnimatePresence>
+        {discEpisodesTarget && (
+          <DiscEpisodesModal job={discEpisodesTarget} onClose={() => setDiscEpisodesTarget(null)} />
         )}
       </AnimatePresence>
 

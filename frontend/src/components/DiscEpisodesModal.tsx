@@ -1,0 +1,233 @@
+import { useState, KeyboardEvent } from 'react';
+import { motion } from 'motion/react';
+import { IcoTv } from '../app/components/icons';
+import type { Job } from '../types';
+import { SvPanel, SvLabel, sv } from '../app/components/synapse';
+import { ApiError, reIdentifyJob, setDiscEpisodes } from '../api/client';
+import { parseDiscEpisodes } from '../utils/discEpisodes';
+
+interface DiscEpisodesModalProps {
+    job: Job;
+    onClose: () => void;
+}
+
+/** The season can be changed only where re-identify is accepted. */
+const SEASON_EDITABLE_STATES = ['ripping', 'review_needed'];
+
+function errorText(err: unknown): string {
+    if (err instanceof ApiError) {
+        try {
+            const detail = JSON.parse(err.body)?.detail;
+            if (typeof detail === 'string') return detail;
+            if (Array.isArray(detail) && detail[0]?.msg) return String(detail[0].msg).replace(/^Value error, /, '');
+        } catch {
+            /* fall through to the generic message */
+        }
+    }
+    return 'Could not save. Try again.';
+}
+
+/**
+ * The season and episodes printed on a TV disc ("Season 1 · Episodes 5–8").
+ * Matching then considers only those episodes, so a track can't land on an
+ * episode from another disc of the set. Shown with the disc_episode_entry
+ * setting.
+ */
+export default function DiscEpisodesModal({ job, onClose }: DiscEpisodesModalProps) {
+    const current = parseDiscEpisodes(job.disc_episodes_json);
+    const [season, setSeason] = useState(job.detected_season != null ? String(job.detected_season) : '');
+    const [first, setFirst] = useState(current ? String(current[0]) : '');
+    const [last, setLast] = useState(current ? String(current[current.length - 1]) : '');
+    const [error, setError] = useState<string | null>(null);
+    const [saving, setSaving] = useState(false);
+    const seasonEditable = SEASON_EDITABLE_STATES.includes(job.state);
+
+    const save = async () => {
+        const s = parseInt(season, 10);
+        const f = parseInt(first, 10);
+        const l = last.trim() === '' ? f : parseInt(last, 10);
+        if (Number.isNaN(s) || s < 0) return setError('Enter the season (0 for specials).');
+        if (Number.isNaN(f) || Number.isNaN(l) || f < 0) return setError('Enter the first and last episode.');
+        if (l < f) return setError('The last episode comes before the first.');
+        setSaving(true);
+        setError(null);
+        try {
+            if (s !== job.detected_season) {
+                await reIdentifyJob(job.id, job.detected_title ?? '', 'tv', s, job.tmdb_id ?? undefined);
+            }
+            await setDiscEpisodes(job.id, f, l);
+            onClose();
+        } catch (err) {
+            setError(errorText(err));
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const clear = async () => {
+        setSaving(true);
+        setError(null);
+        try {
+            await setDiscEpisodes(job.id, null, null);
+            onClose();
+        } catch (err) {
+            setError(errorText(err));
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'Enter' && !saving) void save();
+        if (e.key === 'Escape') onClose();
+    };
+
+    const inputStyle: React.CSSProperties = {
+        width: 90,
+        background: sv.bg0,
+        border: `1px solid ${sv.lineMid}`,
+        color: sv.cyanHi,
+        fontFamily: sv.mono,
+        fontSize: 13,
+        padding: '10px 12px',
+        outline: 'none',
+    };
+
+    const buttonStyle = (color: string, filled: boolean): React.CSSProperties => ({
+        flex: 1,
+        padding: '10px 16px',
+        fontFamily: sv.mono,
+        fontSize: 11,
+        fontWeight: 700,
+        letterSpacing: '0.18em',
+        textTransform: 'uppercase',
+        color,
+        border: `1px solid ${color}${filled ? '' : '80'}`,
+        background: filled ? `${color}1f` : 'transparent',
+        cursor: saving ? 'wait' : 'pointer',
+    });
+
+    return (
+        <motion.div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onKeyDown={handleKeyDown}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="disc-episodes-title"
+        >
+            <motion.div
+                className="absolute inset-0"
+                style={{ background: `${sv.bg0}d9`, backdropFilter: 'blur(4px)' }}
+                onClick={onClose}
+                data-testid="disc-episodes-backdrop"
+            />
+            <motion.div className="relative w-full max-w-md" initial={{ scale: 0.95 }} animate={{ scale: 1 }}>
+                <SvPanel glow pad={0} style={{ background: `linear-gradient(180deg, ${sv.bg2}, ${sv.bg1})` }}>
+                    <div style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 18 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                            <IcoTv size={22} color={sv.cyan} />
+                            <h2
+                                id="disc-episodes-title"
+                                style={{
+                                    fontFamily: sv.display,
+                                    fontWeight: 700,
+                                    fontSize: 18,
+                                    letterSpacing: '0.2em',
+                                    textTransform: 'uppercase',
+                                    color: sv.cyanHi,
+                                    margin: 0,
+                                }}
+                            >
+                                Episodes on disc
+                            </h2>
+                        </div>
+                        <p style={{ fontFamily: sv.mono, fontSize: 12, color: sv.inkDim, margin: 0, lineHeight: 1.6 }}>
+                            Type in what&apos;s printed on {job.detected_title ? `this ${job.detected_title} disc` : 'the disc'}.
+                            Tracks are then matched only to these episodes. Tracks already matched keep their match.
+                        </p>
+
+                        <div style={{ display: 'flex', gap: 16, alignItems: 'flex-end' }}>
+                            <label style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                <SvLabel size={10}>Season</SvLabel>
+                                <input
+                                    type="number"
+                                    min={0}
+                                    max={99}
+                                    value={season}
+                                    disabled={!seasonEditable}
+                                    onChange={(e) => setSeason(e.target.value)}
+                                    aria-label="Season"
+                                    title={seasonEditable ? '0 is specials' : 'The season can be changed while ripping or in review'}
+                                    style={inputStyle}
+                                />
+                            </label>
+                            <label style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                <SvLabel size={10}>First episode</SvLabel>
+                                <input
+                                    type="number"
+                                    min={0}
+                                    max={999}
+                                    value={first}
+                                    onChange={(e) => setFirst(e.target.value)}
+                                    aria-label="First episode"
+                                    autoFocus
+                                    style={inputStyle}
+                                />
+                            </label>
+                            <label style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                <SvLabel size={10}>Last episode</SvLabel>
+                                <input
+                                    type="number"
+                                    min={0}
+                                    max={999}
+                                    value={last}
+                                    onChange={(e) => setLast(e.target.value)}
+                                    aria-label="Last episode"
+                                    placeholder={first || undefined}
+                                    style={inputStyle}
+                                />
+                            </label>
+                        </div>
+
+                        {error && (
+                            <p role="alert" data-testid="disc-episodes-error" style={{ fontFamily: sv.mono, fontSize: 12, color: sv.red, margin: 0 }}>
+                                {error}
+                            </p>
+                        )}
+
+                        <div style={{ height: 1, background: sv.line }} />
+
+                        <div style={{ display: 'flex', gap: 12 }}>
+                            <button type="button" onClick={onClose} disabled={saving} style={buttonStyle(sv.inkDim, false)}>
+                                Cancel
+                            </button>
+                            {current && (
+                                <button
+                                    type="button"
+                                    onClick={() => void clear()}
+                                    disabled={saving}
+                                    data-testid="disc-episodes-clear"
+                                    style={buttonStyle(sv.magenta, false)}
+                                >
+                                    Clear
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                onClick={() => void save()}
+                                disabled={saving}
+                                data-testid="disc-episodes-save"
+                                style={buttonStyle(sv.cyan, true)}
+                            >
+                                Save
+                            </button>
+                        </div>
+                    </div>
+                </SvPanel>
+            </motion.div>
+        </motion.div>
+    );
+}

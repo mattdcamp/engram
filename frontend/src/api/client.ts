@@ -165,6 +165,22 @@ export function seasonAnswerBody(season?: SeasonAnswer): {
 }
 
 /**
+ * Set the episodes printed on a TV disc (inclusive), or clear them with nulls.
+ * Matching considers only those episodes of the job's season.
+ */
+export async function setDiscEpisodes(
+  jobId: number,
+  first: number | null,
+  last: number | null,
+): Promise<void> {
+  return apiFetchVoid(`/api/jobs/${jobId}/disc-episodes`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ first, last }),
+  });
+}
+
+/**
  * Re-identify a disc (confirm which show/movie it is). The backend runs the
  * identification in the background and broadcasts the job update, so callers
  * should refresh the job rather than expect the new identity in the response.

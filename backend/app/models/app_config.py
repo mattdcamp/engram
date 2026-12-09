@@ -237,6 +237,9 @@ class AppConfig(SQLModel, table=True):
     # Accept a confident, quote-backed AI episode pick without review, before the
     # deep re-match. Implies evidence mode for the AI call.
     ai_auto_accept: bool = Field(default=False, sa_column_kwargs={"server_default": text("0")})
+    # Show "Episodes on this disc" on a TV disc's card, so the season and episode
+    # range printed on the disc can narrow matching to those episodes.
+    disc_episode_entry: bool = Field(default=False, sa_column_kwargs={"server_default": text("0")})
     # Staging auto-import watcher
     staging_watch_enabled: bool = False  # Auto-import MKV folders from staging directory
 

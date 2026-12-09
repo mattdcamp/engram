@@ -196,6 +196,7 @@ interface ConfigData {
     makemkvMinTitleLength: number;
     alwaysReview: boolean;
     skipDuplicateTitles: boolean;
+    discEpisodeEntry: boolean;
     skipAlternateVersions: boolean;
     stopTrackEnabled: boolean;
     holdBeforeRip: boolean;
@@ -302,6 +303,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
         makemkvMinTitleLength: 120,
         alwaysReview: false,
         skipDuplicateTitles: false,
+        discEpisodeEntry: false,
         skipAlternateVersions: false,
         stopTrackEnabled: false,
         holdBeforeRip: false,
@@ -524,6 +526,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                     makemkvMinTitleLength: data.makemkv_min_title_length ?? 120,
                     alwaysReview: data.always_review ?? false,
                     skipDuplicateTitles: data.skip_duplicate_titles ?? false,
+                    discEpisodeEntry: data.disc_episode_entry ?? false,
                     skipAlternateVersions: data.skip_alternate_versions ?? false,
                     stopTrackEnabled: data.stop_track_enabled ?? false,
                     holdBeforeRip: data.hold_before_rip ?? false,
@@ -824,6 +827,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                     makemkv_min_title_length: config.makemkvMinTitleLength,
                     always_review: config.alwaysReview,
                     skip_duplicate_titles: config.skipDuplicateTitles,
+                    disc_episode_entry: config.discEpisodeEntry,
                     skip_alternate_versions: config.skipAlternateVersions,
                     stop_track_enabled: config.stopTrackEnabled,
                     hold_before_rip: config.holdBeforeRip,
@@ -2380,6 +2384,26 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                                         skipped before the rip instead of being ripped again. A skipped track
                                         stays on the card with the reason and can be un-skipped. DVDs are not
                                         affected.
+                                    </span>
+                                </span>
+                            </label>
+                        </div>
+
+                        <div className="form-group checkbox-group">
+                            <label className="checkbox-label checkbox-plain">
+                                <input
+                                    type="checkbox"
+                                    checked={config.discEpisodeEntry}
+                                    onChange={(e) => handleInputChange('discEpisodeEntry', e.target.checked)}
+                                />
+                                <span className="checkbox-text">
+                                    <strong>Type in the episodes printed on a disc</strong>
+                                    <span className="checkbox-hint">
+                                        Adds &ldquo;Episodes on disc&rdquo; to a TV disc&apos;s card. Type in the season
+                                        and episodes printed on the disc (say season 1, episodes 5 to 8) while it rips,
+                                        and its tracks are matched only to those episodes, so one can&apos;t land on an
+                                        episode from another disc of the set. Use the numbers the disc prints; if
+                                        the show is matched with TheTVDB numbering, use those.
                                     </span>
                                 </span>
                             </label>

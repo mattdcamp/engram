@@ -6,6 +6,7 @@ import { parseEpisodeCode } from '../components/ReviewQueue/coverage';
 import { classifyPromptJob } from '../app/promptSelection';
 import { isIdentityUnresolved } from '../components/ReviewQueue/identity';
 import { canStartRip, isRipHeld } from '../components/ReviewQueue/startRip';
+import { discEpisodesLabel } from '../utils/discEpisodes';
 
 /**
  * Adapter layer to transform backend API types into UI component types
@@ -168,6 +169,7 @@ export function transformJobToDiscData(job: Job, titles: DiscTitle[]): DiscData 
     conflictStatus: job.conflict_status || undefined,
     reviewReason: job.review_reason || undefined,
     promptKind,
+    discEpisodes: discEpisodesLabel(job.disc_episodes_json, job.detected_season),
     tmdbDegradedReason: job.tmdb_degraded_reason || undefined,
     backupStatus: job.backup_status ?? undefined,
     backupStatusReason: job.backup_status_reason ?? undefined,
