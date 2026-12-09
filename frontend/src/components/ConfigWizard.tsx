@@ -215,6 +215,7 @@ interface ConfigData {
     aiIdentificationEnabled: boolean;
     aiEpisodeMatchingEnabled: boolean;
     aiMatchEvidence: boolean;
+    aiAutoAccept: boolean;
     aiProvider: string;
     aiApiKey: string;
     aiModel: string;
@@ -320,6 +321,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
         aiIdentificationEnabled: false,
         aiEpisodeMatchingEnabled: false,
         aiMatchEvidence: false,
+        aiAutoAccept: false,
         aiProvider: 'anthropic',
         aiApiKey: '',
         aiModel: '',
@@ -542,6 +544,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                     aiIdentificationEnabled: data.ai_identification_enabled ?? false,
                     aiEpisodeMatchingEnabled: data.ai_episode_matching_enabled ?? false,
                     aiMatchEvidence: data.ai_match_evidence ?? false,
+                    aiAutoAccept: data.ai_auto_accept ?? false,
                     aiProvider: data.ai_provider || 'anthropic',
                     aiApiKey: data.ai_api_key === '***' ? '' : (data.ai_api_key || ''),
                     aiModel: data.ai_model || '',
@@ -837,6 +840,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                     ai_identification_enabled: config.aiIdentificationEnabled,
                     ai_episode_matching_enabled: config.aiEpisodeMatchingEnabled,
                     ai_match_evidence: config.aiMatchEvidence,
+                    ai_auto_accept: config.aiAutoAccept,
                     ai_provider: config.aiProvider,
                     ...optional('ai_api_key', config.aiApiKey),
                     // Sent unconditionally, unlike the key: blank is a meaningful
@@ -1744,6 +1748,24 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                                         <strong>Make the AI show its evidence</strong>
                                         <span className="checkbox-hint">
                                             The AI quotes the transcript lines that point to an episode and compares its top two before it picks, and may say it is unsure. Engram checks every quote against the transcript, lowers the confidence of a pick with no real quote, and shuffles the episode list so "Try AI again" is a fresh look.
+                                        </span>
+                                    </span>
+                                </label>
+                            </div>
+                        )}
+
+                        {config.aiEpisodeMatchingEnabled && (
+                            <div className="form-group checkbox-group">
+                                <label className="checkbox-label">
+                                    <input
+                                        type="checkbox"
+                                        checked={config.aiAutoAccept}
+                                        onChange={(e) => handleInputChange('aiAutoAccept', e.target.checked)}
+                                    />
+                                    <span className="checkbox-text">
+                                        <strong>Accept a confident AI match without review</strong>
+                                        <span className="checkbox-hint">
+                                            When episode matching is unsure, a track takes the AI's pick instead of going to review and a deep re-match, if the AI is at least 90% sure, quoted a line Engram found in the transcript, and gave its runner-up 10% or less. Never when TheDiscDB names another episode or another track on the disc already has it. Uses the evidence check above even if that box is off. Always review still holds the disc for one confirmation.
                                         </span>
                                     </span>
                                 </label>
