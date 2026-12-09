@@ -15,7 +15,12 @@ from sqlalchemy import delete
 from sqlmodel import select
 
 from app.api.websocket import manager as ws_manager
-from app.core.analyst import DiscAnalyst, TitleInfo, find_duplicate_titles
+from app.core.analyst import (
+    DiscAnalyst,
+    TitleInfo,
+    find_alternate_versions,
+    find_duplicate_titles,
+)
 from app.core.disc_source import DiscSource
 from app.core.episode_runtime import find_short_titles
 from app.core.errors import MakeMKVLicenseError, MakeMKVScanCrashError
@@ -678,6 +683,66 @@ class IdentificationCoordinator:
             )
         )
 
+    async def _skip_alternate_versions_before_rip(
+        self, session, job_id: int, titles: list[TitleInfo]
+    ) -> None:
+        """Mark a localized version of the film SKIPPED before the rip, keeping the original.
+
+        A disc may hold one playlist per language of the same film, alike but for
+        the scenes with on-screen text (:func:`find_alternate_versions`). Opt-in:
+        runs only with the ``skip_alternate_versions`` setting on. When TheDiscDB
+        typed one of the alternates as the feature, its word wins and that film's
+        versions are all left alone. The rows land in the same state as the other
+        pre-rip skips, so the card says why and the un-skip works while the disc
+        is still in the drive.
+        """
+        from app.services.config_service import get_config
+
+        if not getattr(await get_config(), "skip_alternate_versions", False):
+            return
+
+        db_titles = (
+            (await session.execute(select(DiscTitle).where(DiscTitle.job_id == job_id)))
+            .scalars()
+            .all()
+        )
+        decided = {
+            t.title_index for t in db_titles if t.state != TitleState.PENDING or not t.is_selected
+        }
+        alternates = find_alternate_versions(titles, exclude=decided)
+        typed = {
+            m.index
+            for m in self._get_discdb_mappings(job_id)
+            if m.title_type in ("Episode", "MainMovie")
+        }
+        overruled = {original for alt, original in alternates.items() if alt in typed}
+        alternates = {
+            alt: original for alt, original in alternates.items() if original not in overruled
+        }
+        if not alternates:
+            return
+
+        source = {t.index: t.source_filename for t in titles}
+        reasons = {
+            index: f"Alternate version of title {original} ({source[original]}), likely localized"
+            for index, original in alternates.items()
+        }
+        skipped = await self._mark_skipped_before_rip(
+            session,
+            job_id,
+            db_titles,
+            reasons,
+            extra={index: {"alternate_of": original} for index, original in alternates.items()},
+        )
+        logger.info(
+            f"Job {job_id}: auto-skipped {len(skipped)} alternate version(s) before rip: "
+            + "; ".join(
+                f"title {dt.title_index} ({source[dt.title_index]}) is a version of "
+                f"title {alternates[dt.title_index]} ({source[alternates[dt.title_index]]})"
+                for dt in skipped
+            )
+        )
+
     async def _mark_skipped_before_rip(
         self,
         session,
@@ -1110,8 +1175,10 @@ class IdentificationCoordinator:
                 # Before any branch below can hand the disc to the ripper. Gates
                 # A and B returned above: with no usable identity they rip
                 # permissively by design. Duplicates first, so the short-title
-                # filter sees them as already decided.
+                # filter sees them as already decided. Then a localized version
+                # of the film, so only the original is ripped.
                 await self._skip_duplicate_titles_before_rip(session, job_id, titles)
+                await self._skip_alternate_versions_before_rip(session, job_id, titles)
                 await self._skip_short_titles_before_rip(
                     job,
                     session,

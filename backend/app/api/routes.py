@@ -14,6 +14,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Annotated, Literal
 from urllib.parse import quote
 
@@ -42,6 +43,7 @@ from app.api.guards import (
     require_trusted_host,
 )
 from app.config import settings
+from app.core.analyst import find_alternate_versions
 from app.core.discdb_exporter import get_makemkv_log_dir
 from app.core.episode_codes import parse_episode_code
 from app.core.errors import AIProviderError
@@ -228,6 +230,12 @@ class TitleResponse(BaseModel):
     # The disc scan's audio languages for the title, each code once, in stream
     # order ("en", "fr"). Empty when the scan did not record them.
     audio_languages: list[str] = []
+    # When the disc holds several language versions of one film: "original" for
+    # the one the others are localized from, "alternate" for those, with
+    # alternate_of the original's title index. None when there is no verdict.
+    # Only the titles endpoint fills it in.
+    version_role: Literal["original", "alternate"] | None = None
+    alternate_of: int | None = None
 
     model_config = {"from_attributes": True}
 
@@ -400,6 +408,7 @@ class ConfigResponse(BaseModel):
     extras_policy: str
     always_review: bool
     skip_duplicate_titles: bool
+    skip_alternate_versions: bool
     stop_track_enabled: bool
     hold_before_rip: bool
     naming_season_format: str
@@ -783,9 +792,26 @@ async def get_job_titles(
     )
     titles = list(result.scalars().all())
     earlier = await prior_rips(session, job, titles)
+    alternates = find_alternate_versions(
+        [
+            SimpleNamespace(
+                index=t.title_index,
+                duration_seconds=t.duration_seconds,
+                source_filename=t.source_filename,
+                segment_map=t.segment_map,
+            )
+            for t in titles
+        ]
+    )
+    originals = set(alternates.values())
     responses = []
     for title in titles:
         response = TitleResponse.model_validate(title)
+        if title.title_index in alternates:
+            response.version_role = "alternate"
+            response.alternate_of = alternates[title.title_index]
+        elif title.title_index in originals:
+            response.version_role = "original"
         response.ripped_before = [
             PriorRipResponse(
                 job_id=rip.job_id,
@@ -2145,6 +2171,7 @@ async def get_config() -> ConfigResponse:
         extras_policy=config.extras_policy,
         always_review=config.always_review,
         skip_duplicate_titles=config.skip_duplicate_titles,
+        skip_alternate_versions=config.skip_alternate_versions,
         stop_track_enabled=config.stop_track_enabled,
         hold_before_rip=config.hold_before_rip,
         naming_season_format=config.naming_season_format,
@@ -3930,6 +3957,7 @@ async def _collect_environment() -> dict:
             "extras_policy": config.extras_policy,
             "always_review": config.always_review,
             "skip_duplicate_titles": config.skip_duplicate_titles,
+            "skip_alternate_versions": config.skip_alternate_versions,
             "stop_track_enabled": config.stop_track_enabled,
             "hold_before_rip": config.hold_before_rip,
             "discdb_enabled": config.discdb_enabled,
