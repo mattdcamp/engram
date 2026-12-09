@@ -23,7 +23,7 @@ export default function ReIdentifyModal({ job, onSubmit, onCancel }: ReIdentifyM
     const [identity, setIdentity] = useState<IdentityValue>({
         title: job.detected_title || '',
         contentType: job.content_type === 'tv' ? 'tv' : 'movie',
-        season: String(job.detected_season || 1),
+        season: String(job.detected_season ?? 1),
         // A TV job with no season is already matching across all of them, so
         // open on that rather than proposing season 1 (#874).
         allSeasons: job.content_type === 'tv' && job.detected_season == null,
@@ -70,8 +70,9 @@ export default function ReIdentifyModal({ job, onSubmit, onCancel }: ReIdentifyM
     const formSeason = (): SeasonAnswer | undefined => {
         if (identity.contentType !== 'tv') return undefined;
         if (identity.allSeasons) return 'all';
+        // 0 is Specials, a real season; only a blank field means all seasons.
         const n = parseInt(identity.season, 10);
-        return n > 0 ? n : 'all';
+        return Number.isNaN(n) || n < 0 ? 'all' : n;
     };
 
     const handleSubmit = () => {

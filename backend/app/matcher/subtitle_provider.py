@@ -332,7 +332,10 @@ class OpenSubtitlesProvider(SubtitleProvider):
             f"Subtitle: api_season={api_season}, api_episode={api_episode}, filename={sub_filename}"
         )
 
-        if api_season and api_episode:
+        # Season 0 (specials) is taken from the API only when specials were asked
+        # for; elsewhere a 0 may just mean the field was left empty, so the
+        # filename decides as before.
+        if api_episode and (api_season or (api_season == 0 and season == 0)):
             if api_season != season:
                 logger.debug(f"  Skipping: API season {api_season} != requested season {season}")
                 return None, "season"

@@ -4,6 +4,7 @@ import { IcoDrive, IcoError } from '../app/components/icons';
 import { SvPanel, SvLabel, sv } from '../app/components/synapse';
 import { armDrive, ApiError } from '../api/client';
 import IdentityFields, { type IdentityValue } from './IdentityFields';
+import { parseSeason } from '../utils/season';
 
 interface ArmDiscModalProps {
     driveId: string;
@@ -47,7 +48,7 @@ export default function ArmDiscModal({ driveId, onClose, onArmed }: ArmDiscModal
                 drive_id: drive.trim(),
                 title: identity.title.trim(),
                 content_type: identity.contentType,
-                season: identity.contentType === 'tv' ? (parseInt(identity.season, 10) || 1) : null,
+                season: identity.contentType === 'tv' ? parseSeason(identity.season) : null,
                 tmdb_id: identity.tmdbId ?? null,
                 disc_number: discNumber ? parseInt(discNumber, 10) : null,
             });

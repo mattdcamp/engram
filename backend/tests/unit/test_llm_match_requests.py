@@ -281,7 +281,7 @@ async def test_seasonless_job_without_a_pick_still_reports_no_season(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("season", [0, -1])
+@pytest.mark.parametrize("season", [-1, 101])
 async def test_invalid_picked_season_is_rejected(client, review_title, season):
     job, title = review_title
     await _clear_season(job.id)

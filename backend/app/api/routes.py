@@ -5313,7 +5313,7 @@ async def _run_llm_match_for_title(*, title: "DiscTitle", job: "DiscJob") -> LLM
         return LLMMatchOutcome.failed("not_configured")
     if not job.detected_title:
         return LLMMatchOutcome.failed("no_show")
-    if not job.detected_season:
+    if job.detected_season is None:
         return LLMMatchOutcome.failed("no_season")
 
     from app.core.curator import curator as episode_curator
@@ -5543,7 +5543,7 @@ async def llm_match_title(
     force: bool = Query(False),
     job: DiscJob = Depends(get_job_or_404),
     session: AsyncSession = Depends(get_session),
-    season: Annotated[int | None, Query(ge=1, le=100)] = None,
+    season: Annotated[int | None, Query(ge=0, le=100)] = None,
 ):
     """Return the saved suggestion, or run matching with the current AI settings.
 

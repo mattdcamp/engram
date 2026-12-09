@@ -94,6 +94,11 @@ All notable changes to Engram will be documented in this file.
 
 ### Fixed
 
+- Season 0 (specials, where TMDB files some shows' miniseries) can be chosen and matched.
+  The season pickers started at 1, Wrong title read 0 as "all seasons", and several steps
+  treated season 0 as no season at all: the subtitle download fetched every season, matching
+  searched across seasons, and AI episode matching refused to run. Pickers now offer
+  "Season 00 · Specials", and 0 is kept as season 0 throughout.
 - AI episode matching with a model that thinks before answering, such as Claude Opus 5.5. The
   reply could be cut off by the 512-token limit, which also counts the thinking, and Engram
   read the first block of an Anthropic reply, which can be the thinking rather than the

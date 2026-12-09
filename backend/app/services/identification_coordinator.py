@@ -1416,7 +1416,7 @@ class IdentificationCoordinator:
         prefetch EVERY season so matching can search across all of them instead
         of silently skipping the download and dead-ending in review (#370).
         """
-        if job.detected_season:
+        if job.detected_season is not None:
             self._start_subtitle_download(
                 job.id, job.detected_title, job.detected_season, job.tmdb_id
             )
@@ -1600,7 +1600,8 @@ class IdentificationCoordinator:
                 # Update job with analysis results
                 job.content_type = analysis.content_type
                 job.detected_title = analysis.detected_name or job.detected_title
-                job.detected_season = analysis.detected_season or job.detected_season
+                if analysis.detected_season is not None:
+                    job.detected_season = analysis.detected_season
                 job.total_titles = len(titles)
                 job.updated_at = datetime.now(UTC)
                 job.classification_confidence = analysis.confidence

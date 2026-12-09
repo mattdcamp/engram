@@ -1230,7 +1230,7 @@ class MatchingCoordinator:
         suggestion = details.get("llm_suggestion")
         episode = auto_accept_episode(suggestion)
         season = getattr(job, "detected_season", None) if job else None
-        if episode is None or not season:
+        if episode is None or season is None:
             return False
         code = format_episode_code(season, [episode])
 
@@ -1601,7 +1601,7 @@ class MatchingCoordinator:
         fallback failure can't leave the title stuck; control always falls
         through to the caller's manual-review hand-off.
         """
-        if not series_name or not season:
+        if not series_name or season is None:
             return None
 
         # The entire body is wrapped: get_config() and the MATCHING-transition
@@ -1832,7 +1832,7 @@ class MatchingCoordinator:
             async with async_session() as session:
                 job = await session.get(DiscJob, job_id)
                 title = await session.get(DiscTitle, title_id)
-                if job and title and job.detected_season:
+                if job and title and job.detected_season is not None:
                     job_tmdb_id = job.tmdb_id
                     job_detected_title = job.detected_title
                     job_detected_season = job.detected_season
@@ -1842,7 +1842,7 @@ class MatchingCoordinator:
                     )
                     disc_durations = await disc_title_durations(session, job_id)
 
-            if job_detected_season:
+            if job_detected_season is not None:
                 # No connection held across this (possibly networked) lookup.
                 runtimes = await self._episode_runtimes_for_job(
                     job_id, job_tmdb_id, job_detected_title, job_detected_season
