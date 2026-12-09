@@ -1613,3 +1613,24 @@ class TestModelSubstitutionWarning:
                 )
 
         assert "not the requested" not in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_anthropic_reads_the_text_block_after_a_thinking_block():
+    """A thinking model puts its (possibly empty) thinking block first."""
+    from app.core.ai_client import complete_json
+
+    mock = _mock_httpx(
+        {
+            "content": [
+                {"type": "thinking", "thinking": "", "signature": "sig"},
+                {"type": "text", "text": '{"episode": 4, "confidence": 0.8}'},
+            ],
+            "stop_reason": "end_turn",
+        }
+    )
+    with patch("app.core.ai_client.httpx.AsyncClient", return_value=mock):
+        result = await complete_json(
+            prompt="match this", schema=None, provider="anthropic", api_key="sk-ant-x"
+        )
+    assert result == {"episode": 4, "confidence": 0.8}

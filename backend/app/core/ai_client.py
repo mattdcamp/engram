@@ -696,10 +696,20 @@ async def _call_anthropic(
         data = resp.json()
         if data.get("stop_reason") == "max_tokens":
             raise _TruncatedResponse
+        # A model that thinks first (Claude Opus 5.5 always does) puts a
+        # thinking block ahead of the answer, so take the first text block
+        # rather than the first block.
         content = data.get("content") or []
-        if not content:
+        text = next(
+            (
+                block.get("text") or ""
+                for block in content
+                if isinstance(block, dict) and block.get("type", "text") == "text"
+            ),
+            "",
+        )
+        if not text:
             return None
-        text = content[0].get("text") or ""
         return _parse_json_text(text)
 
 
