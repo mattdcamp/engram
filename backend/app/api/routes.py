@@ -125,6 +125,9 @@ class JobResponse(BaseModel):
     error_message: str | None
     detected_title: str | None = None
     detected_season: int | None = None
+    # The episodes printed on the disc, typed in while it rips: a JSON list of
+    # episode numbers in the job's season. Matching considers only these.
+    disc_episodes_json: str | None = None
     subtitle_status: str | None = None
     subtitles_downloaded: int | None = None
     subtitles_total: int | None = None
@@ -427,6 +430,7 @@ class ConfigResponse(BaseModel):
     ai_episode_matching_enabled: bool
     ai_match_evidence: bool
     ai_auto_accept: bool
+    disc_episode_entry: bool
     # Staging watcher
     staging_watch_enabled: bool
     # TheDiscDB
@@ -1821,6 +1825,61 @@ class SetNameRequest(_SeasonAnswer):
     content_type: str  # "tv" | "movie" | "unknown"
 
 
+class DiscEpisodesRequest(BaseModel):
+    """The episodes printed on a disc, inclusive. Both null clears the range."""
+
+    first: int | None = Field(default=None, ge=0, le=999)
+    last: int | None = Field(default=None, ge=0, le=999)
+
+    @model_validator(mode="after")
+    def _a_range(self):
+        from app.core.disc_episodes import MAX_DISC_EPISODES
+
+        if (self.first is None) != (self.last is None):
+            raise ValueError("Give both the first and the last episode, or neither")
+        if self.first is not None:
+            if self.last < self.first:
+                raise ValueError("The last episode comes before the first")
+            if self.last - self.first + 1 > MAX_DISC_EPISODES:
+                raise ValueError(f"A disc holds at most {MAX_DISC_EPISODES} episodes")
+        return self
+
+
+@router.put("/jobs/{job_id}/disc-episodes")
+async def set_disc_episodes(
+    req: DiscEpisodesRequest,
+    job: DiscJob = Depends(get_job_or_404),
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    """Set the episodes printed on a TV disc, so matching considers only those.
+
+    Tracks matched after this use the range; ones already matched keep their
+    match (re-match them from review to apply it).
+    """
+    from app.api.websocket import manager as ws_manager
+    from app.core.disc_episodes import describe_disc_episodes, encode_disc_episodes
+    from app.core.disc_episodes import parse_disc_episodes as _parse
+
+    if job.state in TERMINAL_JOB_STATES:
+        raise HTTPException(status_code=400, detail="The job has finished")
+    if job.content_type != ContentType.TV:
+        raise HTTPException(status_code=400, detail="Only a TV disc has episodes")
+    job.disc_episodes_json = (
+        encode_disc_episodes(req.first, req.last) if req.first is not None else None
+    )
+    job.updated_at = datetime.now(UTC)
+    session.add(job)
+    await session.commit()
+    # "" clears the field on the client's {...job, ...message} merge.
+    await ws_manager.broadcast(
+        {"type": "job_update", "job_id": job.id, "disc_episodes_json": job.disc_episodes_json or ""}
+    )
+    return {
+        "disc_episodes_json": job.disc_episodes_json,
+        "label": describe_disc_episodes(_parse(job.disc_episodes_json)),
+    }
+
+
 @router.post("/jobs/{job_id}/set-name")
 async def set_job_name(
     req: SetNameRequest,
@@ -2194,6 +2253,7 @@ async def get_config() -> ConfigResponse:
         ai_episode_matching_enabled=config.ai_episode_matching_enabled,
         ai_match_evidence=config.ai_match_evidence,
         ai_auto_accept=config.ai_auto_accept,
+        disc_episode_entry=config.disc_episode_entry,
         # Staging watcher
         staging_watch_enabled=config.staging_watch_enabled,
         # TheDiscDB
@@ -5341,12 +5401,18 @@ async def _run_llm_match_for_title(*, title: "DiscTitle", job: "DiscJob") -> LLM
     if not file_path:
         return LLMMatchOutcome.failed("transcription_failed")
 
+    from app.core.disc_episodes import disc_episodes_context, job_disc_episodes
     from app.core.episode_namespace import namespace_context
     from app.core.match_language import match_language_context
 
     # The candidate episode list comes from season_episodes, so binding the job's
-    # namespace offers (and answers in) TVDB numbering for a TVDB job.
-    with namespace_context(job.episode_namespace), match_language_context(job.match_language):
+    # namespace offers (and answers in) TVDB numbering for a TVDB job. The disc's
+    # episode range, when typed in, narrows that list.
+    with (
+        namespace_context(job.episode_namespace),
+        match_language_context(job.match_language),
+        disc_episodes_context(job_disc_episodes(job)),
+    ):
         transcript = await asyncio.to_thread(episode_curator._matcher.transcribe_full, file_path)
         if not transcript:
             return LLMMatchOutcome.failed("transcription_failed")

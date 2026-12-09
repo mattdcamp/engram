@@ -753,6 +753,10 @@ class FinalizationCoordinator:
         job_id = job.id
         if self._rematch_title is None or job_id in self._season_retries:
             return False
+        # The user typed the season and episodes printed on the disc: a wrong
+        # label is not the explanation, so don't throw their season away.
+        if getattr(job, "disc_episodes_json", None):
+            return False
         if not _detect_wrong_season(job, titles):
             return False
 

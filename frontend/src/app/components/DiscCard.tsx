@@ -114,6 +114,8 @@ export interface DiscData {
    *  review reason; drives the on-card / compact-row CTA (P13). Null when no
    *  prompt applies. */
   promptKind?: 'name' | 'season' | 'reidentify' | null;
+  /** The episodes printed on the disc, e.g. "S01 · E05–E08", when typed in. */
+  discEpisodes?: string | null;
   /** Review is about confirming the disc's IDENTITY (an ambiguous/unconfirmed
    *  show), not assigning episodes. Derived in the adapter from a null tmdb_id
    *  (or a same-name collision with no ripped titles). Drives the on-card hint
@@ -182,6 +184,9 @@ interface DiscCardProps {
   onIdentify?: () => void;
   /** Label for the identify CTA, e.g. "Name this disc" / "Select season". */
   identifyLabel?: string;
+  /** Type in the season and episodes printed on a TV disc (the
+   *  disc_episode_entry setting). Unset hides the control. */
+  onEpisodesOnDisc?: () => void;
   /** Retry a failed job from its staging files (#713). The card shows the
    *  button only once the backend confirms staging still holds ripped files. */
   onRetryFromStaging?: () => void;
@@ -278,7 +283,7 @@ function CoverOverlay({ children }: { children: React.ReactNode }) {
 }
 
 const DiscCardComponent = React.forwardRef<HTMLDivElement, DiscCardProps>(
-  ({ disc, onCancel, onSkipTrack, onUnskipTrack, onStopTrack, onStartRip, onReview, onReIdentify, onAdvance, onEject, onReportBug, onOpenSettings, onIdentify, identifyLabel, onRetryFromStaging }, ref) => {
+  ({ disc, onCancel, onSkipTrack, onUnskipTrack, onStopTrack, onStartRip, onReview, onReIdentify, onAdvance, onEject, onReportBug, onOpenSettings, onIdentify, identifyLabel, onRetryFromStaging, onEpisodesOnDisc }, ref) => {
     const [isHovered, setIsHovered] = React.useState(false);
     const recovery = useJobRecovery(disc.state === "error" && onRetryFromStaging ? disc.id : null);
     const posterUrl = usePosterImage(disc.id, disc.title);
@@ -616,6 +621,36 @@ const DiscCardComponent = React.forwardRef<HTMLDivElement, DiscCardProps>(
                   <IcoDisc size={14} />
                   <span>{identifyLabel ?? "Identify disc"} →</span>
                 </motion.button>
+              )}
+
+              {/* The season and episodes printed on the disc: matching then
+                  considers only those episodes (disc_episode_entry setting). */}
+              {onEpisodesOnDisc && (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onEpisodesOnDisc(); }}
+                  data-testid="disccard-episodes-on-disc"
+                  title="Type in the season and episodes printed on the disc, so matching only considers those"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    marginBottom: 16,
+                    padding: "6px 10px",
+                    fontFamily: sv.mono,
+                    fontSize: 11,
+                    letterSpacing: "0.14em",
+                    textTransform: "uppercase",
+                    color: disc.discEpisodes ? sv.cyanHi : sv.inkDim,
+                    border: `1px solid ${disc.discEpisodes ? `${sv.cyan}80` : sv.lineMid}`,
+                    background: "transparent",
+                    cursor: "pointer",
+                  }}
+                >
+                  <span>Episodes on disc:</span>
+                  <span data-testid="disccard-episodes-on-disc-value">{disc.discEpisodes ?? "not set"}</span>
+                  <span style={{ color: sv.inkDim }}>· edit</span>
+                </button>
               )}
 
               {/* Ambiguous / unconfirmed identity — the episode review queue can't

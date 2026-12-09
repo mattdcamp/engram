@@ -31,6 +31,9 @@ export interface Job {
     error_message: string | null;
     detected_title?: string;
     detected_season?: number;
+    /** The episodes printed on the disc, typed in while it rips: a JSON list of
+     *  episode numbers in the job's season. Matching considers only these. */
+    disc_episodes_json?: string | null;
     /** Job details identify which catalogue owns the stored episode numbers. */
     episode_namespace?: 'tmdb' | 'tvdb';
     subtitle_status?: SubtitleStatus;
@@ -173,6 +176,8 @@ export interface JobUpdate {
     tmdb_degraded_reason?: string | null;
     /** "" clears a resolved prompt; absent means unchanged (walk-away Phase B). */
     identity_prompt_json?: string | null;
+    /** "" clears the disc's episode range; absent means unchanged. */
+    disc_episodes_json?: string | null;
     /** Pushed by the backend stall tick (#718) as a partial update without state. */
     looks_stuck?: boolean;
     stalled_for_seconds?: number | null;

@@ -788,6 +788,45 @@ def select_chunk_vote(
     return top_ref, top_score
 
 
+class RangeFilteredMatcher:
+    """A view of a TF-IDF matcher that sees only the episodes printed on the disc.
+
+    A chunk whose best match overall lies outside the range abstains: it most
+    likely belongs to another disc, an extra or a recap, so it must not be
+    pulled onto the nearest in-range episode. Otherwise the vote, and the margin
+    it needs over the runner-up, are decided among the in-range episodes only,
+    so neither runner-ups nor confidence mention an episode the disc can't hold.
+    It wraps rather than rebuilds, leaving the shared per-season cache alone.
+    """
+
+    def __init__(self, inner, allowed: frozenset[int]):
+        self._inner = inner
+        self._allowed = allowed
+        self._verdicts: dict[str, bool] = {}
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+    @property
+    def is_prepared(self) -> bool:
+        return self._inner.is_prepared
+
+    def _in_range(self, key: str) -> bool:
+        verdict = self._verdicts.get(key)
+        if verdict is None:
+            from app.core.disc_episodes import reference_episode
+
+            verdict = reference_episode(key) in self._allowed
+            self._verdicts[key] = verdict
+        return verdict
+
+    def match(self, text):
+        results = self._inner.match(text)
+        if not results or not self._in_range(results[0][0]):
+            return []
+        return [r for r in results if self._in_range(r[0])]
+
+
 def _clamp01(value: float) -> float:
     return max(0.0, min(1.0, value))
 
@@ -2145,6 +2184,14 @@ class EpisodeMatcher:
                 else None,
                 reference_files=reference_files,
             )
+            # Episodes printed on the disc (when the user typed them): vote only
+            # among those. Read here, in the worker thread, from the context the
+            # coordinator bound around the match.
+            from app.core.disc_episodes import current_disc_episodes
+
+            disc_episodes = current_disc_episodes()
+            if disc_episodes:
+                tfidf_matcher = RangeFilteredMatcher(tfidf_matcher, disc_episodes)
 
             # The precomputed cache gets the same floor: its builders drop references
             # that read as empty, so a season built from damaged subtitles can ship

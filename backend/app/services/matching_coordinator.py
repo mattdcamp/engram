@@ -21,6 +21,7 @@ from sqlmodel import select
 
 from app.api.websocket import manager as ws_manager
 from app.core.curator import curator as episode_curator
+from app.core.disc_episodes import disc_episodes_context, job_disc_episodes
 from app.core.discdb_classifier import DiscDbTitleMapping
 from app.core.episode_codes import (
     episode_parts,
@@ -987,6 +988,11 @@ class MatchingCoordinator:
             job = await session.get(DiscJob, job_id)
             return (job.match_language if job else None) or "en"
 
+    async def _job_disc_episodes(self, job_id: int) -> frozenset[int] | None:
+        """The episodes printed on the disc, if the user typed them, read fresh."""
+        async with async_session() as session:
+            return job_disc_episodes(await session.get(DiscJob, job_id))
+
     def forget_episode_runtimes(self, job_id: int) -> None:
         """Drop the cached runtimes after a namespace switch (24 vs 26 episodes)."""
         self._episode_runtimes.pop(job_id, None)
@@ -1715,7 +1721,12 @@ class MatchingCoordinator:
         # or rosters.
         namespace = await self._job_namespace(job_id)
         language = await self._job_match_language(job_id)
-        with namespace_context(namespace), match_language_context(language):
+        disc_episodes = await self._job_disc_episodes(job_id)
+        with (
+            namespace_context(namespace),
+            match_language_context(language),
+            disc_episodes_context(disc_episodes),
+        ):
             await self._match_after_subtitle_wait(
                 job_id, title_id, file_path, num_points, min_vote_count, advisory=advisory
             )

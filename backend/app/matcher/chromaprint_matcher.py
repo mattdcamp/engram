@@ -222,6 +222,9 @@ async def identify_episode_chromaprint(
 
     points = _scan_points(video_duration, num_points, matcher.skip_initial_duration, chunk_len)
     try:
+        from app.core.disc_episodes import current_disc_episodes
+
+        disc_episodes = current_disc_episodes()
         for start in points:
             try:
                 # extract_audio_chunk shells out to ffmpeg (blocking); offload it so
@@ -234,7 +237,12 @@ async def identify_episode_chromaprint(
                 logger.debug(f"chromaprint window {start:.0f}s skipped: {e}")
                 continue
             cands = await chromaprint_matcher.classify_window(fp.hashes, top_k=3)
-            cands = [c for c in cands if c.season == season_number]
+            cands = [
+                c
+                for c in cands
+                if c.season == season_number
+                and (disc_episodes is None or c.episode in disc_episodes)
+            ]
             if not cands:
                 continue
             best = cands[0]

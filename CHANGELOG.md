@@ -6,6 +6,11 @@ All notable changes to Engram will be documented in this file.
 
 ### Added
 
+- Type in the episodes printed on a disc, a new setting (off by default). A TV disc's card
+  gets **Episodes on disc**: type in the season and the first and last episode while it rips,
+  and its tracks are matched only to those episodes, by subtitles, by fingerprint and by the
+  AI. A stretch of a track whose best match lies outside the range doesn't vote, so a track
+  that isn't one of them goes to review instead of to the nearest episode.
 - Accept a confident AI match without review, a new setting (off by default, under AI
   assistance). A track episode matching is unsure about takes the AI's pick instead of going
   to review and the deep re-match, when the AI is at least 90% sure with its runner-up at 10%

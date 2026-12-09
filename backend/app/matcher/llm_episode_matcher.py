@@ -20,6 +20,7 @@ from app.core.ai_client import (
     LOCAL_PROVIDERS,
     complete_json,
 )
+from app.core.disc_episodes import current_disc_episodes
 from app.core.episode_namespace import season_episodes
 from app.core.security import sanitize_log_value
 from app.matcher.episode_identification import _clean_subtitle_text
@@ -323,6 +324,10 @@ async def match_episode_via_llm(
     # The roster in the bound namespace, so the episode number the LLM picks is
     # in the job's own numbering (TheTVDB for a tvdb job).
     episodes = season_episodes(tmdb_show_id, season, tmdb_api_key)
+    disc_episodes = current_disc_episodes()
+    if disc_episodes:
+        # The episodes printed on the disc: the model can't pick one it isn't offered.
+        episodes = [ep for ep in episodes if ep.get("episode_number") in disc_episodes]
     if not episodes:
         logger.warning(
             "LLM matcher: no episode synopses for show_id=%s season=%s",

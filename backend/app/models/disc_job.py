@@ -267,6 +267,9 @@ class DiscJob(SQLModel, table=True):
 
     # Disc metadata for multi-disc sets
     disc_number: int = 1  # For multi-disc sets, default to 1
+    # The episodes printed on the disc, as a JSON list of episode numbers in the
+    # job's season and numbering. Matching considers only these (disc_episodes.py).
+    disc_episodes_json: str | None = None
 
     # TheDiscDB metadata
     content_hash: str | None = Field(default=None)  # MakeMKV disc fingerprint (MD5)
