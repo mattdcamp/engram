@@ -11,6 +11,24 @@ import type { RosterEpisode } from './ReviewQueue/types';
 const epCode = (n: number) => `E${String(n).padStart(2, '0')}`;
 const epLabel = (e: RosterEpisode) => (e.name ? `${epCode(e.episode_number)} · ${e.name}` : epCode(e.episode_number));
 
+/** Another disc of the show already filed this episode to the library. */
+const isHad = (e: RosterEpisode) => (e.filed_by?.length ?? 0) > 0;
+/** A track on this disc is already matched to it. */
+const isOnThisDisc = (e: RosterEpisode) => e.status === 'assigned' || e.status === 'duplicate';
+
+/** "E05 · Name  ✓ have (Disc 2)" — what the pickers list. */
+function optionLabel(e: RosterEpisode): string {
+    const notes: string[] = [];
+    if (isHad(e)) {
+        const discs = (e.filed_by ?? []).map((c) =>
+            c.disc_number != null ? `Disc ${c.disc_number}` : c.volume_label || `job ${c.job_id}`,
+        );
+        notes.push(`have (${discs.join(', ')})`);
+    }
+    if (isOnThisDisc(e)) notes.push('on this disc');
+    return notes.length ? `${epLabel(e)}  ✓ ${notes.join(', ')}` : epLabel(e);
+}
+
 interface DiscEpisodesModalProps {
     job: Job;
     onClose: () => void;
@@ -68,13 +86,15 @@ export default function DiscEpisodesModal({ job, onClose }: DiscEpisodesModalPro
     const firstNum = parseInt(firstValue, 10);
     const lastChoices = Number.isNaN(firstNum) ? episodes : episodes.filter((e) => e.episode_number >= firstNum);
     const firstEpisode = episodes.find((e) => e.episode_number === firstNum);
+    const hadCount = episodes.filter(isHad).length;
 
     let seasonHint: string | null;
     if (seasonNum == null) seasonHint = null;
     else if (hasList && seasonFirst && seasonLast)
         seasonHint =
             `Season ${seasonNum} has ${episodes.length} episode${episodes.length === 1 ? '' : 's'}: ` +
-            `${epLabel(seasonFirst)} to ${epLabel(seasonLast)}`;
+            `${epLabel(seasonFirst)} to ${epLabel(seasonLast)}` +
+            (hadCount ? `. You already have ${hadCount} of them (marked ✓ have).` : '');
     else if (rosterLoading) seasonHint = "Looking up this season's episodes…";
     else seasonHint = `Couldn't look up season ${seasonNum}'s episodes. Type the numbers instead.`;
 
@@ -250,7 +270,7 @@ export default function DiscEpisodesModal({ job, onClose }: DiscEpisodesModalPro
                                         <option value="">{`Pick one · season starts at ${epLabel(seasonFirst)}`}</option>
                                         {episodes.map((e) => (
                                             <option key={e.episode_number} value={String(e.episode_number)}>
-                                                {epLabel(e)}
+                                                {optionLabel(e)}
                                             </option>
                                         ))}
                                     </select>
@@ -271,7 +291,7 @@ export default function DiscEpisodesModal({ job, onClose }: DiscEpisodesModalPro
                                         </option>
                                         {lastChoices.map((e) => (
                                             <option key={e.episode_number} value={String(e.episode_number)}>
-                                                {epLabel(e)}
+                                                {optionLabel(e)}
                                             </option>
                                         ))}
                                     </select>

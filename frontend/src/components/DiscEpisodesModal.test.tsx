@@ -27,8 +27,11 @@ function makeJob(overrides: Partial<Job> = {}): Job {
 
 const NO_ROSTER = { available: false, season_number: null, show_id: null, episodes: [], reason: 'Not found' };
 
-/** A season roster for the requested ?season=N with episodes E01..E<count>. */
-function rosterOf(count: number) {
+/**
+ * A season roster for the requested ?season=N with episodes E01..E<count>.
+ * `extra` adds fields per episode number (filed_by, status).
+ */
+function rosterOf(count: number, extra: Record<number, object> = {}) {
     return (url: string) => {
         const season = Number(new URL(url, 'http://x').searchParams.get('season'));
         return {
@@ -40,6 +43,7 @@ function rosterOf(count: number) {
                 episode_code: `S${String(season).padStart(2, '0')}E${String(i + 1).padStart(2, '0')}`,
                 episode_number: i + 1,
                 name: `Episode ${i + 1}`,
+                ...extra[i + 1],
             })),
         };
     };
@@ -194,6 +198,30 @@ describe('DiscEpisodesModal', () => {
 
             await waitFor(() => expect(onClose).toHaveBeenCalled());
             expect(calls(fetchMock)).toEqual([['/api/jobs/33/disc-episodes', { first: 5, last: 8 }]]);
+        });
+
+        it('marks episodes already filed from other discs and those matched on this disc', async () => {
+            mockFetch(
+                undefined,
+                rosterOf(6, {
+                    1: { filed_by: [{ job_id: 32, disc_number: 2, volume_label: 'BSG_S1_D2' }] },
+                    2: { filed_by: [{ job_id: 31, disc_number: null, volume_label: 'BSG_S1_D1' }] },
+                    3: { status: 'assigned' },
+                }),
+            );
+            render(<DiscEpisodesModal job={makeJob()} onClose={vi.fn()} />);
+
+            const first = await screen.findByTestId('disc-episodes-first');
+            const labels = Array.from(first.querySelectorAll('option')).map((o) => o.textContent);
+            expect(labels.slice(1, 5)).toEqual([
+                'E01 · Episode 1  ✓ have (Disc 2)',
+                'E02 · Episode 2  ✓ have (BSG_S1_D1)',
+                'E03 · Episode 3  ✓ on this disc',
+                'E04 · Episode 4',
+            ]);
+            expect(screen.getByTestId('disc-episodes-season-hint')).toHaveTextContent(
+                'You already have 2 of them (marked ✓ have).',
+            );
         });
 
         it('asks for the first episode when none is picked', async () => {
