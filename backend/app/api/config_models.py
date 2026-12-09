@@ -62,6 +62,7 @@ class ConfigUpdate(BaseModel):
     extras_policy: str | None = None
     always_review: bool | None = None
     skip_duplicate_titles: bool | None = None
+    skip_alternate_versions: bool | None = None
     stop_track_enabled: bool | None = None
     hold_before_rip: bool | None = None
     naming_season_format: str | None = None

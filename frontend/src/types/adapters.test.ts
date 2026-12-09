@@ -375,6 +375,38 @@ describe('transformJobToDiscData: auto-skipped duplicate tracks', () => {
   });
 });
 
+describe('transformJobToDiscData — language versions of a film', () => {
+  it('carries the version role and the original of an alternate', () => {
+    const disc = transformJobToDiscData(makeJob({ state: 'ripping' }), [
+      makeTitle('pending', 0, { version_role: 'alternate', alternate_of: 4 }),
+      makeTitle('pending', 4, { version_role: 'original', alternate_of: null }),
+      makeTitle('pending', 2, { version_role: null }),
+    ]);
+    expect(disc.tracks?.map(t => [t.versionRole, t.alternateOf])).toEqual([
+      ['alternate', 4],
+      ['original', undefined],
+      [undefined, undefined],
+    ]);
+  });
+
+  it('reads an alternate skipped before the rip', () => {
+    const details = JSON.stringify({
+      reason: 'Alternate version of title 4 (00800.mpls), likely localized',
+      skipped: true,
+      auto_skipped: true,
+      alternate_of: 4,
+    });
+    const disc = transformJobToDiscData(makeJob({ state: 'ripping' }), [
+      makeTitle('skipped', 0, { match_details: details }),
+    ]);
+    expect(disc.tracks?.[0].autoSkippedAlternateOf).toBe(4);
+    expect(disc.tracks?.[0].duplicateOf).toBeUndefined();
+    expect(disc.tracks?.[0].autoSkipReason).toBe(
+      'Alternate version of title 4 (00800.mpls), likely localized',
+    );
+  });
+});
+
 describe('withoutIdentityReview — heuristic-only mode', () => {
   const identityDisc = transformJobToDiscData(
     makeJob({ tmdb_id: null }),

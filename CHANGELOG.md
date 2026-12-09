@@ -6,6 +6,17 @@ All notable changes to Engram will be documented in this file.
 
 ### Added
 
+- Rip only the original version of a film, a new setting (off by default, under Naming &
+  extras). Some discs hold the film once per language: equal-length playlists that play the
+  same clips for the film and swap the scenes with on-screen text (a localized title or
+  opening crawl). The original is the odd one out, the only version whose own clips no other
+  version plays; the localized versions share their replacement clips. With three or more
+  versions of one length, Engram reads that from the scan and, with the setting on, skips the
+  alternates before the rip. A skipped version shows "Alternate version of title N, likely
+  localized" on its card and can be un-skipped. TheDiscDB naming an alternate as the feature
+  overrules it. With Track details on, the dashboard and the movie review page mark the
+  versions LIKELY ORIGINAL and ALT VERSION whatever the setting, and the titles API gives each
+  title `version_role` and `alternate_of`.
 - Skip duplicate titles, a new setting (off by default, under Naming & extras). Many Blu-rays
   list each episode twice, as the playlist the menu plays (`00802.mpls`) and as the bare clip
   that playlist plays (`00047.m2ts`), and both are ripped: on a three-episode UHD disc that is

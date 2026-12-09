@@ -343,6 +343,102 @@ def find_duplicate_titles(
     return duplicates
 
 
+# Language versions of one film are MakeMKV readings of equal-length cuts
+_VERSION_DURATION_TOLERANCE_SECONDS = 5
+# The clips every version plays must be at least this share of each version's
+# clips: the film itself, with only the text scenes swapped
+_VERSION_SHARED_CORE_SHARE = 1 / 3
+# Fewer distinct versions than this cannot single out the original: with two,
+# each is the odd one out of the other
+_VERSION_MIN_DISTINCT = 3
+
+
+def find_alternate_versions(
+    titles: list,
+    *,
+    exclude: Collection[int] = (),
+) -> dict[int, int]:
+    """Blu-ray playlists that are a localized version of another playlist's film.
+
+    Returns ``{alternate_index: original_index}``. Titles need ``index``,
+    ``duration_seconds``, ``source_filename`` and ``segment_map``.
+
+    A film with on-screen text (a title card, an opening crawl) is often on the
+    disc several times, one playlist per language, all the same length. They
+    play the same clips for the film itself and differ only in the text scenes.
+    The original plays its own text clips; the localized versions swap in
+    replacement clips that they share with each other (a textless scene), plus
+    usually one clip of their own (that language's title). So the original is
+    the odd one out: the only version whose own clips no other version plays.
+
+    A verdict needs at least three distinct versions of one length that share a
+    core of clips, exactly one of them playing only clips of its own, and every
+    other one sharing a replacement clip with another version. Anything else
+    (two versions, episodes that share no clips, an unclear pattern) gives no
+    verdict. Listings with the same clip sequence (the bare-clip duplicates of
+    :func:`find_duplicate_titles`) count as one version and share its role.
+    Only .mpls playlists take part; ``exclude`` titles are left out.
+    """
+    candidates = []
+    for t in titles:
+        if t.index in exclude or not t.duration_seconds:
+            continue
+        if not (t.source_filename or "").lower().endswith(".mpls"):
+            continue
+        clips = _clip_sequence(t.segment_map or "")
+        if len(clips) >= 2:
+            candidates.append((t, clips))
+
+    # Runs of equal length
+    candidates.sort(key=lambda pair: (pair[0].duration_seconds, pair[0].index))
+    groups: list[list] = []
+    for pair in candidates:
+        if (
+            groups
+            and pair[0].duration_seconds - groups[-1][0][0].duration_seconds
+            <= _VERSION_DURATION_TOLERANCE_SECONDS
+        ):
+            groups[-1].append(pair)
+        else:
+            groups.append([pair])
+
+    alternates: dict[int, int] = {}
+    for group in groups:
+        # One version per distinct clip sequence; its listings share its role
+        versions: dict[tuple[int, ...], list] = {}
+        for t, clips in group:
+            versions.setdefault(clips, []).append(t)
+        if len(versions) < _VERSION_MIN_DISTINCT:
+            continue
+
+        core = set.intersection(*(set(clips) for clips in versions))
+        if not core or any(
+            len(core) < _VERSION_SHARED_CORE_SHARE * len(set(clips)) for clips in versions
+        ):
+            continue
+
+        own = {clips: set(clips) - core for clips in versions}
+        originals: list[tuple[int, ...]] = []
+        clear = True
+        for clips, variant in own.items():
+            elsewhere = set().union(*(v for c, v in own.items() if c != clips))
+            if variant & elsewhere:
+                continue  # plays a replacement clip another version plays too
+            if variant:
+                originals.append(clips)
+            else:
+                clear = False  # nothing of its own at all: no pattern to read
+        if not clear or len(originals) != 1:
+            continue
+
+        original = min(versions[originals[0]], key=lambda t: t.index)
+        for clips, listings in versions.items():
+            if clips != originals[0]:
+                for t in listings:
+                    alternates[t.index] = original.index
+    return alternates
+
+
 @dataclass
 class TitleInfo:
     """Information about a single title on a disc."""

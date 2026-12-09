@@ -140,6 +140,10 @@ export interface DiscTitle {
     audio_languages?: string[];
     /** The same track on earlier jobs of this disc, newest first. */
     ripped_before?: PriorRip[];
+    /** Several language versions of the film on the disc: the original, or a localized alternate. */
+    version_role?: 'original' | 'alternate' | null;
+    /** With version_role 'alternate': the original's title index. */
+    alternate_of?: number | null;
 }
 
 export interface DriveEvent {

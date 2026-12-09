@@ -9,6 +9,7 @@ import { formatBytesBinary } from "../../utils/formatting";
 import { useDisplayPreference } from "../hooks/useDisplayPreference";
 import { priorRipNote } from "./priorRips";
 import { LanguageBadges } from "./LanguageBadges";
+import { VersionBadge } from "./VersionBadge";
 
 interface TrackGridProps {
   tracks: Track[];
@@ -176,16 +177,21 @@ function SourceChip({ source }: { source: string }) {
 const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
 /** What the server skipped before the rip, by cause: "2 short tracks (extras
- *  policy: skip) and 3 duplicate tracks (same video as another track)". */
+ *  policy: skip), 3 duplicate tracks (same video as another track) and 3
+ *  alternate versions (likely localized)". */
 function autoSkipSummary(tracks: Track[]): string | null {
   const skipped = tracks.filter(t => t.autoSkipReason);
   const duplicates = skipped.filter(t => t.duplicateOf !== undefined).length;
-  const short = skipped.length - duplicates;
+  const alternates = skipped.filter(t => t.autoSkippedAlternateOf !== undefined).length;
+  const short = skipped.length - duplicates - alternates;
   const parts = [
     short > 0 && `${plural(short, "short track")} (extras policy: skip)`,
     duplicates > 0 && `${plural(duplicates, "duplicate track")} (same video as another track)`,
-  ].filter(Boolean);
-  return parts.length > 0 ? `Auto-skipped ${parts.join(" and ")}.` : null;
+    alternates > 0 && `${plural(alternates, "alternate version")} (likely localized)`,
+  ].filter((part): part is string => Boolean(part));
+  if (parts.length === 0) return null;
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
+  return `Auto-skipped ${list}.`;
 }
 
 /** The facts that tell one unripped track from another: size on disc, chapter
@@ -262,6 +268,8 @@ export const TrackGrid = React.memo(function TrackGrid({ tracks, conflictStatus,
           const prior = showTrackDetails && beforeRip ? priorRipNote(track.rippedBefore) : null;
           // One box per audio language, so a dubbed or foreign version stands out.
           const languages = showTrackDetails ? track.audioLanguages : undefined;
+          // Which of several language versions of the film this one is.
+          const versionRole = showTrackDetails ? track.versionRole : undefined;
           const priorColor =
             prior?.tone === "filed" ? sv.green : prior?.tone === "failed" ? sv.magenta : sv.inkDim;
 
@@ -361,7 +369,7 @@ export const TrackGrid = React.memo(function TrackGrid({ tracks, conflictStatus,
                   )}
 
                   {/* Quality / source / method / extra / deep-rematch badges */}
-                  {(track.videoResolution || languages?.length || track.edition || track.isExtra || chipSource || (conflictStatus && track.state === "matching")) && (
+                  {(track.videoResolution || languages?.length || versionRole || track.edition || track.isExtra || chipSource || (conflictStatus && track.state === "matching")) && (
                     <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginTop: 6, alignItems: "center" }}>
                       {conflictStatus && track.state === "matching" && (
                         <SvBadge
@@ -382,6 +390,11 @@ export const TrackGrid = React.memo(function TrackGrid({ tracks, conflictStatus,
                         <SvBadge size="sm" tone={sv.cyan}>{track.videoResolution}</SvBadge>
                       )}
                       <LanguageBadges languages={languages} testid={`track-languages-${track.id}`} />
+                      <VersionBadge
+                        role={versionRole}
+                        alternateOf={track.alternateOf}
+                        testid={`track-version-${track.id}`}
+                      />
                       {track.edition && (
                         <SvBadge size="sm" tone={sv.magenta}>{track.edition}</SvBadge>
                       )}

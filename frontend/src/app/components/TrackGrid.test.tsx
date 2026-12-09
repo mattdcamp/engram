@@ -356,6 +356,73 @@ describe("TrackGrid: auto-skipped duplicate tracks", () => {
   });
 });
 
+describe("TrackGrid: language versions of a film", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  const versions = [
+    makeTrack({ id: "0", state: "pending", versionRole: "alternate", alternateOf: 4 }),
+    makeTrack({ id: "4", state: "pending", versionRole: "original" }),
+    makeTrack({ id: "2", state: "pending" }),
+  ];
+
+  it("marks the likely original and its alternates with Track details on", () => {
+    localStorage.setItem("engram:display:trackDetails", "true");
+    render(<TrackGrid tracks={versions} />);
+    expect(screen.getByTestId("track-version-4")).toHaveTextContent("LIKELY ORIGINAL");
+    expect(screen.getByTestId("track-version-0")).toHaveTextContent("ALT VERSION");
+    expect(screen.getByTestId("track-version-0")).toHaveAttribute(
+      "title",
+      expect.stringContaining("Alternate version of title 4, likely localized"),
+    );
+    expect(screen.queryByTestId("track-version-2")).not.toBeInTheDocument();
+  });
+
+  it("stays out of the way with Track details off", () => {
+    render(<TrackGrid tracks={versions} />);
+    expect(screen.queryByTestId("track-version-4")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("track-version-0")).not.toBeInTheDocument();
+  });
+
+  it("counts auto-skipped alternates apart from short and duplicate tracks", () => {
+    render(
+      <TrackGrid
+        onUnskipTrack={() => {}}
+        tracks={[
+          makeTrack({ id: "4", state: "pending" }),
+          makeTrack({ id: "2", state: "skipped", autoSkipReason: "Short track (2m)" }),
+          makeTrack({
+            id: "5",
+            state: "skipped",
+            autoSkipReason: "Same video as title 4 (00800.mpls)",
+            duplicateOf: 4,
+          }),
+          makeTrack({
+            id: "0",
+            state: "skipped",
+            autoSkipReason: "Alternate version of title 4 (00800.mpls), likely localized",
+            autoSkippedAlternateOf: 4,
+          }),
+          makeTrack({
+            id: "1",
+            state: "skipped",
+            autoSkipReason: "Alternate version of title 4 (00800.mpls), likely localized",
+            autoSkippedAlternateOf: 4,
+          }),
+        ]}
+      />,
+    );
+    expect(screen.getByTestId("auto-skip-note")).toHaveTextContent(
+      "Auto-skipped 1 short track (extras policy: skip), 1 duplicate track (same video as " +
+        "another track) and 2 alternate versions (likely localized).",
+    );
+    expect(screen.getByTestId("auto-skip-reason-0")).toHaveTextContent(
+      "Alternate version of title 4 (00800.mpls), likely localized",
+    );
+  });
+});
+
 describe("TrackGrid: stopping the track being ripped", () => {
   it("offers STOP only on the ripping track", () => {
     render(
