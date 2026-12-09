@@ -356,6 +356,12 @@ and the first and last episode while the disc rips, and its tracks are matched
 only to those episodes. A track can't then land on an episode from another disc
 of the set, and the AI matcher is offered only those episodes.
 
+The first and last episode are picked from the season's episode list, by number
+and name. Before you pick, they show the season's first and last episode, and a
+line below gives the season's range ("Season 1 has 13 episodes: E01 · … to
+E13 · …"), so you can check you have the right season. Change the season and the
+list follows. If the list can't be looked up, you type the numbers instead.
+
 A stretch of a track whose best match is an episode outside the range doesn't
 count towards any episode, so a track that isn't one of them goes to review
 rather than being matched to the nearest one. Tracks matched before the range

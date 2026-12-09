@@ -6,6 +6,10 @@ All notable changes to Engram will be documented in this file.
 
 ### Added
 
+- **Episodes on disc** picks the first and last episode from the season's episode list, by
+  number and name, instead of plain number boxes. Before you pick, they show the season's
+  first and last episode, with a line giving the season's range. Plain number boxes remain
+  when the list can't be looked up.
 - Type in the episodes printed on a disc, a new setting (off by default). A TV disc's card
   gets **Episodes on disc**: type in the season and the first and last episode while it rips,
   and its tracks are matched only to those episodes, by subtitles, by fingerprint and by the

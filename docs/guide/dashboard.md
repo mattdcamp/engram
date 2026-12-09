@@ -42,9 +42,9 @@ The ripping view includes:
 ### Episodes on disc
 
 With **Type in the episodes printed on a disc** turned on in Settings, a TV
-disc's card shows **Episodes on disc**. Click it to type in the season and the
-first and last episode printed on the disc; its tracks are then matched only to
-those episodes. See [Episodes printed on a disc](../getting-started/configuration.md#episodes-printed-on-a-disc).
+disc's card shows **Episodes on disc**. Click it, enter the season, and pick the
+first and last episode printed on the disc from the season's episode list; its
+tracks are then matched only to those episodes. See [Episodes printed on a disc](../getting-started/configuration.md#episodes-printed-on-a-disc).
 
 ### Per-Track Progress
 
