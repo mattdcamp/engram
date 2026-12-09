@@ -49,6 +49,7 @@ from app.matcher.audio_streams import (
     plan_audio,
     probe_audio_streams,
 )
+from app.matcher.llm_episode_matcher import auto_accept_episode
 from app.matcher.numbering_scheme import SCHEME_DIVERGENT, SCHEME_TMDB_AIRED
 from app.matcher.subtitle_utils import (
     AUDIO_LANGUAGE_ERROR_CODE,
@@ -1206,6 +1207,80 @@ class MatchingCoordinator:
             },
         }
 
+    async def _accept_confident_ai_pick(
+        self, session, job_id: int, title: "DiscTitle", job: "DiscJob"
+    ) -> bool:
+        """Settle a review-bound title on the AI's pick when it clears the bar.
+
+        Runs only with the ai_auto_accept setting. The stored ``llm_suggestion``
+        must pass ``auto_accept_episode`` (confident, a quote found in the
+        transcript, a weak runner-up), TheDiscDB's mapping for the title must not
+        name another episode, and no other track on the disc may already hold the
+        episode. Sets the title MATCHED with source ``ai_llm`` and returns True;
+        the caller commits. Callers still apply their own review routing after.
+        """
+        from app.services.config_service import get_config
+
+        config = await get_config()
+        if not config or not getattr(config, "ai_auto_accept", False):
+            return False
+        details = _title_details(title)
+        if details.get("forced_review"):
+            return False
+        suggestion = details.get("llm_suggestion")
+        episode = auto_accept_episode(suggestion)
+        season = getattr(job, "detected_season", None) if job else None
+        if episode is None or not season:
+            return False
+        code = format_episode_code(season, [episode])
+
+        mapped = self._discdb_episode_for_title(job_id, title, job)
+        if mapped is not None and not _same_episode_code(mapped[2], code):
+            logger.info(
+                f"[MATCH] Title {title.id} (Job {job_id}): AI pick {code} left for review; "
+                f"TheDiscDB maps the title to {sanitize_log_value(mapped[2])}"
+            )
+            return False
+
+        siblings = (
+            (
+                await session.execute(
+                    select(DiscTitle).where(DiscTitle.job_id == job_id, DiscTitle.id != title.id)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        if any(
+            s.state in (TitleState.MATCHED, TitleState.COMPLETED)
+            and _same_episode_code(s.matched_episode, code)
+            for s in siblings
+        ):
+            logger.info(
+                f"[MATCH] Title {title.id} (Job {job_id}): AI pick {code} left for review; "
+                "another track already holds it"
+            )
+            return False
+
+        if mapped is not None:
+            # The mapping agrees with the AI, so a disagreement it had with the
+            # matcher's weak guess is moot.
+            details.pop("discdb_disagreement", None)
+            if details.get("error") == DISCDB_DISAGREEMENT_ERROR_CODE:
+                details.pop("error", None)
+                details.pop("message", None)
+        title.matched_episode = code
+        title.match_confidence = float(suggestion["confidence"])
+        title.match_source = "ai_llm"
+        details["ai_auto_accepted"] = True
+        title.match_details = json.dumps(details)
+        title.state = TitleState.MATCHED
+        logger.info(
+            f"[MATCH] Title {title.id} (Job {job_id}): accepted the AI pick {code} "
+            f"(confidence {title.match_confidence:.2f}) without review"
+        )
+        return True
+
     async def try_discdb_assignment(self, job_id: int, title: "DiscTitle", session) -> bool:
         """Apply a DiscDB disc-order episode mapping as a post-ASR low-confidence fallback.
 
@@ -1693,6 +1768,9 @@ class MatchingCoordinator:
                         _apply_language_review(title)
                     elif enriched:
                         title.match_details = json.dumps(enriched)
+                        await self._accept_confident_ai_pick(
+                            session, job_id, title, await session.get(DiscJob, job_id)
+                        )
                     else:
                         title.match_details = json.dumps(
                             {
@@ -1706,8 +1784,10 @@ class MatchingCoordinator:
                         job_id,
                         title.id,
                         title.state.value,
-                        matched_episode=None,
-                        match_confidence=0.0,
+                        matched_episode=title.matched_episode
+                        if title.state == TitleState.MATCHED
+                        else None,
+                        match_confidence=title.match_confidence or 0.0,
                     )
                     await self._check_job_completion(session, job_id)
             return
@@ -2566,6 +2646,14 @@ class MatchingCoordinator:
 
                     title.match_details = json.dumps(_md)
 
+                # A confident, quote-backed AI pick settles a title the matcher
+                # left for review, so it skips the deep re-match (ai_auto_accept).
+                # Never for a manual re-match or a conjoined track; the helper
+                # checks the pick against the disc's mapping, and the routing
+                # below can still park it.
+                if title.state == TitleState.REVIEW and not advisory and not conjoined_hint:
+                    await self._accept_confident_ai_pick(session, job_id, title, job)
+
                 # Neither a title the matcher refused (unusable references) nor a
                 # conjoined track may be auto-organized under a single code.
                 routed = _route_unconfirmable_title(title, conjoined_hint)
@@ -2583,7 +2671,10 @@ class MatchingCoordinator:
                 # auto-match the matcher never made.
                 # Preserve "engram_chromaprint" if already set above (chromaprint
                 # cascade path) — it must not be overwritten with the generic label.
-                if title.state == TitleState.MATCHED and title.match_source != "engram_chromaprint":
+                if title.state == TitleState.MATCHED and title.match_source not in (
+                    "engram_chromaprint",
+                    "ai_llm",
+                ):
                     title.match_source = "engram"
 
                 # Extract match stats for broadcast

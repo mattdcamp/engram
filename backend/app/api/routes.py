@@ -426,6 +426,7 @@ class ConfigResponse(BaseModel):
     ai_local_base_url: str
     ai_episode_matching_enabled: bool
     ai_match_evidence: bool
+    ai_auto_accept: bool
     # Staging watcher
     staging_watch_enabled: bool
     # TheDiscDB
@@ -2192,6 +2193,7 @@ async def get_config() -> ConfigResponse:
         ai_local_base_url=config.ai_local_base_url or "",
         ai_episode_matching_enabled=config.ai_episode_matching_enabled,
         ai_match_evidence=config.ai_match_evidence,
+        ai_auto_accept=config.ai_auto_accept,
         # Staging watcher
         staging_watch_enabled=config.staging_watch_enabled,
         # TheDiscDB
@@ -5361,7 +5363,10 @@ async def _run_llm_match_for_title(*, title: "DiscTitle", job: "DiscJob") -> LLM
                 ai_local_base_url=getattr(config, "ai_local_base_url", "") or "",
                 tmdb_api_key=config.tmdb_api_key,
                 raise_on_error=True,
-                evidence_mode=bool(getattr(config, "ai_match_evidence", False)),
+                evidence_mode=bool(
+                    getattr(config, "ai_match_evidence", False)
+                    or getattr(config, "ai_auto_accept", False)
+                ),
             )
         except AIProviderError as e:
             logger.warning(

@@ -40,6 +40,12 @@ MIN_EVIDENCE_WORDS = 3
 # A pick none of whose quotes can be found in the transcript keeps at most this.
 UNVERIFIED_CONFIDENCE_CAP = 0.5
 
+# With the ai_auto_accept setting, a pick at least this confident, backed by a
+# quote found in the transcript, and with a runner-up no higher than the second
+# figure is accepted without review.
+AUTO_ACCEPT_MIN_CONFIDENCE = 0.9
+AUTO_ACCEPT_MAX_RUNNER_UP = 0.1
+
 
 @dataclass
 class RunnerUp:
@@ -181,6 +187,41 @@ def suggestion_to_dict(suggestion: LLMEpisodeMatch) -> dict:
             {"quote": e.quote, "episode": e.episode, "verified": e.verified} for e in evidence
         ]
     return data
+
+
+def auto_accept_episode(suggestion: object) -> int | None:
+    """The episode to accept without review from a stored ``llm_suggestion``, or None.
+
+    Only an evidence-mode suggestion qualifies: confidence of at least
+    AUTO_ACCEPT_MIN_CONFIDENCE, at least one quote for the pick that was found in
+    the transcript, and no runner-up above AUTO_ACCEPT_MAX_RUNNER_UP.
+    """
+    if not isinstance(suggestion, dict):
+        return None
+    episode = suggestion.get("episode")
+    confidence = suggestion.get("confidence")
+    if isinstance(episode, bool) or not isinstance(episode, int):
+        return None
+    if isinstance(confidence, bool) or not isinstance(confidence, int | float):
+        return None
+    if not AUTO_ACCEPT_MIN_CONFIDENCE <= confidence <= 1:
+        return None
+    evidence = suggestion.get("evidence")
+    if not isinstance(evidence, list) or not any(
+        isinstance(e, dict) and e.get("verified") is True and e.get("episode") == episode
+        for e in evidence
+    ):
+        return None
+    runner_up = suggestion.get("runner_up")
+    if isinstance(runner_up, dict):
+        ru_conf = runner_up.get("confidence")
+        if not isinstance(ru_conf, int | float) or isinstance(ru_conf, bool):
+            return None
+        if ru_conf > AUTO_ACCEPT_MAX_RUNNER_UP:
+            return None
+    elif runner_up is not None:
+        return None
+    return episode
 
 
 def _normalize_for_quote(text: str) -> str:

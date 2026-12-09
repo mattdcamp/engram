@@ -102,6 +102,24 @@ first rather than check it. With it on:
 
 The prompt never includes the episode you or the subtitle matcher chose.
 
+## Accept a confident AI match without review
+
+`ai_auto_accept` (default: `false`), the **Accept a confident AI match without
+review** checkbox. When episode matching is unsure about a track, Engram asks
+the AI as usual; with this on, the track takes the AI's pick instead of going to
+review and the deep re-match, when all of these hold:
+
+- the AI is at least 90% sure of the pick, and its runner-up at most 10%;
+- at least one of its quotes for that episode was found in the transcript (the
+  evidence check runs for this even with **Make the AI show its evidence** off);
+- TheDiscDB, when it maps the track, names the same episode;
+- no other track on the disc already has that episode.
+
+The track then shows the AI source badge. A track the matcher refused (wrong
+audio language, unreadable references) or that runs as long as two episodes
+still goes to review, as does any track you re-match by hand. With **Always
+review** on, the disc is still held for one confirmation before organizing.
+
 ## Confirmation requirement
 
-Suggestions always appear in the review queue with an **Accept AI suggestion** button. The LLM never writes to your library directly; you stay in control of what gets organized.
+Without **Accept a confident AI match without review**, suggestions always appear in the review queue with an **Accept AI suggestion** button. The LLM never writes to your library directly; you stay in control of what gets organized.

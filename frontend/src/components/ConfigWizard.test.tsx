@@ -1028,6 +1028,28 @@ describe('ConfigWizard: AI provider and key are reachable per feature (#546)', (
         expect(JSON.parse(putCall?.[1]?.body as string).ai_match_evidence).toBe(true);
     });
 
+    it('sends auto-accept, off by default, as true once ticked', async () => {
+        const onComplete = vi.fn();
+        mockApi({ ai_episode_matching_enabled: true });
+        render(<ConfigWizard {...noop} onComplete={onComplete} isOnboarding={false} initialSection="sharing" />);
+        fireEvent.click(await screen.findByText('AI assistance'));
+        const box = await screen.findByRole('checkbox', { name: /accept a confident ai match/i });
+        expect(box).not.toBeChecked();
+        fireEvent.click(box);
+        fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+        await waitFor(() => expect(onComplete).toHaveBeenCalled());
+        const putCall = (fetch as unknown as { mock: { calls: [string, RequestInit?][] } }).mock.calls.find(
+            (c) => c[1]?.method === 'PUT',
+        );
+        expect(JSON.parse(putCall?.[1]?.body as string).ai_auto_accept).toBe(true);
+    });
+
+    it('hides auto-accept while episode matching is off', async () => {
+        await openAi({ ai_auto_accept: true });
+        await screen.findByRole('checkbox', { name: /AI-Powered Episode Matching/i });
+        expect(screen.queryByRole('checkbox', { name: /accept a confident ai match/i })).not.toBeInTheDocument();
+    });
+
     it('shows the saved evidence option', async () => {
         await openAi({ ai_episode_matching_enabled: true, ai_match_evidence: true });
         expect(await screen.findByRole('checkbox', { name: /show its evidence/i })).toBeChecked();

@@ -234,6 +234,9 @@ class AppConfig(SQLModel, table=True):
     # Ask the episode matcher for quoted transcript lines before its pick, allow
     # an "unsure" answer, shuffle the candidates and check the quotes.
     ai_match_evidence: bool = Field(default=False, sa_column_kwargs={"server_default": text("0")})
+    # Accept a confident, quote-backed AI episode pick without review, before the
+    # deep re-match. Implies evidence mode for the AI call.
+    ai_auto_accept: bool = Field(default=False, sa_column_kwargs={"server_default": text("0")})
     # Staging auto-import watcher
     staging_watch_enabled: bool = False  # Auto-import MKV folders from staging directory
 

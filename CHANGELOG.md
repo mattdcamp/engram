@@ -6,6 +6,12 @@ All notable changes to Engram will be documented in this file.
 
 ### Added
 
+- Accept a confident AI match without review, a new setting (off by default, under AI
+  assistance). A track episode matching is unsure about takes the AI's pick instead of going
+  to review and the deep re-match, when the AI is at least 90% sure with its runner-up at 10%
+  or less, one of its quotes for the episode is in the transcript, TheDiscDB does not name
+  another episode, and no other track on the disc has it. The evidence check runs for this
+  even with "Make the AI show its evidence" off. Tracks matched this way carry the AI badge.
 - Make the AI show its evidence, a new setting (off by default, under AI assistance, shown
   when AI episode matching is on). The AI episode matcher quotes the transcript lines behind
   its pick and compares its top two candidates before it answers, and may say it is unsure.

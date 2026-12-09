@@ -737,7 +737,11 @@ class EpisodeCurator:
                 ai_model=getattr(config, "ai_model", "") or None,
                 ai_local_base_url=getattr(config, "ai_local_base_url", "") or "",
                 tmdb_api_key=config.tmdb_api_key,
-                evidence_mode=bool(getattr(config, "ai_match_evidence", False)),
+                # Auto-accept needs checked quotes, so it turns evidence mode on too.
+                evidence_mode=bool(
+                    getattr(config, "ai_match_evidence", False)
+                    or getattr(config, "ai_auto_accept", False)
+                ),
             )
         except Exception as e:
             logger.warning(f"LLM fallback raised: {e}", exc_info=True)

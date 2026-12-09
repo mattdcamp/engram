@@ -207,6 +207,8 @@ See the [LLM Episode Matcher guide](../guide/llm-episode-matcher.md) for accurac
 
 `ai_match_evidence` (default: `false`) — with episode matching on, the AI must quote the transcript lines behind its pick, may answer that it is unsure, and sees the episodes in shuffled order. Engram checks each quote against the transcript and holds a pick with no real quote to 50% confidence. See [Make the AI show its evidence](../guide/llm-episode-matcher.md#make-the-ai-show-its-evidence).
 
+`ai_auto_accept` (default: `false`) — a track episode matching is unsure about takes the AI's pick instead of going to review and the deep re-match, when the AI is at least 90% sure with a runner-up at 10% or less, quoted a line found in the transcript, TheDiscDB does not name another episode, and no other track already has it. See [Accept a confident AI match without review](../guide/llm-episode-matcher.md#accept-a-confident-ai-match-without-review).
+
 ### Local AI (Ollama and LM Studio)
 
 Both AI features above can run against a model on your own machine instead of a
