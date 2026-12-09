@@ -225,8 +225,24 @@ class TitleResponse(BaseModel):
     # The same track on earlier jobs of this disc, newest first. Only the
     # titles endpoint fills it in.
     ripped_before: list[PriorRipResponse] = []
+    # The disc scan's audio languages for the title, each code once, in stream
+    # order ("en", "fr"). Empty when the scan did not record them.
+    audio_languages: list[str] = []
 
     model_config = {"from_attributes": True}
+
+    @field_validator("audio_languages", mode="before")
+    @classmethod
+    def _distinct_audio_languages(cls, value: object) -> list[str]:
+        """Read the stored JSON list of stream languages, once each, untagged dropped."""
+        if isinstance(value, str):
+            try:
+                value = json.loads(value)
+            except json.JSONDecodeError:
+                return []
+        if not isinstance(value, list):
+            return []
+        return list(dict.fromkeys(v for v in value if isinstance(v, str) and v))
 
 
 class HistoryJobResponse(BaseModel):

@@ -25,6 +25,11 @@ All notable changes to Engram will be documented in this file.
   A track counts as the same when its disc has the same label and it has the same source and
   scanned size, so a film's Blu-ray and 4K disc sharing a label and playlist names are kept
   apart. The titles API gives each title a `ripped_before` list for this.
+  Each track also shows one small box per audio language next to its resolution (EN, FR), in
+  the order the disc lists them, on its dashboard card, on each version of a movie in review
+  and in a TV track's inspector, so a dubbed or foreign-language version stands out; the
+  tooltip names the languages. The titles API gives each title an `audio_languages` list
+  from the disc scan for this.
 - Stop control on a ripping track, a new setting (off by default, under Maintenance &
   watchdog). With it on, the track that is being ripped has a STOP button on its dashboard
   card (STOP, then a second click to confirm). MakeMKV cannot pause a track or drop one from a

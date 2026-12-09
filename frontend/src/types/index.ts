@@ -136,10 +136,8 @@ export interface DiscTitle {
     discdb_match_details?: string | null;
     discdb_flagged?: boolean;
     discdb_flag_reason?: string | null;
-    /** JSON list of the disc's audio stream languages (normalized codes, null = untagged). */
-    audio_languages?: string | null;
-    /** JSON list of the disc's subtitle stream languages. */
-    subtitle_languages?: string | null;
+    /** The disc scan's audio languages for the track, each code once, in stream order. */
+    audio_languages?: string[];
     /** The same track on earlier jobs of this disc, newest first. */
     ripped_before?: PriorRip[];
 }

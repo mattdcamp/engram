@@ -11,6 +11,7 @@ import type { Candidate, CoverageEntry } from './coverage';
 import type { LLMSuggestion, RosterEpisode } from './types';
 import type { LLMFeedback } from './llmFeedback';
 import { PriorRipLine } from './PriorRipLine';
+import { LanguageBadges } from '../../app/components/LanguageBadges';
 import {
     confidenceColor,
     formatDuration,
@@ -201,6 +202,11 @@ export function Inspector({
                         {showTrackDetails && title.source_filename ? ` · ${title.source_filename}` : ''}
                         {matchLanguage ? ` · matched in ${matchLanguage}` : ''}
                     </div>
+                    {showTrackDetails && (
+                        <div style={{ marginTop: 4 }}>
+                            <LanguageBadges languages={title.audio_languages} testid="inspector-languages" />
+                        </div>
+                    )}
                     {showTrackDetails && <PriorRipLine rips={title.ripped_before} testid="inspector-prior-rip" />}
                     <PlayerControls title={title} />
                 </div>

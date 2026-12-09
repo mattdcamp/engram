@@ -2770,7 +2770,9 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                             review page, so two tracks of the same length can be told apart before the
                             rip. On a disc that was ripped before, the card and the review page also
                             say what became of each track then: in the library (and as what),
-                            skipped, or did not rip.
+                            skipped, or did not rip. Each track also gets one small box per audio
+                            language next to its resolution (EN, FR), so a dubbed or foreign
+                            version stands out.
                             Saved in this browser only, and takes effect immediately.
                         </DisplayPreferenceSetting>
 
