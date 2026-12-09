@@ -171,7 +171,8 @@ class TestMatchEpisodeViaLLM:
         assert result.confidence == 0.91
         assert result.runner_up == RunnerUp(episode=1, confidence=0.04)
         assert result.model == "gemini-2.5-flash-lite"
-        assert mock_ai.await_args.kwargs["max_tokens"] == 512
+        assert mock_ai.await_args.kwargs["max_tokens"] == 4096
+        assert mock_ai.await_args.kwargs["timeout"] == 90.0
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("provider", ["lmstudio", "ollama"])

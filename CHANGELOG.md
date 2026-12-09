@@ -82,6 +82,11 @@ All notable changes to Engram will be documented in this file.
 
 ### Fixed
 
+- AI episode matching with a model that thinks before answering, such as Claude Opus 5.5. The
+  reply could be cut off by the 512-token limit, which also counts the thinking, and Engram
+  read the first block of an Anthropic reply, which can be the thinking rather than the
+  answer. Hosted providers now get up to 4096 tokens and 90 seconds, and Engram reads the text
+  block.
 - The resolution badge (4K, 1080p, 480p) now appears on tracks. MakeMKV 2.0 reports the frame
   size on a title's video stream, where Engram did not look for it, so the badge was missing
   and the movie review list showed every title's resolution as "Unknown".

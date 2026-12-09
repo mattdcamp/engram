@@ -26,6 +26,13 @@ logger = logging.getLogger(__name__)
 
 MIN_TRANSCRIPT_CHARS = 500  # silent/corrupt audio yields too little signal for synopsis matching
 
+# Hosted models that think before answering (Claude Opus 5.5 always does) count
+# that reasoning against max_tokens, so a 512 cap could cut the JSON off and
+# come back as a truncated response. The cap is a ceiling, not a charge.
+REMOTE_MAX_TOKENS = 4096
+# More output takes longer than the client's 30 s default for hosted providers.
+REMOTE_TIMEOUT_SECONDS = 90.0
+
 
 @dataclass
 class RunnerUp:
@@ -156,6 +163,7 @@ async def match_episode_via_llm(
         f'- Episode {ep["episode_number"]}: "{ep.get("name", "")}" — {ep.get("overview", "") or "(no synopsis)"}'
         for ep in episodes
     )
+    is_local = ai_provider in LOCAL_PROVIDERS
     prompt = PROMPT_TEMPLATE.format(
         show_name=show_name,
         season=season,
@@ -169,10 +177,11 @@ async def match_episode_via_llm(
         provider=ai_provider,
         api_key=ai_api_key,
         model=ai_model or None,
-        # Local reasoning models need output tokens for thinking before the final JSON.
-        max_tokens=LOCAL_COMPLETION_MAX_TOKENS if ai_provider in LOCAL_PROVIDERS else 512,
+        # Reasoning models, local or hosted, spend output tokens thinking before the JSON.
+        max_tokens=LOCAL_COMPLETION_MAX_TOKENS if is_local else REMOTE_MAX_TOKENS,
         base_url=ai_local_base_url,
         raise_on_error=raise_on_error,
+        timeout=None if is_local else REMOTE_TIMEOUT_SECONDS,
     )
     if not raw:
         return None
