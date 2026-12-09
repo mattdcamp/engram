@@ -293,7 +293,7 @@ class MatchEngineV2:
             if season_override:
                 season = season_override
 
-            if not show_name or not season:
+            if not show_name or season is None:
                 logger.warning(f"Could not determine context for {video_file.name}")
                 continue
 

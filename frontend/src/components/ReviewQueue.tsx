@@ -41,6 +41,7 @@ import { SimpleReview } from './ReviewQueue/SimpleReview';
 import { groupReviewTitles, proceedLabel, proceedState } from './ReviewQueue/simpleReviewLogic';
 import { useDisplayPreference } from '../app/hooks/useDisplayPreference';
 import { isLocalProvider } from '../utils/localModels';
+import { seasonChoices, seasonOptionLabel } from '../utils/season';
 
 /** Heading notice of the movie review, by `movieReviewNotice`. */
 const MOVIE_REVIEW_NOTICE_TEXT: Record<MovieReviewNotice, string> = {
@@ -1263,7 +1264,7 @@ function ReviewQueue() {
     }
 
     // ==================== TV REVIEW (inspector layout) ====================
-    const subtitleText = `› ${job.detected_title || job.volume_label}${job.detected_season ? ` / SEASON ${job.detected_season}` : ''}`;
+    const subtitleText = `› ${job.detected_title || job.volume_label}${job.detected_season != null ? ` / SEASON ${job.detected_season}` : ''}`;
     return (
         <SvAtmosphere>
             <SvPageHeader
@@ -1396,7 +1397,7 @@ function ReviewQueue() {
                             <select
                                 value={seasonOverride ?? ''}
                                 onChange={(e) =>
-                                    setSeasonOverride(e.target.value ? parseInt(e.target.value) : null)
+                                    setSeasonOverride(e.target.value !== '' ? parseInt(e.target.value, 10) : null)
                                 }
                                 aria-label="Season"
                                 style={{
@@ -1412,13 +1413,10 @@ function ReviewQueue() {
                                 }}
                             >
                                 <option value="">Pick season&#8230;</option>
-                                {Array.from(
-                                    { length: roster?.season_count ?? EPISODE_CONFIG.FALLBACK_SEASON_COUNT },
-                                    (_, i) => i + 1,
-                                ).map(
+                                {seasonChoices(roster?.season_count ?? EPISODE_CONFIG.FALLBACK_SEASON_COUNT).map(
                                     (s) => (
                                         <option key={s} value={s}>
-                                            {`Season ${String(s).padStart(2, '0')}`}
+                                            {seasonOptionLabel(s)}
                                         </option>
                                     ),
                                 )}

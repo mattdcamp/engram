@@ -61,6 +61,18 @@ describe('SeasonPromptModal (#370)', () => {
         expect(onSubmit).toHaveBeenCalledWith(3);
     });
 
+    it('offers specials as season 0 and submits 0, not 1', async () => {
+        mockRosterFetch(5);
+        const onSubmit = vi.fn();
+        render(<SeasonPromptModal job={job} {...noop} onSubmit={onSubmit} />);
+        await waitFor(() =>
+            expect(screen.getByRole('option', { name: 'Season 00 · Specials' })).toBeInTheDocument(),
+        );
+        fireEvent.change(screen.getByLabelText('Season'), { target: { value: '0' } });
+        fireEvent.click(screen.getByRole('button', { name: /continue/i }));
+        expect(onSubmit).toHaveBeenCalledWith(0);
+    });
+
     it('submits undefined for "match across all seasons"', async () => {
         mockRosterFetch(5);
         const onSubmit = vi.fn();

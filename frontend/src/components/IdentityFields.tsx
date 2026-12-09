@@ -365,7 +365,7 @@ export default function IdentityFields({
                             <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
                                 <input
                                     type="number"
-                                    min={1}
+                                    min={0}
                                     max={99}
                                     value={season}
                                     aria-label="Season"

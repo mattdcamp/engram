@@ -4,6 +4,7 @@ import { IcoDisc, IcoMovie, IcoTv, IcoError } from '../app/components/icons';
 import type { Job } from '../types';
 import { SvPanel, SvLabel, sv } from '../app/components/synapse';
 import { parseIdentityPrompt } from '../app/promptSelection';
+import { parseSeason } from '../utils/season';
 
 interface NamePromptModalProps {
     job: Job;
@@ -52,7 +53,7 @@ export default function NamePromptModal({
         onSubmit(
             title.trim(),
             contentType,
-            contentType === 'tv' ? (parseInt(season, 10) || 1) : undefined,
+            contentType === 'tv' ? parseSeason(season) : undefined,
         );
     };
 
@@ -297,7 +298,7 @@ export default function NamePromptModal({
                                         <SvLabel size={10}>Season</SvLabel>
                                         <input
                                             type="number"
-                                            min={1}
+                                            min={0}
                                             max={99}
                                             value={season}
                                             onChange={(e) => setSeason(e.target.value)}

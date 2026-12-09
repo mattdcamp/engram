@@ -4,6 +4,7 @@ import { IcoTv, IcoError } from '../app/components/icons';
 import type { Job } from '../types';
 import { SvPanel, SvLabel, sv } from '../app/components/synapse';
 import { EPISODE_CONFIG } from '../config/constants';
+import { parseSeason, seasonChoices, seasonOptionLabel } from '../utils/season';
 
 interface SeasonPromptModalProps {
     job: Job;
@@ -57,7 +58,7 @@ export default function SeasonPromptModal({
     }, [job.id]);
 
     const handleKeyDown = (e: KeyboardEvent) => {
-        if (e.key === 'Enter') onSubmit(parseInt(season, 10) || 1);
+        if (e.key === 'Enter') onSubmit(parseSeason(season));
         if (e.key === 'Escape') onDismiss();
     };
 
@@ -185,12 +186,9 @@ export default function SeasonPromptModal({
                                     cursor: 'pointer',
                                 }}
                             >
-                                {Array.from(
-                                    { length: seasonCount ?? EPISODE_CONFIG.FALLBACK_SEASON_COUNT },
-                                    (_, i) => i + 1,
-                                ).map((s) => (
+                                {seasonChoices(seasonCount ?? EPISODE_CONFIG.FALLBACK_SEASON_COUNT).map((s) => (
                                     <option key={s} value={s}>
-                                        {`Season ${String(s).padStart(2, '0')}`}
+                                        {seasonOptionLabel(s)}
                                     </option>
                                 ))}
                             </select>
@@ -245,7 +243,7 @@ export default function SeasonPromptModal({
                             </motion.button>
                             <motion.button
                                 type="button"
-                                onClick={() => onSubmit(parseInt(season, 10) || 1)}
+                                onClick={() => onSubmit(parseSeason(season))}
                                 whileHover={{ scale: 1.02 }}
                                 whileTap={{ scale: 0.97 }}
                                 style={buttonStyle(sv.cyan, true)}

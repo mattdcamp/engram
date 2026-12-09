@@ -200,6 +200,17 @@ describe('ReIdentifyModal season answer (#874)', () => {
         expect(onSubmit).toHaveBeenCalledWith('Frasier', 'tv', 2, undefined);
     });
 
+    it('submits season 0 (specials) as 0, not all seasons', async () => {
+        const user = userEvent.setup();
+        const onSubmit = vi.fn();
+        render(<ReIdentifyModal job={makeJob({ detected_season: 0 })} onSubmit={onSubmit} onCancel={vi.fn()} />);
+
+        expect(screen.getByLabelText('Season')).toHaveValue(0);
+        await user.click(screen.getByTestId('reidentify-submit'));
+
+        expect(onSubmit).toHaveBeenCalledWith('Frasier', 'tv', 0, undefined);
+    });
+
     it('sends all seasons when the user ticks All seasons, and disables the number', async () => {
         const user = userEvent.setup();
         const onSubmit = vi.fn();

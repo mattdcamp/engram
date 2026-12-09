@@ -378,7 +378,7 @@ class EpisodeCurator:
             # Fall back to filename parsing if the matcher is unavailable
             return self._fallback_result(file_path)
 
-        if not season:
+        if season is None:
             # Season unknown (e.g. a flat import folder with no Season NN dir):
             # search across every candidate season and keep the best match.
             return await self._match_across_seasons(
@@ -555,7 +555,7 @@ class EpisodeCurator:
                 # full-file fallback path (avoids re-running Whisper). Skipped for
                 # a confident match held only for its script: the review pre-fills
                 # it, and a full-file pass plus an AI call would second-guess it.
-                if needs_review and season and not held_only_for_script:
+                if needs_review and season is not None and not held_only_for_script:
                     existing_transcript = match.get("transcript") if match else None
                     enriched = await self._maybe_add_llm_suggestion(
                         file_path=file_path,
@@ -580,7 +580,7 @@ class EpisodeCurator:
                 # No match found - fall back to filename, preserving stats if available
                 details = match.get("match_details") if match else None
                 fallback = self._fallback_result(file_path, match_details=details)
-                if season:
+                if season is not None:
                     existing_transcript = match.get("transcript") if match else None
                     enriched = await self._maybe_add_llm_suggestion(
                         file_path=file_path,

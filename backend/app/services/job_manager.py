@@ -2942,7 +2942,7 @@ class JobManager:
                 result = organize_tv_extras(
                     current,
                     show,
-                    season or 1,
+                    season if season is not None else 1,
                     library_path=library_tv_path,
                     disc_number=job.disc_number or 1,
                     title_index=title.title_index,
