@@ -104,6 +104,12 @@ All notable changes to Engram will be documented in this file.
 
 ### Fixed
 
+- Identifying a disc no longer lets a same-name show with no such season slip by unnoticed.
+  In the identify dialog, a TV show that TMDB lists without the disc's season is marked
+  "no Season 3" (or "no specials") in the TMDB search results and the "Did you mean?"
+  list, and picking one shows a warning naming the seasons it does have. A Season 3 disc of
+  Battlestar Galactica (2004) could be filed under the one-season 2003 miniseries.
+
 - Season 0 (specials, where TMDB files some shows' miniseries) can be chosen and matched.
   The season pickers started at 1, Wrong title read 0 as "all seasons", and several steps
   treated season 0 as no season at all: the subtitle download fetched every season, matching
