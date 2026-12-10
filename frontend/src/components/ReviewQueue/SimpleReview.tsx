@@ -22,6 +22,7 @@ import {
 } from './simpleReviewLogic';
 import type { RosterEpisode } from './types';
 import { confidenceColor, formatDuration, formatSize, titleDisplayName, type TitleAction } from './utils';
+import { ActivityLabel } from './ActivityLabel';
 
 const truncate: CSSProperties = {
     overflow: 'hidden',
@@ -394,7 +395,12 @@ export function SimpleReview({
                                     )}
                                 </div>
                             </div>
-                            {isMatching ? (
+                            {title.activity ? (
+                                // Whole-file transcription or the AI request: say which, and how far.
+                                <SvBadge size="sm" tone={sv.cyan}>
+                                    <IcoRetry size={10} className="animate-spin" /> <ActivityLabel activity={title.activity} />
+                                </SvBadge>
+                            ) : isMatching ? (
                                 <SvBadge size="sm" tone={sv.cyan}>
                                     <IcoRetry size={10} className="animate-spin" /> matching…
                                 </SvBadge>

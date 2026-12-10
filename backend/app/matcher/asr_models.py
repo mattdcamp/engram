@@ -442,7 +442,19 @@ class FasterWhisperModel(ASRModel):
             segment_list = []
             full_text_parts = []
 
+            # Whole-file transcriptions for a title report how far they have got
+            # (None otherwise). Segment times are on the original audio's clock,
+            # so they compare with info.duration even when VAD drops silence.
+            from app.core.title_activity import transcription_progress_reporter
+
+            report_progress = transcription_progress_reporter()
+            audio_duration = getattr(info, "duration", None)
+            if report_progress:
+                report_progress(0.0, audio_duration)
+
             for segment in segments:
+                if report_progress:
+                    report_progress(segment.end, audio_duration)
                 segment_list.append(
                     {
                         "start": segment.start,

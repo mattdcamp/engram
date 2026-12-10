@@ -733,6 +733,9 @@ class EpisodeCurator:
         if not transcript:
             return None
 
+        from app.core.title_activity import report_idle, report_phase
+
+        report_phase("asking_ai")
         try:
             suggestion = await match_episode_via_llm(
                 transcript=transcript,
@@ -753,6 +756,8 @@ class EpisodeCurator:
         except Exception as e:
             logger.warning(f"LLM fallback raised: {e}", exc_info=True)
             return None
+        finally:
+            report_idle()
 
         if not suggestion:
             return None

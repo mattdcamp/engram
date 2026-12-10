@@ -6,6 +6,14 @@ All notable changes to Engram will be documented in this file.
 
 ### Added
 
+- The review page shows the progress of a track's whole-file transcription and AI
+  request. The **Try AI match** button and the track's row say which step is running,
+  with a clock: "Preparing audio · 0:12", "Transcribing 37% · 1:42" (a live percentage
+  of the audio transcribed), then "Asking AI · 0:08". Matching's whole-file fallback
+  shows the same on the track's row instead of a bare "matching…". The steps are sent
+  live over the WebSocket and included in the track list, so a reloaded page shows a
+  check that is still running, and its AI button stays busy until it finishes.
+
 - **Episodes on disc** picks the first and last episode from the season's episode list, by
   number and name, instead of plain number boxes. Before you pick, they show the season's
   first and last episode, with a line giving the season's range. Episodes you already have

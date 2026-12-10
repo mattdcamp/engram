@@ -11,6 +11,7 @@ import type { Candidate, CoverageEntry } from './coverage';
 import type { LLMSuggestion, RosterEpisode } from './types';
 import type { LLMFeedback } from './llmFeedback';
 import { PriorRipLine } from './PriorRipLine';
+import { ActivityLabel } from './ActivityLabel';
 import { LanguageBadges } from '../../app/components/LanguageBadges';
 import {
     confidenceColor,
@@ -119,6 +120,10 @@ export function Inspector({
     // message). The parent flag clears the instant the fire-and-forget POST returns,
     // so the title state is what keeps the spinner up while matching actually runs.
     const isMatching = title.state === 'matching' || isRematching;
+    // The AI check's transcription and AI request, live from the server. It is
+    // also known after a reload, when this page's own request is gone.
+    const aiCheckActivity = title.activity?.source === 'ai_check' ? title.activity : null;
+    const aiCheckRunning = isLlmMatching || aiCheckActivity !== null;
 
     // The set of episode codes held by OTHER titles → conflict source. Derived
     // from live selections (not the roster) so collisions surface even when the
@@ -324,7 +329,7 @@ export function Inspector({
                                 tone="cyan"
                                 size="sm"
                                 onClick={() => onAcceptLLMSuggestion(title.id, llmSuggestion.episode)}
-                                disabled={isLlmMatching}
+                                disabled={aiCheckRunning}
                             >
                                 Accept AI suggestion
                             </SvActionButton>
@@ -555,7 +560,7 @@ export function Inspector({
                                 tone="cyan"
                                 size="sm"
                                 onClick={() => onTryLLMMatch(title.id, Boolean(llmSuggestion))}
-                                disabled={isLlmMatching || !aiProviderConfigured}
+                                disabled={aiCheckRunning || !aiProviderConfigured}
                                 title={
                                     aiProviderConfigured
                                         ? llmSuggestion
@@ -564,9 +569,10 @@ export function Inspector({
                                         : 'No AI API key is set. Add one in Settings, then use Test Connection.'
                                 }
                             >
-                                {isLlmMatching ? (
+                                {aiCheckRunning ? (
                                     <>
-                                        <IcoRetry size={11} className="animate-spin" /> Matching…
+                                        <IcoRetry size={11} className="animate-spin" />{' '}
+                                        {aiCheckActivity ? <ActivityLabel activity={aiCheckActivity} /> : 'Matching…'}
                                     </>
                                 ) : (
                                     llmSuggestion ? 'Try AI again' : 'Try AI match'

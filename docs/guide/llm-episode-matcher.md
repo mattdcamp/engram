@@ -13,6 +13,14 @@ An opt-in fallback for TV episode identification. When Engram's primary audio-fi
 
 **On demand**, via the **Try AI match** button on any title in the review queue.
 
+The button first transcribes the whole track, which can take a few minutes,
+then sends the transcript to the AI. While it works, the button and the track's
+row say which step is running and for how long: **Preparing audio · 0:12**,
+then **Transcribing 37% · 1:42**, then **Asking AI · 0:08**. A track that was
+transcribed before skips straight to the AI step. The check keeps running if
+you reload or leave the page, and a reloaded page shows its progress again.
+Matching's own whole-file fallback shows the same steps on the track's row.
+
 After a suggestion is saved, the button changes to **Try AI again**. Use it after
 changing your provider or model in Settings to request a fresh suggestion. The
 card shows the model requested for the saved suggestion. If the new attempt fails

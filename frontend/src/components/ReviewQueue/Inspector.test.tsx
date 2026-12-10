@@ -84,6 +84,38 @@ describe('Inspector — AI match feedback', () => {
         expect(btn).toBeDisabled();
     });
 
+    it('shows the transcription progress on the button while the AI check runs', () => {
+        renderInspector({
+            isLlmMatching: true,
+            title: makeTitle({
+                activity: { phase: 'transcribing', percent: 37, phase_elapsed_seconds: 102, source: 'ai_check' },
+            }),
+        });
+        const btn = screen.getByRole('button', { name: /transcribing 37% · 1:42/i });
+        expect(btn).toBeDisabled();
+    });
+
+    it('stays busy after a reload, when only the server knows the AI check is running', () => {
+        renderInspector({
+            isLlmMatching: false,
+            title: makeTitle({
+                activity: { phase: 'asking_ai', percent: null, phase_elapsed_seconds: 8, source: 'ai_check' },
+            }),
+        });
+        expect(screen.getByRole('button', { name: /asking ai · 0:08/i })).toBeDisabled();
+        expect(screen.queryByRole('button', { name: /try ai/i })).not.toBeInTheDocument();
+    });
+
+    it("leaves the AI button alone while matching's own fallback transcribes", () => {
+        renderInspector({
+            isLlmMatching: false,
+            title: makeTitle({
+                activity: { phase: 'transcribing', percent: 12, phase_elapsed_seconds: 30, source: 'matching' },
+            }),
+        });
+        expect(screen.getByRole('button', { name: /try ai match/i })).toBeEnabled();
+    });
+
     it('shows the default Try AI match label when idle', () => {
         renderInspector({ isLlmMatching: false });
         expect(screen.getByRole('button', { name: /try ai match/i })).toBeInTheDocument();

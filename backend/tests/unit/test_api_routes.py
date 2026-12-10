@@ -217,6 +217,31 @@ class TestJobEndpoints:
         assert len(titles) == 3
         assert titles[0]["title_index"] == 0
         assert titles[0]["state"] == "pending"
+        assert titles[0]["activity"] is None
+
+    async def test_get_job_titles_includes_running_step(self, client, monkeypatch):
+        """A reloaded review page picks up a transcription or AI step in progress."""
+        import app.api.routes as routes
+
+        job = await _seed_job()
+        seeded = await _seed_titles(job.id, count=2)
+        busy = seeded[1].id
+        step = {
+            "phase": "transcribing",
+            "percent": 37,
+            "phase_elapsed_seconds": 12.0,
+            "source": "ai_check",
+        }
+        monkeypatch.setattr(
+            routes,
+            "title_activity_snapshot",
+            lambda job_id, title_id: step if (job_id, title_id) == (job.id, busy) else None,
+        )
+
+        titles = (await client.get(f"/api/jobs/{job.id}/titles")).json()
+        by_id = {t["id"]: t for t in titles}
+        assert by_id[seeded[0].id]["activity"] is None
+        assert by_id[busy]["activity"] == step
 
     async def test_start_job_not_found(self, client):
         response = await client.post("/api/jobs/999/start")
