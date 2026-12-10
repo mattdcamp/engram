@@ -388,6 +388,13 @@ clip of their own, that language's title). Engram gives a verdict only when ther
 three or more versions of one length that share the film's clips, exactly one of them
 plays only clips of its own, and every other one shares a replacement clip.
 
+Some discs give every language its own text clips and also vary a second clip, such as
+two end-credit clips each used by several languages. Then every version shares a clip
+with another and none is the odd one out. In that case the original is the one version
+that plays its clips in the order they sit on the disc, because a disc is authored with
+the film's clips in order and the localized replacements after them. If no version, or
+more than one, plays in order, there is no verdict.
+
 With **Rip only the original version of a film** on (Settings, under Naming & extras),
 the alternates are skipped **before ripping** and stay on the dashboard card as
 "Alternate version of title N, likely localized", ready to **UN-SKIP**. When TheDiscDB
