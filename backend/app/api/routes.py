@@ -68,6 +68,8 @@ from app.core.security import (
     sanitize_log_value,
     sanitize_playlist_field,
 )
+from app.core.title_activity import snapshot as title_activity_snapshot
+from app.core.title_activity import title_activity_target
 from app.core.updater import UpdateError, UpdateStatus, update_checker
 from app.database import get_session
 from app.matcher import tvdb_client
@@ -239,6 +241,10 @@ class TitleResponse(BaseModel):
     # Only the titles endpoint fills it in.
     version_role: Literal["original", "alternate"] | None = None
     alternate_of: int | None = None
+    # The slow step running on the title right now (whole-file transcription or
+    # the AI request), from app.core.title_activity; None when idle. Only the
+    # titles endpoint fills it in.
+    activity: dict | None = None
 
     model_config = {"from_attributes": True}
 
@@ -813,6 +819,7 @@ async def get_job_titles(
     responses = []
     for title in titles:
         response = TitleResponse.model_validate(title)
+        response.activity = title_activity_snapshot(job.id, title.id)
         if title.title_index in alternates:
             response.version_role = "alternate"
             response.alternate_of = alternates[title.title_index]
@@ -5428,6 +5435,7 @@ async def _run_llm_match_for_title(*, title: "DiscTitle", job: "DiscJob") -> LLM
     from app.core.disc_episodes import disc_episodes_context, job_disc_episodes
     from app.core.episode_namespace import namespace_context
     from app.core.match_language import match_language_context
+    from app.core.title_activity import report_idle, report_phase
 
     # The candidate episode list comes from season_episodes, so binding the job's
     # namespace offers (and answers in) TVDB numbering for a TVDB job. The disc's
@@ -5441,6 +5449,7 @@ async def _run_llm_match_for_title(*, title: "DiscTitle", job: "DiscJob") -> LLM
         if not transcript:
             return LLMMatchOutcome.failed("transcription_failed")
 
+        report_phase("asking_ai")
         try:
             suggestion = await match_episode_via_llm(
                 transcript=transcript,
@@ -5466,6 +5475,8 @@ async def _run_llm_match_for_title(*, title: "DiscTitle", job: "DiscJob") -> LLM
                 exc_info=True,
             )
             return LLMMatchOutcome.failed("llm_error", detail=e.code, message=str(e))
+        finally:
+            report_idle()
 
     if not suggestion:
         return LLMMatchOutcome.failed("no_match")
@@ -5557,7 +5568,9 @@ async def _match_and_persist_llm_suggestion(
     # job/title are detached models with loaded scalar columns; inference must
     # not access lazy-loaded relationships after this session has closed.
     try:
-        outcome = await _run_llm_match_for_title(title=title, job=job)
+        # The Inspector and track list show the transcription and AI steps live.
+        with title_activity_target(job_id, title_id, "ai_check"):
+            outcome = await _run_llm_match_for_title(title=title, job=job)
     except Exception:
         logger.exception("LLM match endpoint failed for title %s", sanitize_log_value(title_id))
         return JSONResponse(

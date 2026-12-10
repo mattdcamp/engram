@@ -362,6 +362,13 @@ function ReviewQueue() {
                 void refreshJobRef.current();
                 return;
             }
+            // A track's whole-file transcription or AI request, live.
+            if (msg.type === 'title_activity' && msg.job_id === numericJobId) {
+                setTitles((prev) =>
+                    prev.map((t) => (t.id === msg.title_id ? { ...t, activity: msg.activity } : t)),
+                );
+                return;
+            }
             if (msg.type !== 'title_update' || msg.job_id !== numericJobId) return;
             setTitles((prev) =>
                 prev.map((t) =>

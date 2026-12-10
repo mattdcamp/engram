@@ -147,6 +147,29 @@ export interface DiscTitle {
     version_role?: 'original' | 'alternate' | null;
     /** With version_role 'alternate': the original's title index. */
     alternate_of?: number | null;
+    /** The slow step running on the track right now, or null when idle. */
+    activity?: TitleActivity | null;
+}
+
+/**
+ * A track's slow step in progress: transcribing the whole file, then the AI
+ * request. Sent by the titles endpoint and live as `title_activity` messages.
+ */
+export interface TitleActivity {
+    phase: 'preparing' | 'transcribing' | 'asking_ai';
+    /** Whole percent of the audio transcribed; null when the length is unknown or outside transcribing. */
+    percent: number | null;
+    /** Seconds the phase had been running when the server sent this. */
+    phase_elapsed_seconds: number;
+    /** What started it: the AI match button, or matching's whole-file fallback. */
+    source: 'ai_check' | 'matching';
+}
+
+export interface TitleActivityUpdate {
+    type: 'title_activity';
+    job_id: number;
+    title_id: number;
+    activity: TitleActivity | null;
 }
 
 export interface DriveEvent {
@@ -323,6 +346,7 @@ export type WebSocketMessage =
     | DriveEvent
     | JobUpdate
     | TitleUpdate
+    | TitleActivityUpdate
     | SubtitleEvent
     | BackupProgressMessage
     | TitlesDiscovered

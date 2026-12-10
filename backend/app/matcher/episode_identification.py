@@ -1918,7 +1918,16 @@ class EpisodeMatcher:
         Returns None when extraction or transcription fails, or when the
         returned text has fewer than 50 characters (matches the existing
         _match_full_file guard).
+
+        When a title is bound (``app.core.title_activity``), it shows as
+        "preparing" and then "transcribing" with a percentage while this runs.
         """
+        from app.core.title_activity import full_file_transcription
+
+        with full_file_transcription():
+            return self._transcribe_full(video_file)
+
+    def _transcribe_full(self, video_file) -> str | None:
         try:
             duration = get_video_duration(str(video_file))
         except Exception as e:

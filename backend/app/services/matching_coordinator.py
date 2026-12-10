@@ -2314,11 +2314,16 @@ class MatchingCoordinator:
                     min_vote_count=min_vote_count,
                     tmdb_id=job.tmdb_id,
                 )
+                from app.core.title_activity import title_activity_target
+
                 try:
-                    if match_ceiling and match_ceiling > 0:
-                        result = await asyncio.wait_for(_match_coro, timeout=match_ceiling)
-                    else:
-                        result = await _match_coro
+                    # A whole-file fallback (and its AI step) shows its progress live
+                    # on the track. Bound before wait_for so its task inherits it.
+                    with title_activity_target(job_id, title_id, "matching"):
+                        if match_ceiling and match_ceiling > 0:
+                            result = await asyncio.wait_for(_match_coro, timeout=match_ceiling)
+                        else:
+                            result = await _match_coro
                 except TimeoutError:
                     logger.warning(
                         f"[MATCH] Title {title_id} (Job {job_id}): match timed out after "

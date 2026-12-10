@@ -126,6 +126,8 @@ When [AI-Powered Episode Matching](llm-episode-matcher.md) is enabled and a titl
 
 Even when the auto-fallback hasn't run, you can click **Try AI match** on any title in review to trigger the LLM matcher on demand.
 
+The AI check transcribes the whole track before asking the AI, so it takes a few minutes. While it runs, the button and the track's row show the step and a clock, such as **Transcribing 37% · 1:42** or **Asking AI · 0:08**. A track whose matching falls back to transcribing the whole file shows the same instead of a bare **matching…**. Reloading the page does not stop the check, and the progress comes back with the page.
+
 ## Error Handling
 
 If the review submission fails (network error, backend unavailable), an error banner appears at the top of the review page with the specific error message. You can retry without losing your selections -- all state is maintained locally until a successful submission.

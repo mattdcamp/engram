@@ -10,6 +10,7 @@ import {
     parseMatchDetails,
     titleDisplayName,
 } from './utils';
+import { ActivityLabel } from './ActivityLabel';
 
 const truncate: CSSProperties = {
     overflow: 'hidden',
@@ -209,7 +210,12 @@ export function TitleList({
                                     save failed
                                 </SvBadge>
                             )}
-                            {isMatching ? (
+                            {title.activity ? (
+                                // Whole-file transcription or the AI request: say which, and how far.
+                                <SvBadge size="sm" tone={sv.cyan}>
+                                    <IcoRetry size={10} className="animate-spin" /> <ActivityLabel activity={title.activity} />
+                                </SvBadge>
+                            ) : isMatching ? (
                                 <SvBadge size="sm" tone={sv.cyan}>
                                     <IcoRetry size={10} className="animate-spin" /> matching…
                                 </SvBadge>
