@@ -2,6 +2,7 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { IcoMovie, IcoTv, IcoSearch, IcoRetry } from '../app/components/icons';
 import { SvLabel, sv } from '../app/components/synapse';
+import { missingSeasonNote, seasonFromText, seasonsSummary, useShowSeasons } from '../utils/showSeasons';
 
 export interface TmdbResult {
     tmdb_id: number;
@@ -57,6 +58,20 @@ export default function IdentityFields({
     const [isSearching, setIsSearching] = useState(false);
     const titleInputRef = useRef<HTMLInputElement>(null);
     const searchTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+    // Flag TV shows that have no season the form names, so a same-name show
+    // (a one-season miniseries for a "Season 3" disc) isn't picked by mistake.
+    const targetSeason = contentType === 'tv' && !allSeasons ? seasonFromText(season) : null;
+    const showSeasons = useShowSeasons(
+        targetSeason == null
+            ? []
+            : [
+                  ...searchResults.filter((r) => r.type === 'tv').map((r) => r.tmdb_id),
+                  ...(tmdbId != null ? [tmdbId] : []),
+              ],
+    );
+    const selectedSeasons = tmdbId != null ? showSeasons[tmdbId] : undefined;
+    const selectedNote = missingSeasonNote(selectedSeasons, targetSeason);
 
     useEffect(() => {
         if (autoFocus) titleInputRef.current?.focus();
@@ -254,6 +269,21 @@ export default function IdentityFields({
                                                     {result.year}
                                                 </span>
                                             )}
+                                            {result.type === 'tv' &&
+                                                missingSeasonNote(showSeasons[result.tmdb_id], targetSeason) && (
+                                                    <span
+                                                        data-testid="tmdb-result-no-season"
+                                                        style={{
+                                                            fontFamily: sv.mono,
+                                                            fontSize: 10,
+                                                            color: sv.yellow,
+                                                            border: `1px solid ${sv.yellow}4d`,
+                                                            padding: '1px 6px',
+                                                        }}
+                                                    >
+                                                        {missingSeasonNote(showSeasons[result.tmdb_id], targetSeason)}
+                                                    </span>
+                                                )}
                                         </div>
                                     </div>
                                 </button>
@@ -300,6 +330,16 @@ export default function IdentityFields({
                     >
                         Selected → {title}
                         {selectedYear ? ` (${selectedYear})` : ''} · TMDB #{tmdbId}
+                    </span>
+                )}
+                {tmdbId != null && selectedNote && selectedSeasons && (
+                    <span
+                        role="status"
+                        data-testid="identity-season-warning"
+                        style={{ fontFamily: sv.mono, fontSize: 11, color: sv.yellow, lineHeight: 1.5 }}
+                    >
+                        TMDB lists {selectedNote} for this show (it has{' '}
+                        {seasonsSummary(selectedSeasons)}). Check it&apos;s the right one.
                     </span>
                 )}
             </div>

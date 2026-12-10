@@ -4,6 +4,7 @@ import { IcoDisc, IcoTv, IcoRetry } from '../app/components/icons';
 import type { Job, SeasonAnswer } from '../types';
 import { SvPanel, SvLabel, sv } from '../app/components/synapse';
 import IdentityFields, { type IdentityValue } from './IdentityFields';
+import { missingSeasonNote, useShowSeasons } from '../utils/showSeasons';
 
 /** A same-name TMDB candidate persisted on the job at identify time. */
 interface Candidate {
@@ -53,6 +54,13 @@ export default function ReIdentifyModal({ job, onSubmit, onCancel }: ReIdentifyM
 
     const candidateLabel = (c: Candidate) =>
         `${c.name}${c.year ? ` (${c.year})` : ''} · #${c.tmdb_id}`;
+
+    // A quick-pick keeps the disc's season, so flag a twin that has no such
+    // season (a one-season miniseries offered for a "Season 3" disc).
+    const pickSeason = job.content_type === 'tv' ? (job.detected_season ?? null) : null;
+    const candidateSeasons = useShowSeasons(
+        pickSeason != null && candidates.length >= 2 ? candidates.map((c) => c.tmdb_id) : [],
+    );
 
     const selectCandidate = (c: Candidate) => {
         // Reuse the disc's detected content type (collisions are TV today, but
@@ -288,6 +296,21 @@ export default function ReIdentifyModal({ job, onSubmit, onCancel }: ReIdentifyM
                                             >
                                                 {candidateLabel(cand)}
                                             </span>
+                                            {missingSeasonNote(candidateSeasons[cand.tmdb_id], pickSeason) && (
+                                                <span
+                                                    data-testid="candidate-no-season"
+                                                    style={{
+                                                        fontFamily: sv.mono,
+                                                        fontSize: 10,
+                                                        color: sv.yellow,
+                                                        border: `1px solid ${sv.yellow}4d`,
+                                                        padding: '1px 6px',
+                                                        flexShrink: 0,
+                                                    }}
+                                                >
+                                                    {missingSeasonNote(candidateSeasons[cand.tmdb_id], pickSeason)}
+                                                </span>
+                                            )}
                                         </button>
                                     ))}
                                 </div>

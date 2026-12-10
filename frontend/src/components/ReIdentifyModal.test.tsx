@@ -1,8 +1,9 @@
 import '@testing-library/jest-dom';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ReIdentifyModal from './ReIdentifyModal';
+import { resetShowSeasonsCache } from '../utils/showSeasons';
 import type { Job } from '../types';
 
 /** Build a minimal valid Job, overriding only the fields a test cares about. */
@@ -262,5 +263,93 @@ describe('ReIdentifyModal season answer (#874)', () => {
         await user.click(screen.getByTestId('reidentify-submit'));
 
         expect(onSubmit).toHaveBeenCalledWith('Inception', 'movie', undefined, undefined);
+    });
+});
+
+describe('ReIdentifyModal flags shows without the disc season', () => {
+    const BSG_CANDIDATES = JSON.stringify([
+        { tmdb_id: 1972, name: 'Battlestar Galactica', year: '2004' },
+        { tmdb_id: 71365, name: 'Battlestar Galactica', year: '2003' },
+    ]);
+    const SEASONS: Record<number, number[]> = { 1972: [0, 1, 2, 3, 4], 71365: [0, 1] };
+
+    /** Seasons per show id; the TMDB search returns the two BSG shows. */
+    function stubTmdb() {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn((url: string) => {
+                const m = String(url).match(/\/api\/tmdb\/tv\/(\d+)\/seasons/);
+                if (m) {
+                    return Promise.resolve({
+                        ok: true,
+                        json: async () => ({ tmdb_id: Number(m[1]), season_numbers: SEASONS[Number(m[1])] ?? null }),
+                    });
+                }
+                return Promise.resolve({
+                    ok: true,
+                    json: async () => ({
+                        results: [
+                            { tmdb_id: 1972, name: 'Battlestar Galactica', type: 'tv', year: '2004', poster_path: null, popularity: 75 },
+                            { tmdb_id: 71365, name: 'Battlestar Galactica', type: 'tv', year: '2003', poster_path: null, popularity: 11 },
+                        ],
+                    }),
+                });
+            }),
+        );
+    }
+
+    beforeEach(() => {
+        resetShowSeasonsCache();
+        stubTmdb();
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('marks the quick-pick twin that has no such season', async () => {
+        render(
+            <ReIdentifyModal
+                job={makeJob({ detected_title: 'Battlestar Galactica', detected_season: 3, candidates_json: BSG_CANDIDATES })}
+                onSubmit={vi.fn()}
+                onCancel={vi.fn()}
+            />,
+        );
+        const flags = await screen.findAllByTestId('candidate-no-season');
+        expect(flags).toHaveLength(1);
+        expect(flags[0]).toHaveTextContent('no Season 3');
+        expect(flags[0].closest('button')).toHaveTextContent('#71365');
+    });
+
+    it('marks a search result without the season and warns when it is selected', async () => {
+        const user = userEvent.setup();
+        render(
+            <ReIdentifyModal
+                job={makeJob({ detected_title: 'Battlestar Galactica', detected_season: 3 })}
+                onSubmit={vi.fn()}
+                onCancel={vi.fn()}
+            />,
+        );
+        await user.type(screen.getByPlaceholderText(/search for correct title/i), 'battlestar');
+        const flag = await screen.findByTestId('tmdb-result-no-season', {}, { timeout: 2000 });
+        expect(flag).toHaveTextContent('no Season 3');
+        expect(screen.getAllByTestId('tmdb-result-no-season')).toHaveLength(1);
+
+        await user.click(flag.closest('button')!);
+        expect(await screen.findByTestId('identity-season-warning')).toHaveTextContent(
+            'TMDB lists no Season 3 for this show (it has only Season 1).',
+        );
+    });
+
+    it('says nothing when the show has the season', async () => {
+        const user = userEvent.setup();
+        render(
+            <ReIdentifyModal
+                job={makeJob({ detected_title: 'Battlestar Galactica', detected_season: 1 })}
+                onSubmit={vi.fn()}
+                onCancel={vi.fn()}
+            />,
+        );
+        await user.type(screen.getByPlaceholderText(/search for correct title/i), 'battlestar');
+        await screen.findByRole('button', { name: /2003/ }, { timeout: 2000 });
+        await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/tmdb/tv/71365/seasons'));
+        expect(screen.queryByTestId('tmdb-result-no-season')).not.toBeInTheDocument();
     });
 });

@@ -2100,6 +2100,30 @@ async def tmdb_search(query: str = Query(..., min_length=1)) -> dict:
     return {"results": results[:10]}
 
 
+@router.get("/tmdb/tv/{tmdb_id}/seasons")
+async def tmdb_show_seasons(tmdb_id: int) -> dict:
+    """The season numbers TMDB lists for a show (0 is specials).
+
+    Lets the identify dialog flag a show that has no season the disc names, such
+    as a one-season miniseries offered for a "Season 3" disc of the same-name
+    series. ``season_numbers`` is null when TMDB can't be reached; the details
+    come from the shared show-details cache.
+    """
+    from app.matcher.tmdb_client import fetch_show_details
+
+    details = await asyncio.to_thread(fetch_show_details, tmdb_id)
+    if not details:
+        return {"tmdb_id": tmdb_id, "season_numbers": None}
+    numbers = sorted(
+        {
+            s["season_number"]
+            for s in details.get("seasons") or []
+            if isinstance(s, dict) and isinstance(s.get("season_number"), int)
+        }
+    )
+    return {"tmdb_id": tmdb_id, "season_numbers": numbers}
+
+
 @router.post("/jobs/{job_id}/retry-subtitles")
 async def retry_subtitle_download(
     job: DiscJob = Depends(get_job_or_404),

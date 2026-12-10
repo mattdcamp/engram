@@ -353,3 +353,22 @@ async def test_tmdb_search_returns_results(client):
     assert data["results"][0]["type"] == "tv"
     assert data["results"][1]["name"] == "Thunderbird"
     assert data["results"][1]["type"] == "movie"
+
+
+async def test_tmdb_show_seasons_lists_season_numbers(client):
+    """The identify dialog flags a same-name show lacking the disc's season."""
+    details = {"seasons": [{"season_number": 1}, {"season_number": 0}, {"name": "odd"}]}
+    with patch("app.matcher.tmdb_client.fetch_show_details", return_value=details) as fetch:
+        response = await client.get("/api/tmdb/tv/71365/seasons")
+
+    assert response.status_code == 200
+    assert response.json() == {"tmdb_id": 71365, "season_numbers": [0, 1]}
+    fetch.assert_called_once_with(71365)
+
+
+async def test_tmdb_show_seasons_is_null_when_tmdb_unreachable(client):
+    with patch("app.matcher.tmdb_client.fetch_show_details", return_value=None):
+        response = await client.get("/api/tmdb/tv/1972/seasons")
+
+    assert response.status_code == 200
+    assert response.json() == {"tmdb_id": 1972, "season_numbers": None}
