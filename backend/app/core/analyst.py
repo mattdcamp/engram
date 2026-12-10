@@ -353,6 +353,11 @@ _VERSION_SHARED_CORE_SHARE = 1 / 3
 _VERSION_MIN_DISTINCT = 3
 
 
+def _plays_in_order(clips: tuple[int, ...]) -> bool:
+    """Whether every clip comes after the one before it on the disc."""
+    return all(later > earlier for earlier, later in zip(clips, clips[1:], strict=False))
+
+
 def find_alternate_versions(
     titles: list,
     *,
@@ -371,9 +376,16 @@ def find_alternate_versions(
     usually one clip of their own (that language's title). So the original is
     the odd one out: the only version whose own clips no other version plays.
 
+    Some discs give every language its own text clips and vary a second thing
+    as well (two end-credit clips, each used by several languages), so every
+    version shares a clip with another and none is the odd one out. Then the
+    original is the only version that plays its clips in the order they are on
+    the disc: the film is authored in order and the replacements come after it.
+
     A verdict needs at least three distinct versions of one length that share a
     core of clips, exactly one of them playing only clips of its own, and every
-    other one sharing a replacement clip with another version. Anything else
+    other one sharing a replacement clip with another version (or, when every
+    version shares one, exactly one playing in disc order). Anything else
     (two versions, episodes that share no clips, an unclear pattern) gives no
     verdict. Listings with the same clip sequence (the bare-clip duplicates of
     :func:`find_duplicate_titles`) count as one version and share its role.
@@ -428,6 +440,15 @@ def find_alternate_versions(
                 originals.append(clips)
             else:
                 clear = False  # nothing of its own at all: no pattern to read
+        if clear and not originals:
+            # Every version shares a replacement clip with another one, so none
+            # is the odd one out. That happens when each language has its own
+            # text clips and the versions also vary on a second axis (two end-
+            # credit clips, each used by several languages). Fall back to play
+            # order: a disc is authored with the film's clips in order and the
+            # localized replacements after them, so the original is the one
+            # version that never jumps back to an earlier clip.
+            originals = [clips for clips in versions if _plays_in_order(clips)]
         if not clear or len(originals) != 1:
             continue
 

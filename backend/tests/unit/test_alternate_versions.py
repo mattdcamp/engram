@@ -102,6 +102,52 @@ def test_no_verdict_when_two_versions_both_stand_alone():
     assert find_alternate_versions(titles) == {}
 
 
+# Scanned from the Rogue One 4K disc: four languages, each with its own
+# title-card clips, crossed with two end-credit clips (94 and 120), so every
+# version shares a clip with another and none is the odd one out.
+_ROGUE_ONE = [
+    (0, "00802.mpls", "84,56,57,85,60,86,62,87,64,88,66,89,68,90,70,91,72,92,74,94,119"),
+    (1, "00805.mpls", "55,56,57,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,120,119"),
+    (2, "00807.mpls", "84,56,57,85,60,86,62,87,64,88,66,89,68,90,70,91,72,92,74,120,119"),
+    (3, "00806.mpls", "75,56,57,76,60,77,62,78,64,79,66,80,68,81,70,82,72,83,74,120,119"),
+    (4, "00803.mpls", "93,56,58,95,60,96,62,97,64,98,66,99,68,100,70,101,72,102,74,120,119"),
+    (5, "00801.mpls", "75,56,57,76,60,77,62,78,64,79,66,80,68,81,70,82,72,83,74,94,119"),
+    (6, "00800.mpls", "55,56,57,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,94,119"),
+]
+
+
+def test_when_none_stands_alone_the_original_plays_in_disc_order():
+    titles = [_t(i, src, clips, duration=8037) for i, src, clips in _ROGUE_ONE]
+    assert find_alternate_versions(titles) == {0: 6, 1: 6, 2: 6, 3: 6, 4: 6, 5: 6}
+
+
+def test_play_order_gives_no_verdict_when_no_version_plays_in_order():
+    # The same disc without 00800: 00805 jumps back from 120 to 119.
+    titles = [_t(i, src, clips, duration=8037) for i, src, clips in _ROGUE_ONE if i != 6]
+    assert find_alternate_versions(titles) == {}
+
+
+def test_play_order_gives_no_verdict_when_two_versions_play_in_order():
+    titles = [
+        _t(0, "00800.mpls", "1,10,20,11,30,99"),
+        _t(1, "00801.mpls", "1,12,20,13,30,98"),
+        _t(2, "00802.mpls", "1,10,20,11,30,98"),
+        _t(3, "00803.mpls", "1,12,20,13,30,99"),
+        _t(4, "00804.mpls", "1,40,20,41,30,99"),
+    ]
+    # Every version shares a clip with another; none plays strictly in order.
+    assert find_alternate_versions(titles) == {}
+    in_order = [
+        _t(0, "00800.mpls", "1,10,20,21,30,99"),
+        _t(1, "00801.mpls", "1,12,20,22,30,98"),
+        _t(2, "00802.mpls", "1,10,20,21,30,98"),
+        _t(3, "00803.mpls", "1,12,20,22,30,99"),
+        _t(4, "00804.mpls", "1,40,20,11,30,99"),
+    ]
+    # 00800 and 00801 both play in order: no way to tell which is the original.
+    assert find_alternate_versions(in_order) == {}
+
+
 # --- The titles API reports each track's role -------------------------------
 
 

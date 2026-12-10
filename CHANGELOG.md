@@ -104,6 +104,13 @@ All notable changes to Engram will be documented in this file.
 
 ### Fixed
 
+- **Rip only the original version of a film** now finds the original on discs where every
+  language has its own title cards and the versions also differ in another clip, such as
+  two end-credit clips shared across languages (the Rogue One 4K disc's seven playlists).
+  None of those versions is the odd one out, so it used to give no verdict and rip all of
+  them. Now the original is the one version that plays its clips in the order they sit on
+  the disc, as long as exactly one does.
+
 - Identifying a disc no longer lets a same-name show with no such season slip by unnoticed.
   In the identify dialog, a TV show that TMDB lists without the disc's season is marked
   "no Season 3" (or "no specials") in the TMDB search results and the "Did you mean?"
