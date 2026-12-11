@@ -178,6 +178,33 @@ def _uncorroborated_review_reason(detected_name: str | None, tmdb_signal) -> str
     )
 
 
+def could_be_half_season_label(label_season: int) -> bool:
+    """Whether a label season could be a half-season box set's "S45" (Season 4.5).
+
+    Only the shape is checked here: two digits ending in 5 (15, 25, ... 95). Whether
+    it really means a half season depends on how many seasons the show has, which
+    :func:`half_season_from_label` decides.
+    """
+    return 15 <= label_season <= 95 and label_season % 10 == 5
+
+
+def half_season_from_label(label_season: int, season_count: int) -> int | None:
+    """The season a half-season label such as "S45" names, or None.
+
+    Box sets that split a season in two label the second half's discs "S45"
+    (Season 4.5), which the label parser reads as season 45. TMDB numbers the
+    half under its whole season (4). Read the label that way only when the show
+    has no season 45 but does have season 4; a show that really has 45 seasons
+    keeps 45.
+    """
+    if season_count <= 0 or label_season <= season_count:
+        return None
+    if not could_be_half_season_label(label_season):
+        return None
+    season = label_season // 10
+    return season if season <= season_count else None
+
+
 def _matches_expected_runtime(duration_seconds: int, expected_runtimes_min: list[int]) -> bool:
     """True if a title duration matches a legitimate expected episode runtime.
 

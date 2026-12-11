@@ -197,6 +197,12 @@ All notable changes to Engram will be documented in this file.
   it. Re-identifying moved it into ripping without restarting the watchdog's clock, so the
   watchdog counted the time spent in review as a stalled rip. A job now gets a fresh clock
   whenever it is found in a different phase from the one its clock was started in.
+### Fixed
+
+- A half-season box set labelled like `BSG_S45_D2` (Season 4.5, Disc 2) is identified as
+  the show's season 4, the season TMDB files those episodes under, instead of season 45.
+  Season 45 does not exist, so the subtitle download found nothing and every track fell
+  back to the slower AI guess. A show that really has a season 45 keeps it.
 
 ## [0.46.2] - 2026-12-05
 
