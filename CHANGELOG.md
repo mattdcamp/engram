@@ -190,6 +190,13 @@ All notable changes to Engram will be documented in this file.
   track always answered "No readable disc in the drive". A disc with no fingerprint is now
   recognised by its volume label, in the drive the job was ripped from. A blank or placeholder
   label (`LOGICAL_VOLUME_ID` and the like) is never taken for the same disc on insert.
+### Fixed
+
+- A disc that waited in review for longer than the ripping timeout (20 minutes by default)
+  no longer fails as "Ripping stalled — no progress after 1200s" seconds after you confirm
+  it. Re-identifying moved it into ripping without restarting the watchdog's clock, so the
+  watchdog counted the time spent in review as a stalled rip. A job now gets a fresh clock
+  whenever it is found in a different phase from the one its clock was started in.
 
 ## [0.46.2] - 2026-12-05
 
