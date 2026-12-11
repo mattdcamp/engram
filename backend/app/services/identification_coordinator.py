@@ -1385,6 +1385,38 @@ class IdentificationCoordinator:
         )
         await self._hand_off_after_identify(job_id, next_state)
 
+    async def _half_season_from_label(
+        self, job_id: int, volume_label: str, label_season: int, tmdb_id: int
+    ) -> int | None:
+        """The whole season a half-season label ("S45" = Season 4.5) names, or None.
+
+        Asks TMDB how many seasons the show has only when the label season has
+        the half-season shape, so ordinary labels cost no extra lookup. Best
+        effort: a failed lookup keeps the label's season.
+        """
+        from app.core.analyst import could_be_half_season_label, half_season_from_label
+
+        if not could_be_half_season_label(label_season):
+            return None
+        try:
+            from app.matcher.tmdb_client import get_number_of_seasons
+
+            count = await asyncio.to_thread(get_number_of_seasons, str(tmdb_id))
+        except Exception as e:  # noqa: BLE001 — best-effort; keep the label's season
+            logger.warning(
+                f"Job {job_id}: season count lookup failed for half-season check: {e}",
+                exc_info=True,
+            )
+            return None
+        season = half_season_from_label(label_season, count or 0)
+        if season is not None:
+            logger.info(
+                f"Job {job_id}: label '{volume_label}' reads as season {label_season}, but the "
+                f"show has {count} season(s); treating it as half-season "
+                f"{label_season // 10}.{label_season % 10} -> season {season}"
+            )
+        return season
+
     async def _resolve_all_season_numbers(
         self, title: str, tmdb_id: int | None = None
     ) -> list[int]:
@@ -2563,8 +2595,13 @@ class IdentificationCoordinator:
         # Expected episode runtimes let the analyst keep a double-length pilot
         # (e.g. DS9 "Emissary") instead of mistaking it for a Play-All concatenation.
         expected_runtimes: list[int] | None = None
+        half_season: int | None = None
         if tmdb_signal and tmdb_signal.tmdb_id and tmdb_signal.content_type == ContentType.TV:
-            season_for_runtimes = label_season or disc_name_season
+            if label_season is not None:
+                half_season = await self._half_season_from_label(
+                    job_id, job.volume_label, label_season, tmdb_signal.tmdb_id
+                )
+            season_for_runtimes = half_season or label_season or disc_name_season
             if season_for_runtimes:
                 from app.matcher.tmdb_client import fetch_season_episode_runtimes
 
@@ -2589,6 +2626,10 @@ class IdentificationCoordinator:
             disc_title=disc_name_title,
             expected_episode_runtimes=expected_runtimes,
         )
+
+        # The analyst parses the label itself, so it still holds the "S45" reading.
+        if half_season is not None and analysis.detected_season == label_season:
+            analysis.detected_season = half_season
 
         # If the disc-name fallback found a season the volume label didn't have, propagate it
         if disc_name_title and disc_name_season and not analysis.detected_season:
