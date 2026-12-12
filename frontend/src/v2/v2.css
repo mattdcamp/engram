@@ -30,6 +30,15 @@
     color-scheme: light dark;
 }
 
+/* The theme setting (Settings, Appearance) holds the page to one scheme. */
+:root[data-theme='light'] {
+    color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+    color-scheme: dark;
+}
+
 body {
     @apply bg-canvas text-ink antialiased;
     /* Figures line up in columns everywhere. */

@@ -67,6 +67,7 @@ function stubServer({ status = 200, detail = '', initial = config } = {}) {
 
 afterEach(() => {
     vi.unstubAllGlobals();
+    delete document.documentElement.dataset.theme;
     requests.length = 0;
 });
 
@@ -198,6 +199,28 @@ describe('v2 Settings', () => {
         openSection('AI');
         expect(await screen.findByRole('combobox', { name: 'AI provider' })).toHaveValue('gemini');
         await waitFor(() => expect(puts('/api/preferences')).toEqual([{ 'settings.last_section': 'ai' }]));
+    });
+
+    it('the theme follows the device until one is chosen, and the choice is saved on the server', async () => {
+        stubServer();
+        await renderSettings();
+        expect(document.documentElement).not.toHaveAttribute('data-theme');
+        openSection('Appearance');
+        expect(await screen.findByRole('radio', { name: /Match the device/ })).toBeChecked();
+
+        fireEvent.click(screen.getByRole('radio', { name: /^Dark/ }));
+        await waitFor(() => expect(document.documentElement).toHaveAttribute('data-theme', 'dark'));
+        await waitFor(() => expect(puts('/api/preferences')).toContainEqual({ 'appearance.theme': 'dark' }));
+        expect(screen.getByRole('radio', { name: /^Dark/ })).toBeChecked();
+
+        fireEvent.click(screen.getByRole('radio', { name: /Match the device/ }));
+        await waitFor(() => expect(document.documentElement).not.toHaveAttribute('data-theme'));
+    });
+
+    it('opens in the stored theme', async () => {
+        stubServer();
+        await renderSettings({ 'appearance.theme': 'light' });
+        await waitFor(() => expect(document.documentElement).toHaveAttribute('data-theme', 'light'));
     });
 
     it('changing the AI provider clears the model and address in the same save', async () => {
