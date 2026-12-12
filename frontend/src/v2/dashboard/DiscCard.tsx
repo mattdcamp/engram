@@ -104,7 +104,8 @@ export function DiscCard({ job, summary }: { job: Job; summary?: DiscSummary }) 
 
     return (
         <li
-            className={`@container rounded-2xl bg-surface p-3 ring-1 sm:p-4 ${phase === 'failed' ? 'ring-bad/40' : 'ring-line/70'}`}
+            id={`job-${job.id}`}
+            className={`@container scroll-mt-20 rounded-2xl bg-surface p-3 ring-1 sm:p-4 ${phase === 'failed' ? 'ring-bad/40' : 'ring-line/70'}`}
             data-phase={phase}
             aria-label={jobName(job)}
         >
