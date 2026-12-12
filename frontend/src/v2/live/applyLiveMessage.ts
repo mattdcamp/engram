@@ -10,17 +10,43 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { deliverLLMMatchResult } from '../../api/client';
 import type { WebSocketMessage } from '../../types';
-import { jobIdOfKey, jobKey, jobsKey, titlesKey, type Job, type Title } from '../api/queries';
+import { jobKey, jobsKey, reviewPlanKey, titlesKey, type Job, type Title } from '../api/queries';
 
-const PATCHED = new Set([jobKey(0)[0]._id, titlesKey(0)[0]._id, jobsKey()[0]._id]);
+/** `job_update` fields that only report progress: nothing derived changes. */
+const PROGRESS_ONLY = new Set(['progress_percent', 'current_speed', 'eta_seconds', 'current_title']);
 
-/** Refetch what is derived from a job (anything keyed on it that isn't patched). */
+/** Fields `job_update` never carries in full (TMDB name, year, id): reload the job when these move. */
+const IDENTITY_FIELDS = ['detected_title', 'content_type', 'detected_season'];
+
+const pendingPlans = new Map<number, ReturnType<typeof setTimeout>>();
+
+/**
+ * Refetch the review plan derived from a job's titles. Only the plan: the
+ * poster and the season roster don't change with a job's progress. A burst of
+ * title updates (a batch being filed) collapses into one refetch.
+ */
 function invalidateDerived(queryClient: QueryClient, jobId: number): void {
-    void queryClient.invalidateQueries({
-        predicate: (query) =>
-            jobIdOfKey(query.queryKey) === jobId &&
-            !PATCHED.has((query.queryKey[0] as { _id?: string })._id ?? ''),
-    });
+    if (pendingPlans.has(jobId)) return;
+    pendingPlans.set(
+        jobId,
+        setTimeout(() => {
+            pendingPlans.delete(jobId);
+            void queryClient.invalidateQueries({ queryKey: reviewPlanKey(jobId) });
+        }, 250),
+    );
+}
+
+function patchJob(queryClient: QueryClient, jobId: number, patch: (job: Job) => Job): boolean {
+    let known = false;
+    queryClient.setQueryData<Job[]>(jobsKey(), (jobs) =>
+        jobs?.map((job) => {
+            if (job.id !== jobId) return job;
+            known = true;
+            return patch(job);
+        }),
+    );
+    queryClient.setQueryData<Job>(jobKey(jobId), (job) => (job ? patch(job) : job));
+    return known;
 }
 
 function patchTitle(
@@ -47,21 +73,45 @@ export function applyLiveMessage(queryClient: QueryClient, message: WebSocketMes
     switch (message.type) {
         case 'job_update': {
             const { type, job_id: jobId, ...fields } = message;
-            const merge = (job: Job): Job => ({ ...job, ...(fields as Partial<Job>) });
-            let known = false;
-            queryClient.setQueryData<Job[]>(jobsKey(), (jobs) =>
-                jobs?.map((job) => {
-                    if (job.id !== jobId) return job;
-                    known = true;
-                    return merge(job);
-                }),
-            );
-            queryClient.setQueryData<Job>(jobKey(jobId), (job) => (job ? merge(job) : job));
-            // A job the list hasn't seen yet (a disc just inserted).
-            if (!known && queryClient.getQueryData(jobsKey())) {
+            // The server sends "" to clear a field; REST reports it as null.
+            const changes = Object.fromEntries(
+                Object.entries(fields).map(([key, value]) => [key, value === '' && key !== 'current_speed' ? null : value]),
+            ) as Partial<Job>;
+            const known = patchJob(queryClient, jobId, (job) => {
+                const merged = { ...job, ...changes };
+                if (changes.state && changes.state !== job.state) {
+                    // A new phase is progress by definition, and the last phase's
+                    // speed and time left no longer apply.
+                    if (changes.looks_stuck === undefined) {
+                        merged.looks_stuck = false;
+                        merged.stalled_for_seconds = null;
+                    }
+                    if (changes.current_speed === undefined) merged.current_speed = '';
+                    if (changes.eta_seconds === undefined) merged.eta_seconds = 0;
+                }
+                return merged;
+            });
+            const keys = Object.keys(changes);
+            // A job the list hasn't seen yet (a disc just inserted), or one whose
+            // identity changed (the message has no TMDB name, year or id).
+            if ((!known && queryClient.getQueryData(jobsKey())) || keys.some((k) => IDENTITY_FIELDS.includes(k))) {
                 void queryClient.invalidateQueries({ queryKey: jobsKey() });
+                void queryClient.invalidateQueries({ queryKey: jobKey(jobId) });
             }
-            invalidateDerived(queryClient, jobId);
+            if (keys.some((k) => !PROGRESS_ONLY.has(k))) invalidateDerived(queryClient, jobId);
+            return;
+        }
+        case 'backup_progress': {
+            const percent =
+                message.total_bytes > 0
+                    ? Math.min(100, Math.round((message.current_bytes / message.total_bytes) * 100))
+                    : 0;
+            patchJob(queryClient, message.job_id, (job) => ({
+                ...job,
+                progress_percent: percent,
+                current_speed: message.speed ?? job.current_speed,
+                eta_seconds: message.eta ?? job.eta_seconds,
+            }));
             return;
         }
         case 'title_update': {

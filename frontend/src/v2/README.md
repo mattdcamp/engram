@@ -52,3 +52,17 @@ npm run api:generate   # exports the schema from the backend, then generates
 
 Screens don't import from `api/generated/` directly: give the query or mutation
 a readable name in `api/queries.ts` (or a sibling file) and use that.
+
+## The local copy
+
+v2 always draws from a local copy of what the server last said (`localCopy.ts`: the query cache, saved in the browser). It is there the moment the page opens, including after a reload, and a screen changes only when the server answers: new data replaces the copy, an error is shown beside it (`ui/RefreshProblem.tsx`). Rules that follow from this:
+
+- Never blank a screen, show a skeleton over data you already have, or reset a figure to zero while a request is on its way.
+- A progress bar is drawn at its known figure and moves only when the figure changes; with no figure it shows a barber pole (`ui/ProgressBar.tsx`).
+- Route loaders use `ensureQueryData({ ..., revalidateIfStale: true })`: show the copy now, refresh behind it.
+- A query that must not be kept in the browser sets `meta: { localCopy: false }`.
+- The copy is a cache, not storage: settings and preferences live on the server.
+
+## Commands
+
+Every action is a command (`commands/types.ts`): an id, a name, `perform`, and optionally a `shortcut`. A screen registers its commands with `useCommands([...])` and draws their buttons with `CommandButton`; the same definition appears in the palette (Ctrl/Cmd+K). To give an action a keyboard shortcut later, add `shortcut` to its definition.

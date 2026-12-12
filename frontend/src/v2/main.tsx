@@ -3,11 +3,15 @@ import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { LiveUpdates } from './live/LiveUpdates';
+import { keepLocalCopy, restoreLocalCopy } from './localCopy';
 import { createQueryClient } from './queryClient';
 import { createAppRouter } from './router';
 import './v2.css';
 
 const queryClient = createQueryClient();
+// Draw from the last copy first; the server's answers then update it.
+restoreLocalCopy(queryClient, window.localStorage, __APP_VERSION__);
+keepLocalCopy(queryClient, window.localStorage, __APP_VERSION__);
 const router = createAppRouter(queryClient);
 
 createRoot(document.getElementById('root')!).render(

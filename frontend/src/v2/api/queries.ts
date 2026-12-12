@@ -57,6 +57,7 @@ export const posterQuery = (jobId: number) => ({
     staleTime: Infinity,
     gcTime: Infinity,
     retry: false,
+    meta: { permanent: true },
 });
 
 /** A TV disc's season: every episode (code, name) and which tracks claim it. */
