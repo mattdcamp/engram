@@ -51,6 +51,7 @@ from app.services.history_view import (
     history_csv_rows,
     identity_choice,
     job_outcome,
+    missing_files,
     track_choice,
 )
 from app.services.prior_rips import prior_outcome, prior_rips
@@ -131,6 +132,8 @@ class HistoryTrackResponse(BaseModel):
     match_confidence: float = 0.0
     match_source: str | None = None
     organized_to: str | None = None
+    # The file is no longer at ``organized_to``: moved, renamed or deleted since.
+    file_missing: bool = False
     output_filename: str | None = None
     choice: TrackChoiceResponse
     ripped_before: list[TrackRipBefore] = []
@@ -494,6 +497,79 @@ async def export_history_csv(
 
 
 # ---------------------------------------------------------------------------
+# Library drift
+# ---------------------------------------------------------------------------
+
+# The newest filed tracks looked at per request: each costs a look at the disk.
+DRIFT_LIMIT = 3000
+
+
+class DriftedFile(BaseModel):
+    job_id: int
+    title_id: int
+    title_index: int
+    disc_title: str
+    matched_episode: str | None = None
+    is_extra: bool = False
+    organized_to: str
+    completed_at: str | None = None
+
+
+class DriftResponse(BaseModel):
+    checked: int = Field(description="Filed tracks whose file was looked for.")
+    truncated: bool = Field(description="There were more filed tracks than are checked at once.")
+    missing: list[DriftedFile] = Field(description="Tracks whose file is gone, newest disc first.")
+
+
+@router.get("/history/drift", response_model=DriftResponse)
+async def get_library_drift(session: Session) -> DriftResponse:
+    """Filed tracks whose file is no longer where Engram put it.
+
+    A file renamed, moved or deleted by hand after filing leaves History
+    pointing at nothing. Read-only: this only looks, newest discs first, at
+    most ``DRIFT_LIMIT`` tracks. Discs removed from History are left out.
+    """
+    rows = (
+        await session.execute(
+            select(DiscTitle, DiscJob)
+            .join(DiscJob, DiscJob.id == DiscTitle.job_id)
+            .where(
+                DiscJob.state == JobState.COMPLETED,
+                DiscJob.history_removed_at.is_(None),
+                DiscTitle.state == TitleState.COMPLETED,
+                DiscTitle.organized_to.is_not(None),
+                DiscTitle.organized_to != "",
+            )
+            .order_by(
+                DiscJob.completed_at.desc().nulls_last(), DiscJob.id.desc(), DiscTitle.title_index
+            )
+            .limit(DRIFT_LIMIT + 1)
+        )
+    ).all()
+    truncated = len(rows) > DRIFT_LIMIT
+    rows = rows[:DRIFT_LIMIT]
+    gone = await asyncio.to_thread(missing_files, [title.organized_to for title, _ in rows])
+    return DriftResponse(
+        checked=len(rows),
+        truncated=truncated,
+        missing=[
+            DriftedFile(
+                job_id=job.id or 0,
+                title_id=title.id or 0,
+                title_index=title.title_index,
+                disc_title=job.tmdb_name or job.detected_title or job.volume_label or "",
+                matched_episode=title.matched_episode,
+                is_extra=bool(title.is_extra),
+                organized_to=title.organized_to,
+                completed_at=_iso(job.completed_at),
+            )
+            for title, job in rows
+            if title.organized_to in gone
+        ],
+    )
+
+
+# ---------------------------------------------------------------------------
 # Detail
 # ---------------------------------------------------------------------------
 
@@ -507,6 +583,9 @@ async def get_history_detail(
     titles = await _titles(session, job.id or 0)
     earlier = await prior_rips(session, job, titles)
 
+    gone = await asyncio.to_thread(
+        missing_files, [t.organized_to for t in titles if _filed(t) and t.organized_to]
+    )
     tracks = []
     by_job: dict[int, dict] = {}
     for t in titles:
@@ -532,6 +611,7 @@ async def get_history_detail(
                 match_confidence=t.match_confidence,
                 match_source=t.match_source,
                 organized_to=t.organized_to,
+                file_missing=_filed(t) and t.organized_to in gone,
                 output_filename=t.output_filename,
                 choice=TrackChoiceResponse(**track_choice(t)),
                 ripped_before=[

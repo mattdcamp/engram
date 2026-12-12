@@ -23,6 +23,9 @@ const requests: { method: string; url: URL; body: unknown }[] = [];
 let observers: { callback: IntersectionObserverCallback; element: Element | null }[] = [];
 
 /** A History server: `total` discs, newest (highest id) first, paged by `page`/`per_page`. */
+/** What the fake server says is missing from the library; a test may fill it. */
+let drift: { checked: number; truncated: boolean; missing: unknown[] } = { checked: 0, truncated: false, missing: [] };
+
 function stubServer(total: number) {
     vi.stubGlobal('fetch', async (request: Request) => {
         const url = new URL(request.url);
@@ -39,6 +42,7 @@ function stubServer(total: number) {
         if (url.pathname === '/api/history/remove') {
             return json({ removed: (body as { job_ids: number[] }).job_ids, refused: [] });
         }
+        if (url.pathname === '/api/history/drift') return json(drift);
         if (url.pathname.endsWith('/poster')) return json({ poster_url: null });
         return json([]);
     });
@@ -70,6 +74,7 @@ beforeEach(() => {
 
 afterEach(() => {
     vi.unstubAllGlobals();
+    drift = { checked: 0, truncated: false, missing: [] };
     requests.length = 0;
 });
 
@@ -106,6 +111,24 @@ describe('History list', () => {
         expect(await screen.findByText("That's everything.")).toBeInTheDocument();
         // No more pages: nothing is watching for the end any more.
         expect(observers).toHaveLength(0);
+    });
+
+    it('says which filed files are no longer where Engram put them', async () => {
+        drift = {
+            checked: 40,
+            truncated: false,
+            missing: [
+                { job_id: 3, title_id: 31, title_index: 0, disc_title: 'Firefly', matched_episode: 'S01E02', is_extra: false, organized_to: '/library/tv/Firefly/S01E02.mkv' },
+                { job_id: 2, title_id: 21, title_index: 4, disc_title: 'Blade Runner', matched_episode: null, is_extra: true, organized_to: '/library/movies/Blade Runner/Extras/x.mkv' },
+            ],
+        };
+        stubServer(3);
+        await renderHistory();
+        const note = await screen.findByText('2 filed files are no longer where Engram put them');
+        const list = note.closest('[data-drift]') as HTMLElement;
+        expect(within(list).getByRole('link', { name: 'Firefly · S01E02' })).toHaveAttribute('href', '/v2/history/3');
+        expect(within(list).getByRole('link', { name: 'Blade Runner · extra' })).toHaveAttribute('href', '/v2/history/2');
+        expect(list).toHaveTextContent('/library/tv/Firefly/S01E02.mkv');
     });
 
     it('searches and filters on the server', async () => {

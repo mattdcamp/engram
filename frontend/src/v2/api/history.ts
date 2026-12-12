@@ -12,6 +12,7 @@ import {
     getHistoryDetailApiHistoryJobIdGetQueryKey,
     getJobHistoryApiJobsHistoryGetInfiniteOptions,
     getJobHistoryApiJobsHistoryGetOptions,
+    getLibraryDriftApiHistoryDriftGetOptions,
     previewHistoryEditApiHistoryJobIdEditPreviewPostMutation,
     removeFromHistoryApiHistoryJobIdDeleteMutation,
     removeManyFromHistoryApiHistoryRemovePostMutation,
@@ -104,6 +105,15 @@ export type HistoryPages = InfiniteData<HistoryJobResponse[]>;
 /** Every cached History list, whatever its filters (to refresh after a change). */
 export const isHistoryListKey = (queryKey: readonly unknown[]): boolean =>
     (queryKey[0] as { _id?: string } | undefined)?._id === 'getJobHistoryApiJobsHistoryGet';
+
+/**
+ * Filed tracks whose file is gone from where Engram put it. The server looks at
+ * the disk for each one, so this is asked at most every few minutes.
+ */
+export const historyDriftQuery = () => ({
+    ...getLibraryDriftApiHistoryDriftGetOptions(),
+    staleTime: 5 * 60_000,
+});
 
 /** One disc's History record: tracks, choices, earlier rips, edits. */
 export const historyDetailQuery = (jobId: number) =>

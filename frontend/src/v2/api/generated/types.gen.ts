@@ -1323,6 +1323,68 @@ export type DiscordTemplateValidationRequest = {
 };
 
 /**
+ * DriftResponse
+ */
+export type DriftResponse = {
+    /**
+     * Checked
+     *
+     * Filed tracks whose file was looked for.
+     */
+    checked: number;
+    /**
+     * Missing
+     *
+     * Tracks whose file is gone, newest disc first.
+     */
+    missing: Array<DriftedFile>;
+    /**
+     * Truncated
+     *
+     * There were more filed tracks than are checked at once.
+     */
+    truncated: boolean;
+};
+
+/**
+ * DriftedFile
+ */
+export type DriftedFile = {
+    /**
+     * Completed At
+     */
+    completed_at?: string | null;
+    /**
+     * Disc Title
+     */
+    disc_title: string;
+    /**
+     * Is Extra
+     */
+    is_extra?: boolean;
+    /**
+     * Job Id
+     */
+    job_id: number;
+    /**
+     * Matched Episode
+     */
+    matched_episode?: string | null;
+    /**
+     * Organized To
+     */
+    organized_to: string;
+    /**
+     * Title Id
+     */
+    title_id: number;
+    /**
+     * Title Index
+     */
+    title_index: number;
+};
+
+/**
  * EarlierRipResponse
  *
  * An earlier job of the same disc: "you already have this".
@@ -1785,6 +1847,10 @@ export type HistoryTrackResponse = {
      * Edition
      */
     edition?: string | null;
+    /**
+     * File Missing
+     */
+    file_missing?: boolean;
     /**
      * File Size Bytes
      */
@@ -4964,6 +5030,22 @@ export type ForgetFingerprintOnServerApiFingerprintForgetPostResponses = {
 };
 
 export type ForgetFingerprintOnServerApiFingerprintForgetPostResponse = ForgetFingerprintOnServerApiFingerprintForgetPostResponses[keyof ForgetFingerprintOnServerApiFingerprintForgetPostResponses];
+
+export type GetLibraryDriftApiHistoryDriftGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/history/drift';
+};
+
+export type GetLibraryDriftApiHistoryDriftGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: DriftResponse;
+};
+
+export type GetLibraryDriftApiHistoryDriftGetResponse = GetLibraryDriftApiHistoryDriftGetResponses[keyof GetLibraryDriftApiHistoryDriftGetResponses];
 
 export type ExportHistoryCsvApiHistoryExportCsvGetData = {
     body?: never;

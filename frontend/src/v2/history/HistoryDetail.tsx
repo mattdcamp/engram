@@ -116,6 +116,11 @@ function TrackRow({
                     <Path>{track.organized_to}</Path>
                 </p>
             )}
+            {track.file_missing && (
+                <p className="text-sm break-words text-warn" data-missing>
+                    This file is no longer there. It was renamed, moved or deleted after Engram filed it.
+                </p>
+            )}
             <TrackChoice track={track} contentType={detail.content_type} names={names} />
             {(track.ripped_before ?? []).length > 0 && (
                 <p className="text-xs text-faint">
