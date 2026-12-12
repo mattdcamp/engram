@@ -23,10 +23,10 @@ export const OUTCOME_LABELS: Record<string, string> = {
 };
 
 export const OUTCOME_TONES: Record<string, string> = {
-    filed: 'bg-good/15 text-good',
-    failed: 'bg-bad/15 text-bad',
-    cancelled: 'bg-raised text-muted',
-    in_progress: 'bg-accent/15 text-accent',
+    filed: 'border-good/40 text-good',
+    failed: 'border-bad/40 text-bad',
+    cancelled: 'border-line text-muted',
+    in_progress: 'border-accent/40 text-accent',
 };
 
 const WHEN = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });

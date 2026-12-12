@@ -53,9 +53,9 @@ function QueueCard({
         <li
             data-card={job.id}
             data-open={open || undefined}
-            className={`scroll-mt-20 rounded-2xl bg-surface ring-1 ${open ? 'ring-accent/60' : 'ring-line/70'}`}
+            className={`scroll-mt-20 rounded-lg bg-surface border ${open ? 'border-accent/50' : 'border-line'}`}
         >
-            <div className="flex items-start gap-3 p-3">
+            <div className="flex items-start gap-2 p-2.5">
                 {pending && ready && (
                     <input
                         type="checkbox"
@@ -69,11 +69,11 @@ function QueueCard({
                     type="button"
                     aria-expanded={open}
                     onClick={onOpen}
-                    className="flex min-w-0 flex-1 items-start gap-3 rounded-xl text-left focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                    className="flex min-w-0 flex-1 items-start gap-2 rounded-md text-left focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                 >
                     <Poster job={job} className="w-12 shrink-0" />
                     <span className="min-w-0 flex-1">
-                        <span className="block font-semibold tracking-tight break-words">{jobName(job)}</span>
+                        <span className="block font-semibold break-words">{jobName(job)}</span>
                         <span className="mt-0.5 block text-sm text-muted">
                             {kind}
                             {season}
@@ -230,9 +230,9 @@ export function Queue() {
     if (rows.length === 0) {
         return (
             <div className="mx-auto max-w-md py-16 text-center">
-                <h1 className="text-xl font-semibold tracking-tight">Nothing to review</h1>
+                <h1 className="text-lg font-semibold">Nothing to review</h1>
                 <p className="mt-2 text-sm text-muted">Discs that need a decision will be listed here.</p>
-                <Link to="/" className="mt-5 inline-block rounded-xl bg-accent px-4 py-2 text-sm font-medium text-on-accent">
+                <Link to="/" className="mt-4 inline-block rounded-md bg-accent px-3 py-2 text-sm font-medium text-on-accent">
                     Go to discs
                 </Link>
             </div>
@@ -240,10 +240,10 @@ export function Queue() {
     }
 
     return (
-        <div className="flex flex-col gap-4">
-            <header className="flex flex-col gap-3">
-                <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-                    <h1 className="text-2xl font-semibold tracking-tight">Review</h1>
+        <div className="flex flex-col gap-3">
+            <header className="flex flex-col gap-2">
+                <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
+                    <h1 className="text-xl font-semibold">Review</h1>
                     <p className="pb-0.5 text-sm text-muted" role="status" data-progress>
                         {done} of {rows.length} done
                         {readyIds.size > 0 ? ` · ${readyIds.size} ready to approve` : ''}
@@ -266,8 +266,8 @@ export function Queue() {
                             type="button"
                             aria-pressed={filter === key}
                             onClick={() => setFilter(key)}
-                            className={`rounded-full px-3 py-1 text-sm focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
-                                filter === key ? 'bg-raised font-medium text-ink' : 'text-muted hover:text-ink'
+                            className={`rounded-md px-2.5 py-1 text-sm focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
+                                filter === key ? 'bg-raised font-medium text-ink' : 'text-muted hover:bg-raised hover:text-ink'
                             }`}
                         >
                             {label}
@@ -275,13 +275,13 @@ export function Queue() {
                     ))}
                 </div>
                 {(outcome || approve.error) && (
-                    <p role="status" className="rounded-xl bg-raised px-4 py-2.5 text-sm break-words">
+                    <p role="status" className="rounded-md bg-raised px-3 py-1.5 text-sm break-words">
                         {approve.error ? errorText(approve.error) : outcome}
                     </p>
                 )}
             </header>
 
-            <ul className="flex flex-col gap-2.5" aria-label="Discs to review">
+            <ul className="flex flex-col gap-2" aria-label="Discs to review">
                 {visible.slice(0, shown).map((job) => (
                     <QueueCard
                         key={job.id}
@@ -304,7 +304,7 @@ export function Queue() {
             {sentinel && <div ref={sentinel} className="h-8" aria-hidden />}
 
             {pending.length === 0 && (
-                <p className="rounded-2xl bg-surface px-4 py-6 text-center text-sm text-muted ring-1 ring-line/70">
+                <p className="rounded-lg bg-surface px-3 py-6 text-center text-sm text-muted border border-line">
                     All done.{' '}
                     <Link to="/" className="font-medium text-accent">
                         Back to discs

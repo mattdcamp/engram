@@ -63,7 +63,7 @@ function TrackRow({
     if (title.is_extra) facts.push('extra');
 
     return (
-        <li className="rounded-xl bg-raised/60 px-3 py-2.5" data-track={title.id} data-track-state={state}>
+        <li className="border-b border-line px-1 py-1.5" data-track={title.id} data-track-state={state}>
             <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
                 <div className="min-w-0 flex-1 basis-48">
                     <p className="text-sm font-medium break-words">
@@ -143,7 +143,7 @@ export function TrackList({
     return (
         <div className="flex flex-col gap-2">
             {autoSkip && <p className="text-xs break-words text-muted">{autoSkip}</p>}
-            <ul className="grid gap-2 @xl:grid-cols-2" aria-label="Tracks">
+            <ul className="grid border-t border-line @xl:grid-cols-2 @xl:gap-x-4" aria-label="Tracks">
                 {[...titles]
                     .sort((a, b) => a.title_index - b.title_index)
                     .map((title) => (

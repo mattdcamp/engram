@@ -35,14 +35,14 @@ export function MovieConfirm({
             onCancel={onCancel}
         >
             {parts.length > 0 && <p>{parts.join(' ')}</p>}
-            {warning && <p className="mt-3 rounded-xl bg-warn/10 px-3 py-2 text-warn">{warning}</p>}
-            <label className="mt-4 block text-sm font-medium text-ink">
+            {warning && <p className="mt-2 rounded-md bg-warn/10 px-3 py-2 text-warn">{warning}</p>}
+            <label className="mt-3 block text-sm font-medium text-ink">
                 Edition <span className="font-normal text-faint">(optional)</span>
                 <input
                     value={edition}
                     onChange={(e) => setEdition(e.target.value)}
                     placeholder="e.g. Director's Cut"
-                    className="mt-1.5 block w-full rounded-lg bg-raised px-3 py-2 text-sm font-normal ring-1 ring-line placeholder:text-faint focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    className="mt-1.5 block w-full rounded-md border border-line bg-raised px-3 py-2 text-base font-normal sm:text-sm placeholder:text-faint focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 />
             </label>
         </ConfirmDialog>

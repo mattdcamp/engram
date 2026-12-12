@@ -70,7 +70,7 @@ export function DiscNote({ jobId, note }: { jobId: number; note: string | null |
                 rows={2}
                 autoFocus
                 placeholder="Scratched, skips at 40 minutes"
-                className="w-full rounded-xl bg-raised px-3 py-2 text-base ring-1 ring-line placeholder:text-faint focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                className="w-full rounded-md bg-raised px-3 py-2 text-base border border-line placeholder:text-faint focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
             />
             <div className="flex flex-wrap items-center gap-2">
                 <CommandButton command={saveNote} look="primary" className="!py-1.5" />

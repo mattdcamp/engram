@@ -33,11 +33,11 @@ const OUTCOME_TONE = { good: 'text-good', warn: 'text-warn', bad: 'text-bad' };
 
 function Note({ tone, children }: { tone: 'warn' | 'bad' | 'info'; children: ReactNode }) {
     const styles = {
-        warn: 'bg-warn/10 text-warn ring-warn/30',
-        bad: 'bg-bad/10 text-bad ring-bad/30',
-        info: 'bg-raised text-muted ring-line',
+        warn: 'border-warn/40 bg-warn/5 text-warn',
+        bad: 'border-bad/40 bg-bad/5 text-bad',
+        info: 'border-line bg-raised/50 text-muted',
     };
-    return <p className={`rounded-lg px-3 py-2 text-sm break-words ring-1 ${styles[tone]}`}>{children}</p>;
+    return <p className={`rounded-md border px-3 py-1.5 text-sm break-words ${styles[tone]}`}>{children}</p>;
 }
 
 function counts(phase: Phase, titles: LiveTitle[] | undefined): string | null {
@@ -106,14 +106,14 @@ export function DiscCard({ job, summary }: { job: Job; summary?: DiscSummary }) 
     return (
         <li
             id={`job-${job.id}`}
-            className={`@container scroll-mt-20 rounded-2xl bg-surface p-3 ring-1 sm:p-4 ${phase === 'failed' ? 'ring-bad/40' : 'ring-line/70'}`}
+            className={`@container scroll-mt-20 rounded-lg bg-surface p-2.5 border sm:p-3 ${phase === 'failed' ? 'border-bad/50' : 'border-line'}`}
             data-phase={phase}
             aria-label={jobName(job)}
         >
-            <div className="flex items-start gap-3 sm:gap-4">
+            <div className="flex items-start gap-2 sm:gap-3">
                 <Poster job={job} className="w-12 sm:w-14" />
                 <div className="min-w-0 flex-1">
-                    <p className="font-semibold tracking-tight break-words">{jobName(job)}</p>
+                    <p className="font-semibold break-words">{jobName(job)}</p>
                     <p className="mt-0.5 text-sm break-words text-muted">
                         {[job.volume_label, plural(trackCount, 'track'), !isPhysical(job) ? 'imported' : job.drive_id ? `drive ${job.drive_id}` : null]
                             .filter(Boolean)
@@ -130,7 +130,7 @@ export function DiscCard({ job, summary }: { job: Job; summary?: DiscSummary }) 
                 <DiscNote jobId={job.id} note={job.note} />
             </div>
 
-            <div className="mt-3 flex flex-col gap-2 empty:hidden">
+            <div className="mt-2 flex flex-col gap-2 empty:hidden">
                 {repeat && (
                     <Note tone="warn">
                         {repeat.tracks_in_library > 0
@@ -193,12 +193,12 @@ export function DiscCard({ job, summary }: { job: Job; summary?: DiscSummary }) 
                 )}
             </div>
 
-            <div className="mt-3 flex flex-wrap items-center gap-2">
+            <div className="mt-2 flex flex-wrap items-center gap-2">
                 {phase === 'review' && (
                     <Link
                         to="/review/$jobId"
                         params={{ jobId: job.id }}
-                        className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-on-accent hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none"
+                        className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-on-accent hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none"
                     >
                         Review
                     </Link>
@@ -234,7 +234,7 @@ export function DiscCard({ job, summary }: { job: Job; summary?: DiscSummary }) 
                         aria-expanded={expanded}
                         aria-controls={tracksId}
                         onClick={() => setExpanded(!expanded)}
-                        className="ml-auto rounded-lg px-3 py-1.5 text-sm text-muted hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                        className="ml-auto rounded-md px-3 py-1.5 text-sm text-muted hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                     >
                         {expanded ? 'Hide tracks' : `Show ${plural(trackCount, 'track')}`}
                     </button>
@@ -244,7 +244,7 @@ export function DiscCard({ job, summary }: { job: Job; summary?: DiscSummary }) 
             <OutcomeLine outcome={outcome} />
 
             {expanded && (
-                <div id={tracksId} className="mt-3">
+                <div id={tracksId} className="mt-2">
                     {titles ? (
                         <TrackList job={job} titles={titles} report={report} refresh={refresh} />
                     ) : (

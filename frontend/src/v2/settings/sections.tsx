@@ -155,7 +155,7 @@ export function NamingSection() {
                         />
                     </>
                 )}
-                <p className="break-all px-4 py-3 text-xs text-faint">
+                <p className="break-all px-3 py-2 text-xs text-faint">
                     Example: {show}/{previewFormat(config.naming_season_format)}/{previewFormat(config.naming_episode_format)}.mkv
                 </p>
             </Group>
@@ -172,7 +172,7 @@ export function NamingSection() {
                     help="Leave blank to reuse the folder name; an edition is then added as Plex’s {edition-…} tag. A format here takes full control. Adds {edition}."
                     placeholder="Same as folder"
                 />
-                <p className="break-all px-4 py-3 text-xs text-faint">
+                <p className="break-all px-3 py-2 text-xs text-faint">
                     Example: {movieFolder}/{movieFile}.mkv
                 </p>
             </Group>
@@ -378,7 +378,7 @@ export function AiSection() {
                         )}
                     />
                     {local && config.max_concurrent_matches > 1 && (
-                        <p className="px-4 py-3 text-sm text-warn text-pretty">
+                        <p className="px-3 py-2 text-sm text-warn text-pretty">
                             Episodes matched at once is {config.max_concurrent_matches}. A local server answers one request
                             at a time, so parallel matches queue rather than run faster, and several can run out of video
                             memory. Consider 1 (in Matching).

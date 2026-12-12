@@ -105,7 +105,7 @@ export function FinishedSection({ jobs, summaries }: { jobs: Job[]; summaries: M
 
     return (
         <section aria-label="Finished">
-            <div className="mb-3 flex flex-wrap items-center gap-2">
+            <div className="mb-2 flex flex-wrap items-center gap-2">
                 <h2 className="text-sm font-medium text-muted">Finished</h2>
                 {clearCommand.enabled && (
                     <CommandButton command={clearCommand} look="plain" className="ml-auto">
@@ -113,10 +113,10 @@ export function FinishedSection({ jobs, summaries }: { jobs: Job[]; summaries: M
                     </CommandButton>
                 )}
             </div>
-            <p role="status" className={outcome ? `mb-3 text-sm break-words ${OUTCOME_TONE[outcome.tone]}` : undefined}>
+            <p role="status" className={outcome ? `mb-2 text-sm break-words ${OUTCOME_TONE[outcome.tone]}` : undefined}>
                 {outcome?.text}
             </p>
-            <ul className="flex flex-col gap-2.5">
+            <ul className="flex flex-col gap-2">
                 {visible.map((job) => (
                     <DiscCard key={job.id} job={job} summary={summaries.get(job.id)} />
                 ))}

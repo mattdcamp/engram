@@ -24,16 +24,16 @@ export function ConfirmDialog({ confirmation, onClose }: { confirmation: Confirm
                 <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm" />
                 <Dialog.Popup
                     initialFocus={keepRef}
-                    className="fixed top-1/2 left-1/2 z-50 w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-surface p-5 text-ink shadow-2xl ring-1 ring-line"
+                    className="fixed top-1/2 left-1/2 z-50 w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-lg bg-surface p-4 text-ink shadow-lg border border-line"
                 >
                     {confirmation && (
                         <>
-                            <Dialog.Title className="text-base font-semibold tracking-tight">{confirmation.title}</Dialog.Title>
+                            <Dialog.Title className="text-base font-semibold">{confirmation.title}</Dialog.Title>
                             <Dialog.Description className="mt-2 text-sm break-words text-muted">{confirmation.body}</Dialog.Description>
-                            <div className="mt-5 flex flex-wrap justify-end gap-2">
+                            <div className="mt-4 flex flex-wrap justify-end gap-2">
                                 <Dialog.Close
                                     ref={keepRef}
-                                    className="rounded-full px-4 py-2 text-sm font-medium text-ink ring-1 ring-line hover:bg-raised focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                                    className="rounded-md border border-line px-3 py-1.5 text-sm font-medium text-ink hover:bg-raised focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                                 >
                                     {confirmation.keep}
                                 </Dialog.Close>
@@ -43,7 +43,7 @@ export function ConfirmDialog({ confirmation, onClose }: { confirmation: Confirm
                                         confirmation.onConfirm();
                                         onClose();
                                     }}
-                                    className={`rounded-full px-4 py-2 text-sm font-medium focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
+                                    className={`rounded-md px-3 py-1.5 text-sm font-medium focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${
                                         confirmation.danger ? 'bg-bad text-on-accent hover:opacity-90' : 'bg-accent text-on-accent hover:opacity-90'
                                     }`}
                                 >

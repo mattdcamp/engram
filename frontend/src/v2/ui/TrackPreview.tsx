@@ -73,7 +73,7 @@ function ControlButton({
             title={label}
             onClick={onClick}
             disabled={disabled}
-            className={`grid size-9 shrink-0 place-items-center rounded-full text-ink hover:bg-raised disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}
+            className={`grid size-9 shrink-0 place-items-center rounded-md text-ink hover:bg-raised disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}
         >
             <Icon path={ICONS[icon]} />
         </button>
@@ -103,7 +103,7 @@ function StreamVideo({
 
 function Panel({ children, tone = 'text-muted' }: { children: ReactNode; tone?: string }) {
     return (
-        <div className={`grid aspect-video w-full place-items-center rounded-xl bg-raised p-4 text-center text-sm ring-1 ring-line ${tone}`}>
+        <div className={`grid aspect-video w-full place-items-center rounded-md bg-raised p-3 text-center text-sm border border-line ${tone}`}>
             <div>{children}</div>
         </div>
     );
@@ -165,7 +165,7 @@ export function TrackPreview({
                     <button
                         type="button"
                         onClick={() => void info.refetch()}
-                        className={`mt-3 rounded-full px-3 py-1 text-xs font-medium text-accent ring-1 ring-accent/40 hover:bg-accent/10 ${focusRing}`}
+                        className={`mt-2 rounded-md border border-line bg-surface px-3 py-1 text-xs font-medium text-ink hover:bg-raised ${focusRing}`}
                     >
                         Try again
                     </button>
@@ -243,7 +243,7 @@ export function TrackPreview({
     return (
         <div className="w-full min-w-0 space-y-2">
             <div
-                className="relative w-full overflow-hidden rounded-xl bg-black ring-1 ring-line"
+                className="relative w-full overflow-hidden rounded-md bg-black border border-line"
                 style={{ aspectRatio: aspect }}
             >
                 {showVideo ? (

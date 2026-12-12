@@ -20,8 +20,8 @@ export function Modal({
         <Dialog.Root open={open} onOpenChange={(next) => onOpenChange(next)}>
             <Dialog.Portal>
                 <Dialog.Backdrop className="fixed inset-0 z-30 bg-black/50 backdrop-blur-sm" />
-                <Dialog.Popup className="fixed inset-x-0 bottom-0 z-40 max-h-[92dvh] overflow-y-auto rounded-t-2xl bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-ink shadow-2xl ring-1 ring-line focus:outline-none sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:w-[min(42rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl">
-                    <Dialog.Title className="pr-6 text-lg font-semibold tracking-tight break-words">{title}</Dialog.Title>
+                <Dialog.Popup className="fixed inset-x-0 bottom-0 z-40 max-h-[92dvh] overflow-y-auto rounded-t-lg bg-surface p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-ink shadow-lg border border-line focus:outline-none sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:w-[min(42rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-lg">
+                    <Dialog.Title className="pr-6 text-base font-semibold break-words">{title}</Dialog.Title>
                     {description && <Dialog.Description className="mt-1 text-sm text-muted">{description}</Dialog.Description>}
                     {children}
                 </Dialog.Popup>

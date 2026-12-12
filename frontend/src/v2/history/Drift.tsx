@@ -15,7 +15,7 @@ export function Drift() {
     const missing = data?.missing ?? [];
     if (missing.length === 0) return null;
     return (
-        <details className="rounded-2xl bg-warn/10 px-4 py-3 text-sm ring-1 ring-warn/30" data-drift>
+        <details className="rounded-lg bg-warn/10 px-3 py-2 text-sm border border-warn/40" data-drift>
             <summary className={`cursor-pointer rounded font-medium text-warn ${FOCUS}`}>
                 {missing.length === 1
                     ? '1 filed file is no longer where Engram put it'

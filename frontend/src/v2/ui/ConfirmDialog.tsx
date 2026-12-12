@@ -32,7 +32,7 @@ export function ConfirmDialog({
                 <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm" />
                 <Dialog.Popup
                     initialFocus={danger ? cancel : undefined}
-                    className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 mx-auto max-w-md rounded-2xl bg-surface p-5 shadow-2xl ring-1 ring-line sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2"
+                    className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 mx-auto max-w-md rounded-lg bg-surface p-4 shadow-lg border border-line sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2"
                 >
                     <form
                         onSubmit={(e) => {
@@ -40,21 +40,21 @@ export function ConfirmDialog({
                             onConfirm();
                         }}
                     >
-                        <Dialog.Title className="text-lg font-semibold tracking-tight break-words">{title}</Dialog.Title>
+                        <Dialog.Title className="text-base font-semibold break-words">{title}</Dialog.Title>
                         <div className="mt-1 text-sm text-muted">{children}</div>
-                        <div className="mt-5 flex justify-end gap-2">
+                        <div className="mt-4 flex justify-end gap-2">
                             <button
                                 ref={cancel}
                                 type="button"
                                 onClick={onCancel}
-                                className="rounded-xl px-4 py-2 text-sm text-muted hover:text-ink focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                                className="rounded-md px-3 py-1.5 text-sm text-muted hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                             >
                                 Cancel
                             </button>
                             <button
                                 type="submit"
                                 disabled={busy}
-                                className={`rounded-xl px-4 py-2 text-sm font-medium focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none disabled:opacity-50 ${
+                                className={`rounded-md px-3 py-1.5 text-sm font-medium focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none disabled:opacity-50 ${
                                     danger ? 'bg-bad text-white' : 'bg-accent text-on-accent'
                                 }`}
                             >

@@ -20,7 +20,7 @@ export function RefreshProblem() {
     );
     if (!reason) return null;
     return (
-        <p role="status" className="mx-auto mb-4 max-w-3xl rounded-xl bg-warn/10 px-4 py-2.5 text-sm break-words text-warn ring-1 ring-warn/30">
+        <p role="status" className="mx-auto mb-4 max-w-3xl rounded-md bg-warn/10 px-3 py-1.5 text-sm break-words text-warn border border-warn/40">
             Showing the last copy. Engram couldn&apos;t be reached for an update: {reason}
         </p>
     );

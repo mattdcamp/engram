@@ -40,11 +40,11 @@ function Frame() {
     return (
         <div className="min-h-dvh">
             <DiscSearch />
-            <header className="sticky top-0 z-10 border-b border-line/60 bg-canvas/80 backdrop-blur-lg">
-                <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
-                    <Link to="/" className="flex items-center gap-2 font-semibold tracking-tight">
+            <header className="sticky top-0 z-10 border-b border-line bg-surface/95 backdrop-blur">
+                <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5">
+                    <Link to="/" className="flex items-center gap-2 font-semibold">
                         Engram
-                        <span className="rounded-full bg-raised px-2 py-0.5 text-[11px] font-medium text-muted">v2</span>
+                        <span className="rounded-sm border border-line px-1 text-xs font-medium text-muted">v2</span>
                     </Link>
                     <span
                         role="status"
@@ -52,26 +52,26 @@ function Frame() {
                         title={connected ? 'Live' : 'Reconnecting'}
                         className={`size-2 rounded-full ${connected ? 'bg-good' : 'animate-pulse bg-warn'}`}
                     />
-                    <nav aria-label="Screens" className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                        <Link to="/review" className="text-muted hover:text-ink [&.active]:text-ink">
+                    <nav aria-label="Screens" className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-0.5 overflow-x-auto text-sm [scrollbar-width:none] sm:mx-0 sm:ml-auto sm:w-auto">
+                        <Link to="/review" className="rounded-md px-2 py-1 whitespace-nowrap sm:px-2.5 text-muted hover:bg-raised hover:text-ink [&.active]:bg-raised [&.active]:font-medium [&.active]:text-ink [&.active]:shadow-[inset_0_-2px_0_var(--color-accent)]">
                             Review
                         </Link>
-                        <Link to="/import" className="text-muted hover:text-ink [&.active]:text-ink">
+                        <Link to="/import" className="rounded-md px-2 py-1 whitespace-nowrap sm:px-2.5 text-muted hover:bg-raised hover:text-ink [&.active]:bg-raised [&.active]:font-medium [&.active]:text-ink [&.active]:shadow-[inset_0_-2px_0_var(--color-accent)]">
                             Import
                         </Link>
-                        <Link to="/history" className="text-muted hover:text-ink [&.active]:text-ink">
+                        <Link to="/history" className="rounded-md px-2 py-1 whitespace-nowrap sm:px-2.5 text-muted hover:bg-raised hover:text-ink [&.active]:bg-raised [&.active]:font-medium [&.active]:text-ink [&.active]:shadow-[inset_0_-2px_0_var(--color-accent)]">
                             History
                         </Link>
-                        <Link to="/settings" className="text-muted hover:text-ink [&.active]:text-ink">
+                        <Link to="/settings" className="rounded-md px-2 py-1 whitespace-nowrap sm:px-2.5 text-muted hover:bg-raised hover:text-ink [&.active]:bg-raised [&.active]:font-medium [&.active]:text-ink [&.active]:shadow-[inset_0_-2px_0_var(--color-accent)]">
                             Settings
                         </Link>
-                        <a href="/" className="text-faint hover:text-ink">
+                        <a href="/" className="rounded-md px-2 py-1 whitespace-nowrap sm:px-2.5 text-faint hover:bg-raised hover:text-ink">
                             Current interface
                         </a>
                     </nav>
                 </div>
             </header>
-            <main className="mx-auto max-w-4xl px-4 py-6">
+            <main className="mx-auto max-w-4xl px-3 py-6">
                 <RefreshProblem />
                 <Outlet />
             </main>

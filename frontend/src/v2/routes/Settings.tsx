@@ -44,37 +44,37 @@ export function Settings() {
     const active = SECTIONS.some((s) => s.id === section) ? section : 'ripping';
 
     return (
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-5">
             <div>
-                <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+                <h1 className="text-xl font-semibold">Settings</h1>
                 <p className="mt-1 text-sm text-muted">Changes save as you make them.</p>
             </div>
-            <Tabs.Root value={active} onValueChange={(value) => setSection(String(value))} className="flex flex-col gap-5">
-                <Tabs.List aria-label="Settings sections" className="flex flex-wrap gap-1.5">
+            <Tabs.Root value={active} onValueChange={(value) => setSection(String(value))} className="flex flex-col gap-4">
+                <Tabs.List aria-label="Settings sections" className="flex flex-wrap gap-0.5 border-b border-line pb-1">
                     {SECTIONS.map(({ id, label }) => (
                         <Tabs.Tab
                             key={id}
                             value={id}
-                            className="rounded-full px-3 py-1.5 text-sm text-muted ring-1 ring-line/70 hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent data-[active]:bg-accent data-[active]:text-on-accent data-[active]:ring-accent"
+                            className="rounded-md px-2.5 py-1 text-sm text-muted hover:bg-raised hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent data-[active]:bg-raised data-[active]:font-medium data-[active]:text-ink data-[active]:shadow-[inset_0_-2px_0_var(--color-accent)]"
                         >
                             {label}
                         </Tabs.Tab>
                     ))}
                 </Tabs.List>
                 {SECTIONS.map(({ id, Body }) => (
-                    <Tabs.Panel key={id} value={id} className="flex flex-col gap-6 focus:outline-none">
+                    <Tabs.Panel key={id} value={id} className="flex flex-col gap-5 focus:outline-none">
                         <Body />
                     </Tabs.Panel>
                 ))}
             </Tabs.Root>
-            <section aria-label="Still in the current interface" className="rounded-2xl bg-raised/60 px-4 py-4 text-sm">
+            <section aria-label="Still in the current interface" className="rounded-lg border border-line px-3 py-2 text-sm">
                 <h2 className="font-medium">Still in the current interface</h2>
                 <ul className="mt-2 list-disc space-y-1 pl-5 text-muted">
                     {STILL_IN_V1.map((item) => (
                         <li key={item}>{item}</li>
                     ))}
                 </ul>
-                <a href="/" className="mt-3 inline-block font-medium text-accent hover:underline">
+                <a href="/" className="mt-2 inline-block font-medium text-accent hover:underline">
                     Open the current interface
                 </a>
             </section>

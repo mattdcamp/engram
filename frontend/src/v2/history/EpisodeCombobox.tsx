@@ -33,13 +33,13 @@ export function EpisodeCombobox({
             <Combobox.Input
                 id={id}
                 placeholder="s1e3, 3, or part of the name"
-                className={`mt-1.5 block w-full rounded-lg bg-raised px-3 py-2 text-sm text-ink ring-1 ring-line placeholder:text-faint ${FOCUS}`}
+                className={`mt-1.5 block w-full rounded-md border border-line bg-raised px-3 py-2 text-base text-ink sm:text-sm placeholder:text-faint ${FOCUS}`}
             />
             <Combobox.Portal>
                 <Combobox.Positioner sideOffset={4} className="z-50 outline-none">
-                    <Combobox.Popup className="w-[var(--anchor-width)] max-w-[var(--available-width)] overflow-hidden rounded-xl bg-surface text-ink shadow-2xl ring-1 ring-line">
+                    <Combobox.Popup className="w-[var(--anchor-width)] max-w-[var(--available-width)] overflow-hidden rounded-md bg-surface text-ink shadow-lg border border-line">
                         <Combobox.Empty>
-                            <p className="px-3 py-2.5 text-sm text-muted">No episode matches.</p>
+                            <p className="px-3 py-1.5 text-sm text-muted">No episode matches.</p>
                         </Combobox.Empty>
                         <Combobox.List className="max-h-[min(20rem,var(--available-height))] overflow-y-auto overscroll-contain py-1">
                             {(episode: RosterEpisode) => (

@@ -40,11 +40,11 @@ export function EpisodePicker({
                 // Typing replaces what is there, instead of adding to it.
                 onFocus={(event) => event.currentTarget.select()}
                 placeholder="Type an episode: s1e3, 3, or its name"
-                className={`w-full rounded-lg bg-raised px-3 py-2 text-sm text-ink ring-1 placeholder:text-faint focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${tone}`}
+                className={`w-full rounded-md bg-raised px-3 py-2 text-base text-ink ring-1 placeholder:text-faint sm:text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${tone}`}
             />
             <Combobox.Portal>
                 <Combobox.Positioner sideOffset={6} align="start" className="z-30">
-                    <Combobox.Popup className="max-h-72 w-[var(--anchor-width)] max-w-[calc(100vw-1.5rem)] min-w-64 overflow-y-auto rounded-xl bg-surface py-1 shadow-2xl ring-1 ring-line">
+                    <Combobox.Popup className="max-h-72 w-[var(--anchor-width)] max-w-[calc(100vw-1.5rem)] min-w-64 overflow-y-auto rounded-md bg-surface py-1 shadow-lg border border-line">
                         <Combobox.Empty className="px-3 py-2 text-sm text-muted">
                             Nothing matches. Try an episode number or part of the name.
                         </Combobox.Empty>

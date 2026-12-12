@@ -105,7 +105,7 @@ export function FolderList({
                         <button
                             type="button"
                             onClick={() => onOpen(root)}
-                            className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left hover:bg-raised ${FOCUS}`}
+                            className={`flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left hover:bg-raised ${FOCUS}`}
                         >
                             <Icon kind="drive" />
                             <span className="font-medium break-all">{root}</span>
@@ -168,7 +168,7 @@ function Row({
         <>
             <Icon kind={entry.type === 'dir' ? 'folder' : entry.type === 'mkv' ? 'video' : 'disc'} />
             <span className="min-w-0 flex-1 break-words">{entry.name}</span>
-            {tag && <span className="shrink-0 rounded-full bg-raised px-2 py-0.5 text-xs text-muted">{tag}</span>}
+            {tag && <span className="shrink-0 rounded-sm border border-line px-1.5 py-0.5 text-xs text-muted">{tag}</span>}
         </>
     );
     return (
@@ -176,7 +176,7 @@ function Row({
             data-entry={entry.type}
             data-came-from={cameFrom || undefined}
             ref={cameFrom ? (el) => el?.scrollIntoView?.({ block: 'nearest' }) : undefined}
-            className={`flex items-center gap-2 rounded-lg pl-3 ${checked ? 'bg-accent/10' : ''} ${cameFrom ? 'ring-1 ring-accent/50' : ''}`}
+            className={`flex items-center gap-2 rounded-md pl-3 ${checked ? 'bg-accent/10' : ''} ${cameFrom ? 'border border-accent/40' : ''}`}
         >
             {entry.type === 'dir' ? (
                 <>
@@ -184,13 +184,13 @@ function Row({
                     <button
                         type="button"
                         onClick={() => onOpen(entry.path)}
-                        className={`flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2 text-left text-sm hover:bg-raised ${FOCUS}`}
+                        className={`flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-raised ${FOCUS}`}
                     >
                         {body}
                     </button>
                 </>
             ) : (
-                <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg py-2 pr-2 text-sm hover:bg-raised">
+                <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md py-2 pr-2 text-sm hover:bg-raised">
                     {box}
                     <span className="flex min-w-0 flex-1 items-center gap-2 px-2">{body}</span>
                 </label>

@@ -30,7 +30,7 @@ const FALLBACK_SEASONS = 15;
 const POSTER_BASE = 'https://image.tmdb.org/t/p/w92';
 
 const FOCUS_RING = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent';
-const FIELD = `w-full rounded-xl bg-raised px-3.5 py-2.5 text-base ring-1 ring-line placeholder:text-faint ${FOCUS_RING}`;
+const FIELD = `w-full rounded-md border border-line bg-raised px-3 py-1.5 text-base sm:text-sm placeholder:text-faint ${FOCUS_RING}`;
 
 /** Sends an identity answer; refreshes the disc and hands back on success. */
 function useAnswer(job: Job, onDone: () => void) {
@@ -66,7 +66,7 @@ function kindLabel(kind: Kind) {
 function Thumb({ choice }: { choice: Choice }) {
     return (
         <span
-            className="relative aspect-[2/3] w-12 shrink-0 overflow-hidden rounded-lg bg-raised ring-1 ring-line"
+            className="relative aspect-[2/3] w-12 shrink-0 overflow-hidden rounded-md bg-raised border border-line"
             aria-hidden
         >
             {choice.posterPath ? (
@@ -102,7 +102,7 @@ function Option({
 }) {
     return (
         <label
-            className="flex cursor-pointer items-start gap-3 rounded-xl p-2.5 ring-1 ring-line/70 hover:bg-raised/60 has-checked:bg-accent/10 has-checked:ring-2 has-checked:ring-accent has-focus-visible:ring-2 has-focus-visible:ring-accent"
+            className="flex cursor-pointer items-start gap-2 rounded-md p-2.5 ring-1 ring-line hover:bg-raised/60 has-checked:bg-accent/10 has-checked:ring-2 has-checked:ring-accent has-focus-visible:ring-2 has-focus-visible:ring-accent"
             data-choice={`${choice.kind}-${choice.tmdbId ?? choice.title}`}
         >
             <input type="radio" name={name} checked={checked} onChange={onChoose} className="sr-only" />
@@ -178,7 +178,7 @@ function Confirm({
     return (
         <div className="flex flex-col gap-2">
             {error && (
-                <p role="alert" className="rounded-xl bg-bad/10 px-3.5 py-2.5 text-sm text-bad">
+                <p role="alert" className="rounded-md bg-bad/10 px-3 py-1.5 text-sm text-bad">
                     {error}
                 </p>
             )}
@@ -186,7 +186,7 @@ function Confirm({
                 type="button"
                 disabled={!enabled || busy}
                 onClick={onConfirm}
-                className={`w-full rounded-xl bg-accent px-4 py-3 text-base font-medium text-balance break-words text-on-accent hover:opacity-90 disabled:opacity-50 sm:w-auto sm:self-end ${FOCUS_RING} focus-visible:ring-offset-2 focus-visible:ring-offset-surface`}
+                className={`w-full rounded-md bg-accent px-3 py-2 text-base font-medium text-balance break-words text-on-accent hover:opacity-90 disabled:opacity-50 sm:w-auto sm:self-end ${FOCUS_RING} focus-visible:ring-offset-2 focus-visible:ring-offset-surface`}
             >
                 {busy ? 'Saving…' : label}
             </button>
@@ -197,7 +197,7 @@ function Confirm({
 function Heading({ children, note }: { children: ReactNode; note?: string | null }) {
     return (
         <div>
-            <h2 className="text-lg font-semibold tracking-tight">{children}</h2>
+            <h2 className="text-base font-semibold">{children}</h2>
             {note && <p className="mt-1 text-sm text-muted">{note}</p>}
         </div>
     );
@@ -219,7 +219,7 @@ function SeasonOnly({
     const answer = useAnswer(job, onDone);
     const title = job.detected_title || job.volume_label;
     return (
-        <section className="flex flex-col gap-4" aria-label="Which season">
+        <section className="flex flex-col gap-3" aria-label="Which season">
             <Heading note={reason || job.review_reason}>Which season of {title} is this?</Heading>
             <SeasonSelect tmdbId={job.tmdb_id ?? null} value={season} onChange={setSeason} />
             <Confirm
@@ -314,16 +314,16 @@ function WhichTitle({ job, byName, reason, onDone }: { job: Job; byName: boolean
     const heading = twins.length >= 2 ? 'More than one show matches this disc. Which is it?' : 'What is this disc?';
 
     return (
-        <section className="flex flex-col gap-4" aria-label="What is this disc">
+        <section className="flex flex-col gap-3" aria-label="What is this disc">
             <Heading note={reason || job.review_reason}>{heading}</Heading>
 
             {ai?.status === 'pending' && (
-                <p className="rounded-xl bg-accent/10 px-3.5 py-2.5 text-sm">
+                <p className="rounded-md border border-line bg-raised/50 px-3 py-1.5 text-sm">
                     Asking the AI which movie or show this disc is…
                 </p>
             )}
             {ai?.status === 'applied' && ai.name && (
-                <p className="rounded-xl bg-good/10 px-3.5 py-2.5 text-sm text-good">
+                <p className="rounded-md bg-good/10 px-3 py-1.5 text-sm text-good">
                     Identified by the AI as {describeAi(ai)}
                     {ai.reason ? `: ${ai.reason}` : ''}
                 </p>
@@ -358,7 +358,7 @@ function WhichTitle({ job, byName, reason, onDone }: { job: Job; byName: boolean
             )}
 
             {typing ? (
-                <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-2">
                     <div className="flex flex-col gap-1.5">
                         <label htmlFor={typedId} className="text-sm font-medium">
                             Title
@@ -376,7 +376,7 @@ function WhichTitle({ job, byName, reason, onDone }: { job: Job; byName: boolean
                         {(['movie', 'tv'] as const).map((kind) => (
                             <label
                                 key={kind}
-                                className="cursor-pointer rounded-xl px-3 py-2.5 text-center text-sm font-medium ring-1 ring-line has-checked:bg-accent has-checked:text-on-accent has-checked:ring-accent has-focus-visible:ring-2 has-focus-visible:ring-accent"
+                                className="cursor-pointer rounded-md px-3 py-1.5 text-center text-sm font-medium ring-1 ring-line has-checked:bg-accent has-checked:text-on-accent has-checked:ring-accent has-focus-visible:ring-2 has-focus-visible:ring-accent"
                             >
                                 <input
                                     type="radio"

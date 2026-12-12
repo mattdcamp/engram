@@ -2,10 +2,10 @@ import type { ReactNode } from 'react';
 import type { Command } from './types';
 
 const STYLES = {
-    primary: 'rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-on-accent hover:opacity-90',
-    quiet: 'rounded-full px-3 py-1.5 text-sm font-medium text-accent ring-1 ring-accent/40 hover:bg-accent/10',
-    plain: 'rounded-lg px-3 py-1.5 text-sm text-muted hover:bg-raised hover:text-ink',
-    danger: 'rounded-full px-3 py-1.5 text-sm font-medium text-bad ring-1 ring-bad/40 hover:bg-bad/10',
+    primary: 'rounded-md border border-accent bg-accent px-3 py-1.5 text-sm font-medium text-on-accent hover:opacity-90',
+    quiet: 'rounded-md border border-line bg-surface px-3 py-1.5 text-sm font-medium text-ink hover:bg-raised',
+    plain: 'rounded-md border border-transparent px-3 py-1.5 text-sm text-muted hover:bg-raised hover:text-ink',
+    danger: 'rounded-md border border-line bg-surface px-3 py-1.5 text-sm font-medium text-bad hover:border-bad/50 hover:bg-bad/10',
 };
 
 /** A button for a command: its name, disabled while it can't run or is running. */

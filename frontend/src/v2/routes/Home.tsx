@@ -28,18 +28,18 @@ function Section({
     if (jobs.length === 0) return null;
     return (
         <section aria-label={label}>
-            <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-                <h2 className="text-sm font-medium text-muted">{heading}</h2>
+            <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <h2 className="text-sm font-semibold text-muted">{heading}</h2>
                 {reviewAll && (
                     <Link
                         to="/review"
-                        className="ml-auto rounded-full bg-accent px-3 py-1 text-sm font-medium text-on-accent hover:opacity-90"
+                        className="ml-auto rounded-md bg-accent px-3 py-1 text-sm font-medium text-on-accent hover:opacity-90"
                     >
                         {jobs.length === 1 ? 'Review it' : `Review all ${jobs.length}`}
                     </Link>
                 )}
             </div>
-            <ul className="flex flex-col gap-2.5">
+            <ul className="flex flex-col gap-2">
                 {jobs.map((job) => (
                     <DiscCard key={job.id} job={job} summary={summaries.get(job.id)} />
                 ))}
@@ -60,7 +60,7 @@ export function Home() {
     useTabTitle(needYou.length);
 
     return (
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-5">
             <Storage />
             <SinceLastVisit />
             <Drives jobs={newest} />

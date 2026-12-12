@@ -63,7 +63,7 @@ export function IdentityEdit({
             title="Change what this disc is"
             request={request}
             chooser={
-                <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-3">
                     <p className="text-sm text-muted">
                         Every filed track is renamed to where Engram would have put it under the right title. You see
                         every move before anything happens.
@@ -89,7 +89,7 @@ export function IdentityEdit({
                                             type="button"
                                             aria-pressed={tmdbId === result.tmdb_id}
                                             onClick={() => choose(result)}
-                                            className={`w-full rounded-lg px-3 py-2 text-left text-sm break-words hover:bg-raised aria-pressed:bg-accent/15 aria-pressed:text-ink ${FOCUS}`}
+                                            className={`w-full rounded-md px-3 py-2 text-left text-sm break-words hover:bg-raised aria-pressed:bg-accent/15 aria-pressed:text-ink ${FOCUS}`}
                                         >
                                             {result.name}
                                             {result.year && <span className="text-muted"> ({result.year})</span>}
@@ -99,7 +99,7 @@ export function IdentityEdit({
                             </ul>
                         )}
                     </div>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_6rem_6rem]">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_6rem_6rem]">
                         <label htmlFor={ids.title} className="text-sm font-medium">
                             Title
                             <input
@@ -202,7 +202,7 @@ export function TrackEdit({
                 filed.length === 0 ? (
                     <p className="text-sm text-muted">No track of this disc is in the library.</p>
                 ) : (
-                    <div className="flex flex-col gap-4">
+                    <div className="flex flex-col gap-3">
                         <label htmlFor={ids.track} className="text-sm font-medium">
                             Track
                             <select
@@ -224,7 +224,7 @@ export function TrackEdit({
                                 {kinds.map((option) => (
                                     <label
                                         key={option.value}
-                                        className={`flex items-center gap-2 rounded-full px-3 py-1.5 text-sm ring-1 ring-line has-checked:bg-accent/15 has-checked:ring-accent has-focus-visible:ring-2 has-focus-visible:ring-accent`}
+                                        className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-sm ring-1 ring-line has-checked:bg-accent/15 has-checked:ring-accent has-focus-visible:ring-2 has-focus-visible:ring-accent`}
                                     >
                                         <input
                                             type="radio"
