@@ -1,7 +1,30 @@
-/* Engram v2 styles: Tailwind classes against the Synapse tokens
-   (--color-sv-*), with real breakpoints instead of inline styles. */
-@import '../styles/fonts.css';
+/* Engram v2's own look: a calm media app. System font, neutral greys, one
+   accent, rounded surfaces. Dark is the lead theme; light follows the device.
+   Every colour is a light-dark() pair, so `bg-surface` etc. switch with the
+   device setting and need no `dark:` variants. */
 @import 'tailwindcss' source(none);
 @source './';
 @source '../../v2/index.html';
-@import '../styles/theme.css';
+
+@theme {
+    --color-canvas: light-dark(#f5f6f8, #0d0e11);
+    --color-surface: light-dark(#ffffff, #16181d);
+    --color-raised: light-dark(#eef0f3, #1f2229);
+    --color-line: light-dark(#dfe2e8, #2a2e37);
+    --color-ink: light-dark(#15171c, #eceef2);
+    --color-muted: light-dark(#5b6170, #a3a8b5);
+    --color-faint: light-dark(#8a909c, #6b7180);
+    --color-accent: light-dark(#5048d6, #9591fa);
+    --color-on-accent: light-dark(#ffffff, #12112b);
+    --color-good: light-dark(#1f8a4c, #63c98e);
+    --color-warn: light-dark(#a86200, #f0b44c);
+    --color-bad: light-dark(#c93a3a, #f27a7a);
+}
+
+:root {
+    color-scheme: light dark;
+}
+
+body {
+    @apply bg-canvas text-ink antialiased;
+}

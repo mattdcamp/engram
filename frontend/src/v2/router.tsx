@@ -1,11 +1,12 @@
 import type { QueryClient } from '@tanstack/react-query';
 import {
+    type RouterHistory,
     createRootRouteWithContext,
     createRoute,
     createRouter,
     lazyRouteComponent,
 } from '@tanstack/react-router';
-import { jobsQuery } from './api/queries';
+import { jobQuery, jobsQuery, reviewPlanQuery } from './api/queries';
 import { Shell } from './Shell';
 
 export interface RouterContext {
@@ -24,11 +25,28 @@ const homeRoute = createRoute({
     component: lazyRouteComponent(() => import('./routes/Home'), 'Home'),
 });
 
-export const routeTree = rootRoute.addChildren([homeRoute]);
+const reviewRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/review/$jobId',
+    params: {
+        parse: ({ jobId }) => ({ jobId: Number(jobId) }),
+        stringify: ({ jobId }) => ({ jobId: String(jobId) }),
+    },
+    loader: ({ context, params }) =>
+        Promise.all([
+            context.queryClient.ensureQueryData(jobQuery(params.jobId)),
+            context.queryClient.ensureQueryData(reviewPlanQuery(params.jobId)),
+        ]),
+    component: lazyRouteComponent(() => import('./routes/Review'), 'Review'),
+});
 
-export function createAppRouter(queryClient: QueryClient) {
+export const routeTree = rootRoute.addChildren([homeRoute, reviewRoute]);
+
+/** `history` is for tests; the app uses the browser's. */
+export function createAppRouter(queryClient: QueryClient, history?: RouterHistory) {
     return createRouter({
         routeTree,
+        ...(history ? { history } : {}),
         basepath: '/v2',
         context: { queryClient },
         defaultPreload: 'intent',

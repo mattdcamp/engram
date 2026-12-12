@@ -1,4 +1,6 @@
 @import 'tailwindcss' source(none);
 @source '../**/*.{js,ts,jsx,tsx}';
+/* Engram v2 (src/v2) has its own stylesheet; keep its classes out of this one. */
+@source not '../v2';
 
 @import 'tw-animate-css';

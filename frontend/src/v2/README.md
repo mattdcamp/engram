@@ -29,9 +29,14 @@ covers everything; then v2 moves to `/` and the old screens are deleted.
 - **React Compiler** memoizes automatically, so a live update re-renders the row that
   changed, not the page. It is enabled for `src/v2/` only, so the current
   interface builds exactly as before.
-- **Tailwind classes on the Synapse tokens** (`bg-sv-bg1`, `text-sv-cyan`, ...) give real
-  breakpoints, hover and focus styles, with no inline style objects and no
-  JavaScript layout hooks.
+- **Its own look** (`v2.css`): a calm media app. System font, neutral greys, one
+  accent, rounded surfaces, TMDB posters. Dark is the lead theme, and the page
+  follows the device's light/dark setting. Each colour token (`bg-surface`,
+  `text-muted`, `text-accent`, ...) is a CSS `light-dark()` pair, so components
+  need no `dark:` variants. It doesn't reuse the current interface's Synapse
+  tokens.
+- **Tailwind classes** give real breakpoints, hover and focus styles, with no
+  inline style objects and no JavaScript layout hooks.
 - **`@hey-api/openapi-ts`** generates types, the client and the Query helpers from
   FastAPI's schema, so the frontend can't silently drift from the backend. It
   supports TypeScript 6 (openapi-typescript doesn't yet).
