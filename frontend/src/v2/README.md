@@ -30,9 +30,16 @@ covers everything; then v2 moves to `/` and the old screens are deleted.
 - **React Compiler** memoizes automatically, so a live update re-renders the row that
   changed, not the page. It is enabled for `src/v2/` only, so the current
   interface builds exactly as before.
-- **Its own look** (`v2.css`): a calm media app. System font, neutral greys, one
-  accent, rounded surfaces, TMDB posters. Dark is the lead theme, and the page
-  follows the device's light/dark setting. Each colour token (`bg-surface`,
+- **Its own look** (`v2.css`): a utility you work in, with big TMDB posters and
+  preview stills as the one media touch (never shrink them). Dense rows, flat
+  surfaces with a 1px `line` border instead of soft rings and tinted washes,
+  small radii (`rounded-lg` cards, `rounded-md` buttons and inputs, `rounded-sm`
+  status tags), lists as rows with dividers. Figures are tabular, paths and codes
+  mono. The accent marks the one primary action, the current screen and focus;
+  colour otherwise only means good, warn or bad. Nothing a person reads is under
+  13px, and inputs are 16px on phones so iOS doesn't zoom. Text meets WCAG AA in
+  both themes. Dark is the lead theme, and the page follows the device's
+  light/dark setting. Each colour token (`bg-surface`,
   `text-muted`, `text-accent`, ...) is a CSS `light-dark()` pair, so components
   need no `dark:` variants. It doesn't reuse the current interface's Synapse
   tokens.

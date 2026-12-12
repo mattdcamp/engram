@@ -158,7 +158,7 @@ export function ToolPathCheck({ tool, path }: { tool: 'makemkv' | 'ffmpeg'; path
 
 function ToolCard({ name, result }: { name: string; result: ToolDetectionResult | undefined }) {
     return (
-        <li className="min-w-0 rounded-xl bg-raised px-3 py-2">
+        <li className="min-w-0 rounded-md bg-raised px-3 py-2">
             <p className="text-sm font-medium">
                 {name}{' '}
                 <span className={result?.found ? 'text-good' : 'text-warn'}>
@@ -179,7 +179,7 @@ function ToolCard({ name, result }: { name: string; result: ToolDetectionResult 
 export function ToolsStatus() {
     const tools = useQuery(toolsQuery());
     return (
-        <div className="flex flex-col gap-2 px-4 py-4">
+        <div className="flex flex-col gap-2 px-3 py-3">
             <div className="flex items-center gap-2">
                 <p className="flex-1 text-sm font-medium">Programs Engram uses</p>
                 <button
@@ -238,7 +238,7 @@ export function GpuPanel() {
     const failure = enable.error ?? disable.error;
 
     return (
-        <div className="flex flex-col gap-2 px-4 py-4" data-setting="enable_gpu_acceleration">
+        <div className="flex flex-col gap-2 px-3 py-3" data-setting="enable_gpu_acceleration">
             <p className="text-sm font-medium">GPU acceleration</p>
             <p className="text-sm text-muted text-pretty">
                 {status.isPending

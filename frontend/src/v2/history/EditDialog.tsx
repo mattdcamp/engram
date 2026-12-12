@@ -23,22 +23,22 @@ export function PlanView({ plan }: { plan: EditPlan }) {
     const nothing = plan.problems.find((p) => p.code === 'nothing_to_change');
     const warnings = plan.problems.filter((p) => !p.blocking);
     return (
-        <div className="mt-4 flex flex-col gap-3" data-plan={plan.token}>
+        <div className="mt-3 flex flex-col gap-2" data-plan={plan.token}>
             <p className="font-medium break-words">{plan.summary}</p>
             {blocking.length > 0 && (
                 <ul aria-label="Problems" className="flex flex-col gap-2">
                     {blocking.map((problem, i) => (
-                        <li key={i} data-problem={problem.code} className="rounded-xl bg-bad/10 px-3 py-2 text-sm break-words text-bad">
+                        <li key={i} data-problem={problem.code} className="rounded-md bg-bad/10 px-3 py-2 text-sm break-words text-bad">
                             {problem.message}
                         </li>
                     ))}
                 </ul>
             )}
-            {nothing && <p className="rounded-xl bg-raised px-3 py-2 text-sm text-muted">{nothing.message}</p>}
+            {nothing && <p className="rounded-md bg-raised px-3 py-2 text-sm text-muted">{nothing.message}</p>}
             {warnings.length > 0 && (
                 <ul aria-label="Worth knowing" className="flex flex-col gap-2">
                     {warnings.map((problem, i) => (
-                        <li key={i} data-problem={problem.code} className="rounded-xl bg-warn/10 px-3 py-2 text-sm break-words text-warn">
+                        <li key={i} data-problem={problem.code} className="rounded-md bg-warn/10 px-3 py-2 text-sm break-words text-warn">
                             {problem.message}
                         </li>
                     ))}
@@ -49,7 +49,7 @@ export function PlanView({ plan }: { plan: EditPlan }) {
                     <h3 className="text-sm font-medium text-muted">Will move {plural(plan.moves.length, 'file')}</h3>
                     <ol className="mt-2 flex flex-col gap-2">
                         {plan.moves.map((move) => (
-                            <li key={move.source} className="rounded-xl bg-raised px-3 py-2 text-sm">
+                            <li key={move.source} className="rounded-md bg-raised px-3 py-2 text-sm">
                                 {move.role === 'sidecar' && <p className="text-xs text-faint">Goes with the video</p>}
                                 <p>
                                     <span className="text-muted">From </span>
@@ -79,12 +79,12 @@ export function PlanView({ plan }: { plan: EditPlan }) {
 function ResultView({ result }: { result: EditResult }) {
     if (result.status === 'applied') {
         return (
-            <div className="mt-4 flex flex-col gap-2" role="status">
+            <div className="mt-3 flex flex-col gap-2" role="status">
                 <p className="font-medium text-good">{result.message}</p>
                 {(result.moved ?? []).length > 0 && (
                     <ol aria-label="Files moved" className="flex flex-col gap-2">
                         {(result.moved ?? []).map((move) => (
-                            <li key={move.target} className="rounded-xl bg-raised px-3 py-2 text-sm">
+                            <li key={move.target} className="rounded-md bg-raised px-3 py-2 text-sm">
                                 <span className="text-muted">Now at </span>
                                 <Path>{move.target}</Path>
                             </li>
@@ -95,14 +95,14 @@ function ResultView({ result }: { result: EditResult }) {
         );
     }
     return (
-        <div className="mt-4 flex flex-col gap-2">
-            <p role="alert" className="rounded-xl bg-bad/10 px-3 py-2 text-sm break-words text-bad">
+        <div className="mt-3 flex flex-col gap-2">
+            <p role="alert" className="rounded-md bg-bad/10 px-3 py-2 text-sm break-words text-bad">
                 {result.message}
             </p>
             {(result.stuck ?? []).length > 0 && (
                 <ul aria-label="Files that could not be put back" className="flex flex-col gap-2">
                     {(result.stuck ?? []).map((stuck) => (
-                        <li key={stuck.target} className="rounded-xl bg-bad/10 px-3 py-2 text-sm text-bad">
+                        <li key={stuck.target} className="rounded-md bg-bad/10 px-3 py-2 text-sm text-bad">
                             Still at <Path>{stuck.target}</Path> (it belongs at <Path>{stuck.source}</Path>): {stuck.error}
                         </li>
                     ))}
@@ -184,10 +184,10 @@ export function EditDialog({
 
     return (
         <Modal open={open} onOpenChange={close} title={title}>
-            {!plan && !done && <div className="mt-4">{chooser}</div>}
+            {!plan && !done && <div className="mt-3">{chooser}</div>}
             {plan && !done && <PlanView plan={plan} />}
             {plan && !done && plan.record_only_possible && (
-                <label htmlFor={recordOnlyId} className="mt-3 flex items-start gap-2 text-sm">
+                <label htmlFor={recordOnlyId} className="mt-2 flex items-start gap-2 text-sm">
                     <input
                         id={recordOnlyId}
                         type="checkbox"
@@ -200,11 +200,11 @@ export function EditDialog({
             )}
             {result && <ResultView result={result} />}
             {error && (
-                <p role="alert" className="mt-3 rounded-xl bg-bad/10 px-3 py-2 text-sm break-words text-bad">
+                <p role="alert" className="mt-2 rounded-md bg-bad/10 px-3 py-2 text-sm break-words text-bad">
                     {errorText(error)}
                 </p>
             )}
-            <div className="mt-5 flex flex-wrap justify-end gap-2">
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
                 {done ? (
                     <CloseButton>Close</CloseButton>
                 ) : plan ? (

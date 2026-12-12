@@ -49,7 +49,7 @@ function Row({ job, selected, onToggle }: { job: HistoryJob; selected: boolean; 
     const outcome = job.outcome ?? 'in_progress';
     const year = job.content_type === 'movie' ? job.tmdb_year : null;
     return (
-        <li className="flex items-center gap-3 rounded-2xl bg-surface p-3 ring-1 ring-line/70">
+        <li className="flex items-center gap-2 px-2.5 py-2">
             <input
                 type="checkbox"
                 checked={selected}
@@ -61,9 +61,9 @@ function Row({ job, selected, onToggle }: { job: HistoryJob; selected: boolean; 
             <Link
                 to="/history/$jobId"
                 params={{ jobId: job.id }}
-                className={`min-w-0 flex-1 rounded-lg py-0.5 ${FOCUS}`}
+                className={`min-w-0 flex-1 rounded-md py-0.5 ${FOCUS}`}
             >
-                <p className="font-semibold tracking-tight break-words">
+                <p className="font-semibold break-words">
                     {title}
                     {year ? <span className="font-normal text-muted"> ({year})</span> : null}
                 </p>
@@ -72,7 +72,7 @@ function Row({ job, selected, onToggle }: { job: HistoryJob; selected: boolean; 
                     {when(job.completed_at ?? job.created_at) ? ` · ${when(job.completed_at ?? job.created_at)}` : ''}
                 </p>
             </Link>
-            <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${OUTCOME_TONES[outcome] ?? ''}`}>
+            <span className={`shrink-0 rounded-sm border px-1.5 py-0.5 text-xs font-medium ${OUTCOME_TONES[outcome] ?? ''}`}>
                 {OUTCOME_LABELS[outcome] ?? outcome}
             </span>
         </li>
@@ -96,7 +96,7 @@ function Filters({ filters }: { filters: HistoryFilters }) {
 
     const filtered = !!(filters.q || filters.type || filters.outcome || filters.from || filters.to);
     return (
-        <div className="flex flex-col gap-3 rounded-2xl bg-surface p-3 ring-1 ring-line/70" role="search">
+        <div className="flex flex-col gap-2 rounded-lg bg-surface p-2.5 border border-line" role="search">
             <label htmlFor={ids.search} className="sr-only">
                 Search History
             </label>
@@ -166,7 +166,7 @@ function Filters({ filters }: { filters: HistoryFilters }) {
                         setText('');
                         void navigate({ search: {}, replace: true });
                     }}
-                    className={`self-start rounded-lg px-2 py-1 text-sm text-accent hover:bg-accent/10 ${FOCUS}`}
+                    className={`self-start rounded-md px-2 py-1 text-sm text-accent hover:bg-accent/10 ${FOCUS}`}
                 >
                     Clear search and filters
                 </button>
@@ -239,9 +239,9 @@ export function HistoryList() {
 
     const refused = remove.data?.refused ?? [];
     return (
-        <div className="flex flex-col gap-4 pb-28">
+        <div className="flex flex-col gap-3 pb-28">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <h1 className="text-2xl font-semibold tracking-tight">History</h1>
+                <h1 className="text-xl font-semibold">History</h1>
                 <CommandButton command={exportCsv} look="quiet" className="ml-auto" />
             </div>
             <Filters filters={filters} />
@@ -257,7 +257,7 @@ export function HistoryList() {
             ) : jobs.length === 0 ? (
                 <p className="py-16 text-center text-muted">{filtered ? 'No discs match.' : 'Nothing ripped yet.'}</p>
             ) : (
-                <ul className="flex flex-col gap-2.5" aria-label="Ripped discs">
+                <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface" aria-label="Ripped discs">
                     {jobs.map((job) => (
                         <Row key={job.id} job={job} selected={selected.has(job.id)} onToggle={() => toggle(job.id)} />
                     ))}
@@ -279,8 +279,8 @@ export function HistoryList() {
             )}
 
             {count > 0 && (
-                <footer className="fixed inset-x-0 bottom-0 z-10 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-                    <div className="mx-auto flex max-w-4xl items-center gap-2 rounded-2xl bg-surface/90 p-2 pl-4 shadow-2xl ring-1 ring-line backdrop-blur-lg">
+                <footer className="fixed inset-x-0 bottom-0 z-10 px-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+                    <div className="mx-auto flex max-w-4xl items-center gap-2 rounded-lg bg-surface/90 p-2 pl-3 shadow-lg border border-line backdrop-blur-lg">
                         <span className="text-sm text-muted">{plural(count, 'disc')} selected</span>
                         <CommandButton command={clearSelection} look="plain" className="ml-auto" />
                         <CommandButton command={removeSelected} look="danger" />

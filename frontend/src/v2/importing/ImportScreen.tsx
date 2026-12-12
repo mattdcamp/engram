@@ -207,15 +207,15 @@ export function Import() {
     const shownError = openError ?? (browse.isError && !listing ? { path, text: importErrorText(browse.error) } : null);
 
     return (
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-4">
             <div>
-                <h1 className="text-xl font-semibold tracking-tight">Import</h1>
+                <h1 className="text-lg font-semibold">Import</h1>
                 <p className="mt-1 text-sm text-muted">
                     Bring in videos or disc backups that are already on the server’s disks.
                 </p>
             </div>
 
-            <section aria-label="Folders on the server" className="flex flex-col gap-3 rounded-2xl bg-surface p-3 ring-1 ring-line/70 sm:p-4">
+            <section aria-label="Folders on the server" className="flex flex-col gap-2 rounded-lg bg-surface p-2.5 border border-line sm:p-3">
                 <form
                     className="flex gap-2"
                     onSubmit={(event) => {
@@ -233,7 +233,7 @@ export function Import() {
                         placeholder="Type or paste a folder path"
                         spellCheck={false}
                         autoComplete="off"
-                        className={`min-w-0 flex-1 rounded-lg bg-canvas px-3 py-2 font-mono text-sm ring-1 ring-line ${FOCUS}`}
+                        className={`min-w-0 flex-1 rounded-md border border-line bg-canvas px-3 py-2 font-mono text-base sm:text-sm ${FOCUS}`}
                     />
                     <CommandButton command={go} look="quiet" />
                 </form>
@@ -252,7 +252,7 @@ export function Import() {
                     </div>
                 )}
                 {shownError && (
-                    <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg bg-bad/10 px-3 py-2 text-sm text-bad">
+                    <div role="alert" className="flex flex-wrap items-center gap-2 rounded-md bg-bad/10 px-3 py-2 text-sm text-bad">
                         <p className="min-w-0 flex-1 break-words">
                             Couldn’t open {shownError.path ? <span className="break-all">{shownError.path}</span> : 'the drives list'}:{' '}
                             {shownError.text}
@@ -283,7 +283,7 @@ export function Import() {
             </section>
 
             {selected.length > 0 && (
-                <section aria-label="To import" className="flex flex-col gap-3 rounded-2xl bg-surface p-3 ring-1 ring-line/70 sm:p-4">
+                <section aria-label="To import" className="flex flex-col gap-2 rounded-lg bg-surface p-2.5 border border-line sm:p-3">
                     <div className="flex items-center gap-2">
                         <h2 className="flex-1 font-semibold">To import</h2>
                         <CommandButton command={clear} look="plain" />
@@ -314,7 +314,7 @@ export function Import() {
                         ))}
                     </fieldset>
 
-                    <div className="flex flex-wrap items-center gap-3 border-t border-line/60 pt-3">
+                    <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
                         <p className="min-w-0 flex-1 text-sm text-muted" data-totals>
                             {plural(totals.jobs, 'job')} · {plural(totals.files, 'file')}
                             {totals.backups > 0 && ` · ${plural(totals.backups, 'disc backup')}`} · {size(totals.bytes)}

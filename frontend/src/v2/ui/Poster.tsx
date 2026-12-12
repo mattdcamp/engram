@@ -9,13 +9,13 @@ export function Poster({ job, className = 'w-14' }: { job: Job; className?: stri
     const url = data?.poster_url;
     return (
         <div
-            className={`relative aspect-[2/3] shrink-0 overflow-hidden rounded-lg bg-raised ring-1 ring-line ${className}`}
+            className={`relative aspect-[2/3] shrink-0 overflow-hidden rounded-md bg-raised border border-line ${className}`}
             aria-hidden
         >
             {url ? (
                 <img src={url} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
             ) : (
-                <span className="absolute inset-0 grid place-items-center text-lg font-semibold text-faint">
+                <span className="absolute inset-0 grid place-items-center text-base font-semibold text-faint">
                     {jobName(job).charAt(0).toUpperCase()}
                 </span>
             )}

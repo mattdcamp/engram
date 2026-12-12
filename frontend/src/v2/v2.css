@@ -1,5 +1,6 @@
-/* Engram v2's own look: a calm media app. System font, neutral greys, one
-   accent, rounded surfaces. Dark is the lead theme; light follows the device.
+/* Engram v2's own look: a utility with big posters. System font, neutral
+   greys, one accent, flat surfaces with 1px borders, small radii, dense rows,
+   tabular figures. Dark is the lead theme; light follows the device.
    Every colour is a light-dark() pair, so `bg-surface` etc. switch with the
    device setting and need no `dark:` variants. */
 @import 'tailwindcss' source(none);
@@ -10,15 +11,19 @@
     --color-canvas: light-dark(#f5f6f8, #0d0e11);
     --color-surface: light-dark(#ffffff, #16181d);
     --color-raised: light-dark(#eef0f3, #1f2229);
-    --color-line: light-dark(#dfe2e8, #2a2e37);
+    --color-line: light-dark(#d5d9e0, #2c3039);
     --color-ink: light-dark(#15171c, #eceef2);
-    --color-muted: light-dark(#5b6170, #a3a8b5);
-    --color-faint: light-dark(#8a909c, #6b7180);
-    --color-accent: light-dark(#5048d6, #9591fa);
+    --color-muted: light-dark(#4f5563, #a3a8b5);
+    --color-faint: light-dark(#666c79, #8b91a0);
+    --color-accent: light-dark(#4b42cf, #9591fa);
     --color-on-accent: light-dark(#ffffff, #12112b);
-    --color-good: light-dark(#1f8a4c, #63c98e);
-    --color-warn: light-dark(#a86200, #f0b44c);
-    --color-bad: light-dark(#c93a3a, #f27a7a);
+    --color-good: light-dark(#17703d, #63c98e);
+    --color-warn: light-dark(#8a4f00, #f0b44c);
+    --color-bad: light-dark(#b02e2e, #f27a7a);
+
+    /* Nothing a person reads is smaller than 13px. */
+    --text-xs: 0.8125rem;
+    --text-xs--line-height: 1.125rem;
 }
 
 :root {
@@ -27,6 +32,8 @@
 
 body {
     @apply bg-canvas text-ink antialiased;
+    /* Figures line up in columns everywhere. */
+    font-variant-numeric: tabular-nums;
 }
 
 /* Progress with no figure yet: diagonal stripes sliding sideways. */

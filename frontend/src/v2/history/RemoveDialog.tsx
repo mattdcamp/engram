@@ -26,11 +26,11 @@ export function RemoveDialog({
             description="This removes the record only. Files already in your library are not touched, moved or deleted."
         >
             {error && (
-                <p role="alert" className="mt-3 rounded-xl bg-bad/10 px-3 py-2 text-sm break-words text-bad">
+                <p role="alert" className="mt-2 rounded-md bg-bad/10 px-3 py-2 text-sm break-words text-bad">
                     {error}
                 </p>
             )}
-            <div className="mt-5 flex justify-end gap-2">
+            <div className="mt-4 flex justify-end gap-2">
                 <CloseButton />
                 <button type="button" onClick={onConfirm} disabled={busy} className={BUTTON.danger}>
                     {busy ? 'Removing…' : 'Remove'}

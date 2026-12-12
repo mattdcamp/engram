@@ -30,7 +30,7 @@ export function Outcome({ outcomes, force }: { outcomes: StartOutcome[]; force: 
     const failed = outcomes.filter((o) => o.error);
     const all = started + blocked;
     return (
-        <section aria-label="Import result" aria-live="polite" className="rounded-2xl bg-surface p-4 ring-1 ring-line/70">
+        <section aria-label="Import result" aria-live="polite" className="rounded-lg bg-surface p-3 border border-line">
             <h2 className="font-semibold">
                 {failed.length === outcomes.length
                     ? 'The import didn’t start'
@@ -38,12 +38,12 @@ export function Outcome({ outcomes, force }: { outcomes: StartOutcome[]; force: 
                       ? `Started ${started === 1 ? '1 disc' : `${started} discs`}`
                       : `Started ${started} of ${all}`}
             </h2>
-            <ul className="mt-2 flex flex-col gap-3 text-sm">
+            <ul className="mt-2 flex flex-col gap-2 text-sm">
                 {outcomes.map((outcome) => (
                     <li key={outcome.path} data-outcome-path={outcome.path}>
                         <p className="font-medium break-words">{leaf(outcome.path)}</p>
                         {outcome.error && (
-                            <p role="alert" className="mt-1 rounded-lg bg-bad/10 px-3 py-2 break-words text-bad">
+                            <p role="alert" className="mt-1 rounded-md bg-bad/10 px-3 py-2 break-words text-bad">
                                 Couldn’t start: {outcome.error}
                             </p>
                         )}
@@ -61,7 +61,7 @@ export function Outcome({ outcomes, force }: { outcomes: StartOutcome[]; force: 
                         {outcome.blocked.length > 0 && (
                             <ul className="mt-1 flex flex-col gap-1.5">
                                 {outcome.blocked.map((unit) => (
-                                    <li key={unit.unit_key} data-blocked={unit.reason} className="rounded-lg bg-warn/10 px-3 py-2">
+                                    <li key={unit.unit_key} data-blocked={unit.reason} className="rounded-md bg-warn/10 px-3 py-2">
                                         <p className="font-medium break-words">{unitName(unit)}</p>
                                         <p className="text-warn">
                                             {unit.reason === 'in_flight' ? (
@@ -89,7 +89,7 @@ export function Outcome({ outcomes, force }: { outcomes: StartOutcome[]; force: 
                 ))}
             </ul>
             {started > 0 && (
-                <p className="mt-3 text-sm text-muted">
+                <p className="mt-2 text-sm text-muted">
                     New discs appear on the{' '}
                     <Link to="/" className={`rounded text-accent hover:underline ${FOCUS}`}>
                         home screen
@@ -98,7 +98,7 @@ export function Outcome({ outcomes, force }: { outcomes: StartOutcome[]; force: 
                 </p>
             )}
             {force.enabled !== false && (
-                <div className="mt-3">
+                <div className="mt-2">
                     <CommandButton command={force} />
                 </div>
             )}

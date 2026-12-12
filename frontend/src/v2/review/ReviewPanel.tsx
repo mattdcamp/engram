@@ -57,9 +57,9 @@ const RIPPED = new Set(['review', 'matched', 'matching', 'completed']);
 
 function Group({ group, children }: { group: ReviewGroup; children: ReactNode }) {
     return (
-        <details open={!group.collapsed} className="group border-t border-line/60" data-group={group.key}>
-            <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 select-none hover:bg-raised/50 [&::-webkit-details-marker]:hidden">
-                <span className="font-semibold tracking-tight">{group.label}</span>
+        <details open={!group.collapsed} className="group border-t border-line" data-group={group.key}>
+            <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 select-none hover:bg-raised/50 [&::-webkit-details-marker]:hidden">
+                <span className="font-semibold">{group.label}</span>
                 <span className="text-sm text-muted">{group.summary}</span>
                 <svg
                     viewBox="0 0 16 16"
@@ -69,7 +69,7 @@ function Group({ group, children }: { group: ReviewGroup; children: ReactNode })
                     <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
                 </svg>
             </summary>
-            <ul className="divide-y divide-line/60 border-t border-line/60">{children}</ul>
+            <ul className="divide-y divide-line border-t border-line">{children}</ul>
         </details>
     );
 }
@@ -99,11 +99,11 @@ export function ReviewPanel({ job, onDone }: { job: Job; onDone: () => void }) {
     const { data: plan, error } = useQuery(reviewPlanQuery(job.id));
     if (!plan) {
         return error ? (
-            <p role="alert" className="border-t border-line/60 px-4 py-4 text-sm break-words text-bad">
+            <p role="alert" className="border-t border-line px-3 py-3 text-sm break-words text-bad">
                 Couldn&apos;t load this disc: {errorText(error)}
             </p>
         ) : (
-            <div className="border-t border-line/60 px-4 py-5">
+            <div className="border-t border-line px-3 py-4">
                 <ProgressBar value={null} label="Loading this disc" />
             </div>
         );
@@ -429,7 +429,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
     return (
         <div className="flex flex-col" data-panel={jobId}>
             {(plan.review_reason || plan.blockers.length > 0 || identify.enabled || dialogue) && (
-                <div className="flex flex-col gap-2 border-t border-line/60 px-4 py-3">
+                <div className="flex flex-col gap-2 border-t border-line px-3 py-2">
                     {plan.review_reason && plan.review_reason !== dialogue?.sentence && (
                         <p className="text-sm break-words text-muted">{plan.review_reason}</p>
                     )}
@@ -445,10 +445,10 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                                 <li
                                     key={blocker.code}
                                     data-blocker={blocker.code}
-                                    className={`rounded-xl px-3 py-2 text-sm break-words ${
+                                    className={`rounded-md border px-3 py-1.5 text-sm break-words ${
                                         blocker.code === 'runtime_mismatch' || blocker.code === 'rip_failed'
-                                            ? 'bg-warn/10 text-warn'
-                                            : 'bg-accent/10 text-ink'
+                                            ? 'border-warn/40 bg-warn/5 text-warn'
+                                            : 'border-line bg-raised/50 text-ink'
                                     }`}
                                 >
                                     {blocker.text}
@@ -465,13 +465,13 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
             )}
 
             {(identifying || (reviewing && action.code === 'identify')) && (
-                <div className="border-t border-line/60 px-4 py-4" data-identity>
+                <div className="border-t border-line px-3 py-3" data-identity>
                     <IdentityStep job={job} onDone={() => void settle('Saved. Engram is looking at the disc again.')} />
                     {identifying && action.code !== 'identify' && (
                         <button
                             type="button"
                             onClick={() => setIdentifying(false)}
-                            className="mt-3 text-sm text-muted hover:text-ink"
+                            className="mt-2 text-sm text-muted hover:text-ink"
                         >
                             Leave it as it is
                         </button>
@@ -480,12 +480,12 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
             )}
 
             {askSeason && (
-                <label className="flex flex-wrap items-center gap-3 border-t border-line/60 px-4 py-3 text-sm">
+                <label className="flex flex-wrap items-center gap-2 border-t border-line px-3 py-2 text-sm">
                     <span className="font-medium">Season</span>
                     <select
                         value={season ?? ''}
                         onChange={(e) => setSeason(e.target.value ? Number(e.target.value) : null)}
-                        className="rounded-lg bg-raised px-2.5 py-1.5 ring-1 ring-line focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                        className="rounded-md border border-line bg-raised px-2.5 py-1.5 text-base sm:text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                     >
                         <option value="">{job.detected_season != null ? `Season ${job.detected_season}` : 'Choose…'}</option>
                         {seasons.map((n) => (
@@ -498,7 +498,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                 </label>
             )}
             {progress && activeSeason != null && (
-                <div className="border-t border-line/60 px-4 py-3 text-sm break-words text-muted" data-season-progress>
+                <div className="border-t border-line px-3 py-2 text-sm break-words text-muted" data-season-progress>
                     {progressText(progress, activeSeason).map((line, i) => (
                         <p key={line} className={i === 0 ? 'text-ink' : line.includes('filed again') ? 'text-warn' : undefined}>
                             {line}
@@ -507,7 +507,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                 </div>
             )}
             {isTv && reviewing && roster && !roster.available && (
-                <p className="border-t border-line/60 px-4 py-3 text-sm break-words text-muted">
+                <p className="border-t border-line px-3 py-2 text-sm break-words text-muted">
                     Episode names aren&apos;t available{roster.reason ? ` (${roster.reason})` : ''}. Numbered episodes are
                     offered instead.
                 </p>
@@ -517,10 +517,10 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                 <div
                     role="toolbar"
                     aria-label="Select tracks"
-                    className="flex flex-wrap items-center gap-2 border-t border-line/60 px-4 py-2.5"
+                    className="flex flex-wrap items-center gap-2 border-t border-line px-3 py-1.5"
                 >
                     {bulk.slice(0, 3).map((command) => (
-                        <CommandButton key={command.id} command={command} look="plain" className="ring-1 ring-line" />
+                        <CommandButton key={command.id} command={command} look="plain" className="!border-line" />
                     ))}
                     {picked.length > 0 && (
                         <>
@@ -578,7 +578,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                 );
             })}
 
-            <div className="sticky bottom-0 flex flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-b-2xl border-t border-line/60 bg-surface/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
+            <div className="sticky bottom-0 flex flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-b-lg border-t border-line bg-surface/95 px-3 py-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
                 {failure ? (
                     <p role="alert" className="min-w-0 flex-1 basis-48 text-sm break-words text-bad">
                         {errorText(failure)}

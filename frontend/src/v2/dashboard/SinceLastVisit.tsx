@@ -59,7 +59,7 @@ export function SinceLastVisit() {
 
     if (!seenAt || finished.length === 0) return null;
     return (
-        <section aria-label="Since you last looked" className="rounded-2xl bg-surface p-4 ring-1 ring-line/70">
+        <section aria-label="Since you last looked" className="rounded-lg bg-surface p-3 border border-line">
             <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
                 <div className="min-w-0 flex-1 basis-56">
                     <h2 className="font-medium">
@@ -69,7 +69,7 @@ export function SinceLastVisit() {
                 </div>
                 <CommandButton command={dismiss} look="quiet" />
             </div>
-            <dl className="mt-3 flex flex-col gap-2 text-sm">
+            <dl className="mt-2 flex flex-col gap-2 text-sm">
                 {GROUPS.map(({ outcome, label, tone }) => {
                     const discs = finished.filter((row) => (row.outcome ?? 'filed') === outcome);
                     if (discs.length === 0) return null;

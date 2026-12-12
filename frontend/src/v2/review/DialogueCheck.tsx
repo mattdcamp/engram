@@ -41,7 +41,7 @@ export function DialogueCheck({ job, onSwitched }: { job: Job; onSwitched: () =>
           }
         : null;
     return (
-        <div className="rounded-xl bg-warn/10 px-3 py-2.5 text-sm ring-1 ring-warn/30" data-dialogue="disagrees">
+        <div className="rounded-md bg-warn/10 px-3 py-1.5 text-sm border border-warn/40" data-dialogue="disagrees">
             <p className="font-medium break-words text-warn">
                 {result.sentence ?? 'The dialogue does not sound like this movie.'}
             </p>
@@ -51,7 +51,7 @@ export function DialogueCheck({ job, onSwitched }: { job: Job; onSwitched: () =>
                 </p>
             )}
             {change && (
-                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                <div className="mt-2 flex flex-wrap items-center gap-2">
                     <CommandButton command={change} look="primary" className="!py-1.5" />
                     <span className="text-muted">or file it as it is with the button below.</span>
                 </div>

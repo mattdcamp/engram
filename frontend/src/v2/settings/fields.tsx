@@ -19,10 +19,10 @@ export type TextField = FieldsOf<string>;
 export type NumberField = FieldsOf<number>;
 
 export const inputClass =
-    'block w-full min-w-0 rounded-lg bg-raised px-3 py-2 text-sm text-ink ring-1 ring-line placeholder:text-faint focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60';
+    'block w-full min-w-0 rounded-md border border-line bg-raised px-3 py-2 text-base text-ink sm:text-sm placeholder:text-faint focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60';
 export const buttonClass =
-    'shrink-0 rounded-lg bg-raised px-3 py-2 text-sm font-medium text-ink ring-1 ring-line hover:bg-line/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50';
-const rowClass = 'flex flex-col gap-2 px-4 py-4';
+    'shrink-0 rounded-md border border-line bg-surface px-3 py-2 text-sm font-medium text-ink hover:bg-raised focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50';
+const rowClass = 'flex flex-col gap-1.5 px-3 py-2.5';
 const labelClass = 'text-sm font-medium text-ink';
 const helpClass = 'text-sm text-muted text-pretty';
 
@@ -78,7 +78,7 @@ export function ToggleSetting({
     return (
         <>
             <Field.Root className={rowClass} data-setting={field}>
-                <div className="flex items-start gap-4">
+                <div className="flex items-start gap-3">
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
                         <Field.Label className={labelClass}>{label}</Field.Label>
                         {help && <Field.Description className={helpClass}>{help}</Field.Description>}
@@ -330,8 +330,8 @@ export function SecretSetting({
             <div className="flex flex-wrap items-center gap-2">
                 <Field.Label className={labelClass}>{label}</Field.Label>
                 <span
-                    className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                        isSet ? 'bg-good/15 text-good' : 'bg-raised text-muted'
+                    className={`rounded-sm border px-1.5 text-xs font-medium ${
+                        isSet ? 'border-good/40 text-good' : 'border-line text-muted'
                     }`}
                 >
                     {isSet ? setText : notSetText}
@@ -386,23 +386,23 @@ function RemoveButton({ label, confirm, run }: { label: string; confirm: string;
             <Dialog.Trigger className={`${buttonClass} text-bad`}>Remove</Dialog.Trigger>
             <Dialog.Portal>
                 <Dialog.Backdrop className="fixed inset-0 z-20 bg-black/50 backdrop-blur-sm" />
-                <Dialog.Popup className="fixed inset-x-4 bottom-4 z-30 mx-auto max-w-md rounded-2xl bg-surface p-5 text-ink shadow-2xl ring-1 ring-line focus:outline-none sm:top-1/3 sm:bottom-auto">
-                    <Dialog.Title className="text-lg font-semibold tracking-tight">{label}?</Dialog.Title>
+                <Dialog.Popup className="fixed inset-x-4 bottom-4 z-30 mx-auto max-w-md rounded-lg bg-surface p-4 text-ink shadow-lg border border-line focus:outline-none sm:top-1/3 sm:bottom-auto">
+                    <Dialog.Title className="text-base font-semibold">{label}?</Dialog.Title>
                     <Dialog.Description className="mt-1 text-sm text-muted">{confirm}</Dialog.Description>
                     {error && (
-                        <p className="mt-3 text-sm text-bad" role="alert">
+                        <p className="mt-2 text-sm text-bad" role="alert">
                             {error}
                         </p>
                     )}
-                    <div className="mt-5 flex justify-end gap-2">
-                        <Dialog.Close className="rounded-lg px-4 py-2 text-sm text-muted hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+                    <div className="mt-4 flex justify-end gap-2">
+                        <Dialog.Close className="rounded-md px-3 py-2 text-sm text-muted hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
                             Cancel
                         </Dialog.Close>
                         <button
                             type="button"
                             onClick={remove}
                             disabled={busy}
-                            className="rounded-lg bg-bad px-4 py-2 text-sm font-medium text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50"
+                            className="rounded-md bg-bad px-3 py-2 text-sm font-medium text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50"
                         >
                             Remove
                         </button>
@@ -421,7 +421,7 @@ export function Group({ title, help, children }: { title: string; help?: ReactNo
                 <h3 className="text-sm font-medium text-muted">{title}</h3>
                 {help && <p className="mt-0.5 text-sm text-faint text-pretty">{help}</p>}
             </div>
-            <div className="divide-y divide-line/70 rounded-2xl bg-surface ring-1 ring-line/70">{children}</div>
+            <div className="divide-y divide-line rounded-lg bg-surface border border-line">{children}</div>
         </section>
     );
 }

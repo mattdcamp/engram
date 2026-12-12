@@ -25,7 +25,7 @@ export function PreviewCard({
 }) {
     const preview = query.data;
     return (
-        <li data-selected-path={path} className="rounded-xl bg-canvas p-3 ring-1 ring-line/70">
+        <li data-selected-path={path} className="rounded-md bg-canvas p-2.5 border border-line">
             <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
                     <p className="font-medium break-words">{leaf(path)}</p>
@@ -45,7 +45,7 @@ export function PreviewCard({
                     </div>
                 )}
                 {query.isError && (
-                    <p role="alert" className="mt-2 rounded-lg bg-bad/10 px-3 py-2 break-words text-bad">
+                    <p role="alert" className="mt-2 rounded-md bg-bad/10 px-3 py-2 break-words text-bad">
                         {preview ? 'Couldn’t look again: ' : 'Couldn’t look in this folder: '}
                         {importErrorText(query.error)}
                     </p>
@@ -60,7 +60,7 @@ function PreviewBody({ preview }: { preview: Preview }) {
         return <p className="text-muted">No video files or disc backups found here.</p>;
     }
     return (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-2">
             {byShow(preview.units).map(([show, units]) => (
                 <div key={show ?? ''}>
                     <p className="text-muted">
@@ -101,14 +101,14 @@ function PreviewBody({ preview }: { preview: Preview }) {
                 </div>
             )}
             {preview.loose_files.length > 0 && (
-                <p className="rounded-lg bg-warn/10 px-3 py-2 text-warn">
+                <p className="rounded-md bg-warn/10 px-3 py-2 text-warn">
                     {plural(preview.loose_files.length, 'file')} beside the Season folders won’t be imported. Move{' '}
                     {preview.loose_files.length === 1 ? 'it' : 'them'} into a Season folder to include{' '}
                     {preview.loose_files.length === 1 ? 'it' : 'them'}.
                 </p>
             )}
             {preview.truncated && (
-                <p className="rounded-lg bg-warn/10 px-3 py-2 text-warn">
+                <p className="rounded-md bg-warn/10 px-3 py-2 text-warn">
                     This folder is very large; only part of it was scanned.
                 </p>
             )}

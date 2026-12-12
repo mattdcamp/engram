@@ -37,7 +37,7 @@ const route = getRouteApi('/history/$jobId');
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
     return (
-        <section aria-label={title} className="rounded-2xl bg-surface p-4 ring-1 ring-line/70">
+        <section aria-label={title} className="rounded-lg bg-surface p-3 border border-line">
             <h2 className="text-sm font-medium text-muted">{title}</h2>
             <div className="mt-2">{children}</div>
         </section>
@@ -92,7 +92,7 @@ function TrackRow({
     const became = trackBecame(track, detail.content_type, names);
     const tone = track.outcome === 'filed' || track.outcome === 'extra' ? 'text-ink' : track.outcome === 'did_not_rip' ? 'text-bad' : 'text-muted';
     return (
-        <li className="flex flex-col gap-1.5 py-3" data-track={track.title_id}>
+        <li className="flex flex-col gap-1.5 py-2" data-track={track.title_id}>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <span className="font-medium">Track {track.title_index + 1}</span>
                 <span className="text-sm text-muted tabular-nums">{facts.join(' · ')}</span>
@@ -101,7 +101,7 @@ function TrackRow({
                         type="button"
                         onClick={onChange}
                         aria-label={`Change track ${track.title_index + 1}`}
-                        className={`ml-auto rounded-full px-3 py-1 text-sm font-medium text-accent ring-1 ring-accent/40 hover:bg-accent/10 ${FOCUS}`}
+                        className={`ml-auto rounded-md border border-line bg-surface px-3 py-1 text-sm font-medium text-ink hover:bg-raised ${FOCUS}`}
                     >
                         Change…
                     </button>
@@ -137,7 +137,7 @@ function TrackRow({
 
 function EditRow({ edit }: { edit: HistoryEdit }) {
     return (
-        <li className="flex flex-col gap-1 py-3">
+        <li className="flex flex-col gap-1 py-2">
             <p className="text-sm break-words">
                 <span className="font-medium">{edit.summary}</span>
                 <span className="text-muted"> · {when(edit.created_at)}</span>
@@ -220,11 +220,11 @@ export function HistoryDetail() {
     const editingTrack = editing?.kind === 'track' ? editing : null;
 
     return (
-        <div className="flex flex-col gap-4">
-            <Link to="/history" className={`self-start rounded-lg text-sm text-muted hover:text-ink ${FOCUS}`}>
+        <div className="flex flex-col gap-3">
+            <Link to="/history" className={`self-start rounded-md text-sm text-muted hover:text-ink ${FOCUS}`}>
                 ← History
             </Link>
-            <header className="flex items-end gap-4">
+            <header className="flex items-end gap-3">
                 <HistoryPoster
                     jobId={detail.id}
                     title={title}
@@ -232,7 +232,7 @@ export function HistoryDetail() {
                     className="w-20 sm:w-24"
                 />
                 <div className="min-w-0 pb-1">
-                    <h1 className="text-2xl font-semibold tracking-tight text-balance break-words">
+                    <h1 className="text-xl font-semibold text-balance break-words">
                         {title}
                         {!isTv && detail.tmdb_year ? <span className="font-normal text-muted"> ({detail.tmdb_year})</span> : null}
                     </h1>
@@ -241,7 +241,7 @@ export function HistoryDetail() {
                         {plural(detail.tracks.length, 'track')}
                     </p>
                     <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-muted">
-                        <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${OUTCOME_TONES[outcome] ?? ''}`}>
+                        <span className={`rounded-sm border px-1.5 py-0.5 text-xs font-medium ${OUTCOME_TONES[outcome] ?? ''}`}>
                             {OUTCOME_LABELS[outcome] ?? outcome}
                         </span>
                         {when(detail.completed_at ?? detail.created_at)}
@@ -252,13 +252,13 @@ export function HistoryDetail() {
             <DiscNote jobId={detail.id} note={detail.note} />
 
             {detail.error_message && (
-                <p role="note" className="rounded-xl bg-bad/10 px-4 py-3 text-sm break-words text-bad">
+                <p role="note" className="rounded-md bg-bad/10 px-3 py-2 text-sm break-words text-bad">
                     {detail.error_message}
                 </p>
             )}
 
             {detail.earlier_rips.length > 0 && (
-                <section aria-label="You already have this" className="rounded-2xl bg-warn/10 p-4 text-sm ring-1 ring-warn/30">
+                <section aria-label="You already have this" className="rounded-lg bg-warn/10 p-3 text-sm border border-warn/40">
                     <h2 className="font-medium text-warn">You already have this</h2>
                     <ul className="mt-1.5 flex flex-col gap-1">
                         {detail.earlier_rips.map((rip) => (
@@ -297,7 +297,7 @@ export function HistoryDetail() {
                     {identity.user ? identityLabel(identity.user) : <span className="text-faint">no change recorded</span>}
                 </p>
                 {detail.editable && (
-                    <div className="mt-3">
+                    <div className="mt-2">
                         <CommandButton command={commands.identity} />
                     </div>
                 )}
@@ -307,7 +307,7 @@ export function HistoryDetail() {
                 {detail.tracks.length === 0 ? (
                     <p className="text-sm text-muted">No tracks were recorded (the scan may have failed first).</p>
                 ) : (
-                    <ul className="divide-y divide-line/60">
+                    <ul className="divide-y divide-line">
                         {detail.tracks.map((track) => (
                             <TrackRow
                                 key={track.title_id}
@@ -327,7 +327,7 @@ export function HistoryDetail() {
 
             {detail.edits.length > 0 && (
                 <Section title="Changed since filing">
-                    <ul className="divide-y divide-line/60">
+                    <ul className="divide-y divide-line">
                         {detail.edits.map((edit) => (
                             <EditRow key={edit.id} edit={edit} />
                         ))}

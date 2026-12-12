@@ -29,7 +29,7 @@ function identityText(identity: ArmedIdentity): string {
 }
 
 const inputClass =
-    'w-full rounded-lg bg-canvas px-3 py-2 text-sm text-ink ring-1 ring-line placeholder:text-faint focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none';
+    'w-full rounded-md border border-line bg-canvas px-3 py-2 text-base text-ink sm:text-sm placeholder:text-faint focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none';
 
 /** Tell Engram what the next disc in a drive is, so it rips without asking. */
 function ArmDialog({ driveId, open, onClose, onArmed }: { driveId: string; open: boolean; onClose: () => void; onArmed: (o: Outcome) => void }) {
@@ -64,17 +64,17 @@ function ArmDialog({ driveId, open, onClose, onArmed }: { driveId: string; open:
         <Dialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
             <Dialog.Portal>
                 <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm" />
-                <Dialog.Popup className="fixed top-1/2 left-1/2 z-50 w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-surface p-5 text-ink shadow-2xl ring-1 ring-line">
-                    <Dialog.Title className="text-base font-semibold tracking-tight">Arm drive {driveId}</Dialog.Title>
+                <Dialog.Popup className="fixed top-1/2 left-1/2 z-50 w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-lg bg-surface p-4 text-ink shadow-lg border border-line">
+                    <Dialog.Title className="text-base font-semibold">Arm drive {driveId}</Dialog.Title>
                     <Dialog.Description className="mt-1 text-sm text-muted">
                         The next disc put in this drive takes this name and rips without stopping to ask. Episodes are still matched automatically.
                     </Dialog.Description>
-                    <form onSubmit={submit} className="mt-4 flex flex-col gap-3">
+                    <form onSubmit={submit} className="mt-3 flex flex-col gap-2">
                         <label className="flex flex-col gap-1 text-sm">
                             Title
                             <input className={inputClass} value={title} onChange={(e) => setTitle(e.target.value)} required autoComplete="off" />
                         </label>
-                        <fieldset className="flex flex-wrap gap-4 text-sm">
+                        <fieldset className="flex flex-wrap gap-3 text-sm">
                             <legend className="mb-1">Type</legend>
                             {(['tv', 'movie'] as const).map((type) => (
                                 <label key={type} className="flex items-center gap-2">
@@ -83,7 +83,7 @@ function ArmDialog({ driveId, open, onClose, onArmed }: { driveId: string; open:
                                 </label>
                             ))}
                         </fieldset>
-                        <div className="flex flex-wrap gap-3">
+                        <div className="flex flex-wrap gap-2">
                             {contentType === 'tv' && (
                                 <label className="flex w-28 flex-col gap-1 text-sm">
                                     Season
@@ -101,13 +101,13 @@ function ArmDialog({ driveId, open, onClose, onArmed }: { driveId: string; open:
                             </p>
                         )}
                         <div className="mt-2 flex flex-wrap justify-end gap-2">
-                            <Dialog.Close className="rounded-full px-4 py-2 text-sm font-medium ring-1 ring-line hover:bg-raised focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none">
+                            <Dialog.Close className="rounded-md border border-line px-3 py-1.5 text-sm font-medium hover:bg-raised focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none">
                                 Cancel
                             </Dialog.Close>
                             <button
                                 type="submit"
                                 disabled={!title.trim() || arm.isPending}
-                                className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-on-accent hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:opacity-50"
+                                className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-on-accent hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:opacity-50"
                             >
                                 {arm.isPending ? 'Arming…' : 'Arm drive'}
                             </button>
@@ -151,16 +151,16 @@ function DriveRow({ drive }: { drive: DriveState }) {
     const job: Job | null = drive.job;
 
     return (
-        <li data-drive={drive.driveId} data-drive-status={drive.status} className="rounded-2xl bg-surface p-3 ring-1 ring-line/70">
+        <li data-drive={drive.driveId} data-drive-status={drive.status} className="rounded-lg bg-surface p-2.5 border border-line">
             {drive.status === 'done' && job ? (
-                <div className="rounded-xl bg-good/10 px-4 py-3 ring-1 ring-good/30">
+                <div className="rounded-md bg-good/10 px-3 py-2 border border-good/40">
                     <p className="text-2xl font-bold tracking-tight text-good sm:text-3xl">Done: swap the disc</p>
                     <p className="mt-1 text-sm break-words text-muted">
                         Drive {drive.driveId} has finished reading {jobName(job)}.
                     </p>
                 </div>
             ) : drive.status === 'failed' && job ? (
-                <div className="rounded-xl bg-bad/10 px-4 py-3 ring-1 ring-bad/30">
+                <div className="rounded-md bg-bad/10 px-3 py-2 border border-bad/40">
                     <p className="text-2xl font-bold tracking-tight text-bad sm:text-3xl">Failed: take the disc out</p>
                     <p className="mt-1 text-sm break-words text-muted">
                         Drive {drive.driveId}: {jobName(job)} did not finish. See its card below.
@@ -219,7 +219,7 @@ export function Drives({ jobs }: { jobs: Job[] }) {
     return (
         <section aria-label="Drives" className="flex flex-col gap-2">
             {parked.map((disc) => (
-                <p key={disc.drive_id} className="rounded-xl bg-warn/10 px-4 py-2.5 text-sm break-words text-warn ring-1 ring-warn/30">
+                <p key={disc.drive_id} className="rounded-md bg-warn/10 px-3 py-1.5 text-sm break-words text-warn border border-warn/40">
                     Disc found in drive {disc.drive_id} ({disc.volume_label || 'no label'}). Finish setup in the{' '}
                     <a href="/" className="font-medium underline underline-offset-2">
                         current interface

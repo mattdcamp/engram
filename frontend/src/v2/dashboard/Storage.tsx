@@ -15,7 +15,7 @@ export function Storage() {
     const measured = volumes.filter((v) => v.free_bytes != null && !v.same_volume_as);
     if (measured.length === 0) return null;
     return (
-        <section aria-label="Free space" className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
+        <section aria-label="Free space" className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted">
             {measured.map((volume) => {
                 const roles = [volume.role, ...volumes.filter((v) => v.same_volume_as === volume.role).map((v) => v.role)];
                 const low = isLow(volume);

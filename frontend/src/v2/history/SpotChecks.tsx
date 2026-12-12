@@ -14,7 +14,7 @@ export function SpotChecks() {
     const tracks = data?.tracks ?? [];
     if (tracks.length === 0) return null;
     return (
-        <details className="rounded-2xl bg-surface px-4 py-3 text-sm ring-1 ring-line/70" data-spot-checks>
+        <details className="rounded-lg bg-surface px-3 py-2 text-sm border border-line" data-spot-checks>
             <summary className={`cursor-pointer rounded font-medium ${FOCUS}`}>
                 {tracks.length === 1
                     ? '1 episode was filed on a weak match'

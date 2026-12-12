@@ -21,12 +21,12 @@ const ACTION_LABELS: Record<ReviewTrack['suggested_action'], string> = {
 };
 
 const ACTION_TONES: Partial<Record<ReviewTrack['suggested_action'], string>> = {
-    feature: 'bg-accent text-on-accent',
-    keep: 'bg-good/15 text-good',
-    assign: 'bg-warn/15 text-warn',
-    resolve: 'bg-warn/15 text-warn',
-    rerip: 'bg-bad/15 text-bad',
-    wait: 'bg-raised text-muted',
+    feature: 'border-accent/50 text-accent',
+    keep: 'border-good/40 text-good',
+    assign: 'border-warn/40 text-warn',
+    resolve: 'border-warn/40 text-warn',
+    rerip: 'border-bad/40 text-bad',
+    wait: 'border-line text-muted',
 };
 
 /** How a track can be decided on this page. */
@@ -45,7 +45,7 @@ function Pill({ action }: { action: ReviewTrack['suggested_action'] }) {
     const label = ACTION_LABELS[action];
     if (!label) return null;
     return (
-        <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${ACTION_TONES[action] ?? 'text-faint'}`}>
+        <span className={`rounded-sm border px-1.5 py-0.5 text-xs font-medium ${ACTION_TONES[action] ?? 'border-transparent text-faint'}`}>
             {label}
         </span>
     );
@@ -81,7 +81,7 @@ export function TrackRow({
     const [previewing, setPreviewing] = useState(false);
     return (
         <li
-            className={`flex flex-wrap items-start gap-x-3 gap-y-2 px-4 py-3 ${selection?.selected ? 'bg-accent/5' : ''}`}
+            className={`flex flex-wrap items-start gap-x-3 gap-y-2 px-3 py-2 ${selection?.selected ? 'bg-accent/5' : ''}`}
             data-track={track.title_index}
         >
             {selection && (
@@ -98,7 +98,7 @@ export function TrackRow({
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                     <span className="font-medium tabular-nums">{clock(track.duration_seconds)}</span>
                     {track.video_resolution && (
-                        <span className="rounded bg-raised px-1.5 py-px text-[11px] font-medium text-muted">
+                        <span className="rounded-sm border border-line px-1 text-xs font-medium text-muted">
                             {track.video_resolution}
                         </span>
                     )}
@@ -143,7 +143,7 @@ export function TrackRow({
                         <button
                             type="button"
                             onClick={control.onChoose}
-                            className="rounded-full px-3 py-1 text-xs font-medium text-accent ring-1 ring-accent/40 hover:bg-accent/10 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                            className="rounded-md border border-line bg-surface px-3 py-1 text-xs font-medium text-ink hover:bg-raised focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                         >
                             Use this cut
                         </button>
@@ -157,7 +157,7 @@ export function TrackRow({
                         type="button"
                         aria-expanded={previewing}
                         onClick={() => setPreviewing(!previewing)}
-                        className="rounded-full px-3 py-1 text-xs font-medium text-muted ring-1 ring-line hover:text-ink focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                        className="rounded-md border border-line px-3 py-1 text-xs font-medium text-muted hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                     >
                         {previewing ? 'Close' : 'Look at it'}
                         <span className="sr-only"> track #{track.title_index}</span>
