@@ -5503,6 +5503,12 @@ async def _run_llm_match_for_title(*, title: "DiscTitle", job: "DiscJob") -> LLM
 # so a later request can retry a failure or run with newly selected AI settings.
 # Multiple server workers would need a shared guard to deduplicate across processes.
 _llm_match_tasks: dict[tuple[int, int], asyncio.Task[dict | JSONResponse]] = {}
+# Background AI matches (``background=true``): the request returns 202 at once
+# and the outcome is pushed as an ``llm_match_result`` WebSocket message. The
+# latest waiter and outcome per title stay here so a client that missed the
+# message (a phone asleep, a reload) can read it with GET.
+_llm_match_waiters: dict[tuple[int, int], asyncio.Task[None]] = {}
+_llm_match_outcomes: dict[tuple[int, int], tuple[int, dict]] = {}
 
 _LLM_JOB_CONTEXT_FIELDS = (
     "detected_title",
@@ -5656,10 +5662,75 @@ def _finish_llm_match_task(key: tuple[int, int], task: asyncio.Task) -> None:
         logger.error("LLM match request failed for title %s", key[1], exc_info=error)
 
 
+async def _shared_llm_match(
+    job_id: int, title_id: int, *, force: bool, season: int | None
+) -> dict | JSONResponse:
+    """Start or join the one AI match attempt for a title and wait for it."""
+    key = (job_id, title_id)
+    while True:
+        # Keep lookup and registration free of awaits: another request on this
+        # event loop must see the registered task before it can start duplicate work.
+        task = _llm_match_tasks.get(key)
+        if task is None:
+            task = asyncio.create_task(
+                _match_and_persist_llm_suggestion(job_id, title_id, force=force, season=season),
+                name=f"llm-match-{job_id}-{title_id}",
+            )
+            _llm_match_tasks[key] = task
+            task.add_done_callback(lambda done: _finish_llm_match_task(key, done))
+        # One caller navigating away must not cancel inference for the other callers.
+        result = await asyncio.shield(task)
+        if not (force and isinstance(result, dict) and result.get("reason") == "cached"):
+            return result
+        # A forced retry may have joined a normal request that only read the cache.
+        # Start (or join) actual inference rather than returning that cached result.
+
+
+def _llm_match_payload(result: dict | JSONResponse) -> tuple[int, dict]:
+    """The HTTP status and body a blocking request would have answered with."""
+    if isinstance(result, JSONResponse):
+        return result.status_code, json.loads(result.body)
+    return 200, result
+
+
+async def _publish_llm_match(
+    job_id: int, title_id: int, *, force: bool, season: int | None
+) -> None:
+    from app.api.websocket import manager as ws_manager
+
+    key = (job_id, title_id)
+    try:
+        status_code, body = _llm_match_payload(
+            await _shared_llm_match(job_id, title_id, force=force, season=season)
+        )
+    except HTTPException as error:
+        status_code, body = error.status_code, {"detail": error.detail}
+    except Exception:
+        logger.exception("Background LLM match failed for title %s", title_id)
+        status_code, body = 500, {"suggestion": None, "reason": "internal_error"}
+    if _llm_match_waiters.get(key) is asyncio.current_task():
+        _llm_match_outcomes[key] = (status_code, body)
+    await ws_manager.broadcast(
+        {
+            "type": "llm_match_result",
+            "job_id": job_id,
+            "title_id": title_id,
+            "status_code": status_code,
+            "result": body,
+        }
+    )
+
+
+def _finish_llm_match_waiter(key: tuple[int, int], waiter: asyncio.Task) -> None:
+    if _llm_match_waiters.get(key) is waiter:
+        del _llm_match_waiters[key]
+
+
 @router.post("/jobs/{job_id}/titles/{title_id}/llm-match")
 async def llm_match_title(
     title_id: int,
     force: bool = Query(False),
+    background: Annotated[bool, Query()] = False,
     job: DiscJob = Depends(get_job_or_404),
     session: AsyncSession = Depends(get_session),
     season: Annotated[int | None, Query(ge=0, le=100)] = None,
@@ -5670,29 +5741,41 @@ async def llm_match_title(
     for the same title share one attempt, including forced retries and failures.
     ``season`` supplies the season for a job that has none (#935); see
     ``_match_and_persist_llm_suggestion``.
+
+    By default the request is held until matching ends, which can take minutes
+    of transcription. With ``background=true`` it returns 202 at once; progress
+    arrives as ``title_activity`` messages and the outcome, with the status and
+    body this request would otherwise have answered, as ``llm_match_result``
+    (also readable with ``GET`` on this path).
     """
     title = await session.get(DiscTitle, title_id)
     if not title or title.job_id != job.id:
         raise HTTPException(status_code=404, detail="Title not found")
 
+    if not background:
+        return await _shared_llm_match(job.id, title_id, force=force, season=season)
+
     key = (job.id, title_id)
-    while True:
-        # Keep lookup and registration free of awaits: another request on this
-        # event loop must see the registered task before it can start duplicate work.
-        task = _llm_match_tasks.get(key)
-        if task is None:
-            task = asyncio.create_task(
-                _match_and_persist_llm_suggestion(job.id, title_id, force=force, season=season),
-                name=f"llm-match-{job.id}-{title_id}",
-            )
-            _llm_match_tasks[key] = task
-            task.add_done_callback(lambda done: _finish_llm_match_task(key, done))
-        # One caller navigating away must not cancel inference for the other callers.
-        result = await asyncio.shield(task)
-        if not (force and isinstance(result, dict) and result.get("reason") == "cached"):
-            return result
-        # A forced retry may have joined a normal request that only read the cache.
-        # Start (or join) actual inference rather than returning that cached result.
+    _llm_match_outcomes.pop(key, None)
+    waiter = asyncio.create_task(
+        _publish_llm_match(job.id, title_id, force=force, season=season),
+        name=f"llm-match-publish-{job.id}-{title_id}",
+    )
+    _llm_match_waiters[key] = waiter
+    waiter.add_done_callback(lambda done: _finish_llm_match_waiter(key, done))
+    return JSONResponse(status_code=202, content={"status": "running"})
+
+
+@router.get("/jobs/{job_id}/titles/{title_id}/llm-match")
+async def llm_match_status(title_id: int, job: DiscJob = Depends(get_job_or_404)) -> dict:
+    """Whether a background AI match is running for the title, and its last outcome."""
+    key = (job.id, title_id)
+    outcome = _llm_match_outcomes.get(key)
+    return {
+        "running": key in _llm_match_waiters,
+        "status_code": outcome[0] if outcome else None,
+        "result": outcome[1] if outcome else None,
+    }
 
 
 @router.post("/contributions/{job_id}/submit", dependencies=[Depends(require_localhost)])

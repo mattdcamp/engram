@@ -218,13 +218,13 @@ describe('ReviewQueue AI provider availability', () => {
             const first = await screen.findByRole('button', { name: /try ai match/i });
             await waitFor(() => expect(first).toBeEnabled());
             fireEvent.click(first);
-            await waitFor(() => expect(pending.has('/api/jobs/1/titles/1/llm-match')).toBe(true));
+            await waitFor(() => expect(pending.has('/api/jobs/1/titles/1/llm-match?background=true')).toBe(true));
             fireEvent.keyDown(window, { key: 'j' });
             fireEvent.click(screen.getByRole('button', { name: /try ai match/i }));
-            await waitFor(() => expect(pending.has('/api/jobs/1/titles/2/llm-match')).toBe(true));
+            await waitFor(() => expect(pending.has('/api/jobs/1/titles/2/llm-match?background=true')).toBe(true));
             fireEvent.keyDown(window, { key: 'k' });
             expect(screen.getByRole('button', { name: /matching/i })).toBeDisabled();
-            await act(async () => pending.get('/api/jobs/1/titles/1/llm-match')!());
+            await act(async () => pending.get('/api/jobs/1/titles/1/llm-match?background=true')!());
             await waitFor(() => expect(screen.getByRole('button', { name: /try ai match/i })).toBeEnabled());
             fireEvent.keyDown(window, { key: 'j' });
             expect(screen.getByRole('button', { name: /matching/i })).toBeDisabled();
@@ -246,7 +246,7 @@ describe('ReviewQueue AI provider availability', () => {
         await waitFor(() => expect(button).toBeEnabled());
         fireEvent.click(button);
         await waitFor(() => expect(fetch).toHaveBeenCalledWith(
-            '/api/jobs/1/titles/1/llm-match?force=true', { method: 'POST' },
+            '/api/jobs/1/titles/1/llm-match?force=true&background=true', { method: 'POST' },
         ));
     });
 
@@ -264,7 +264,7 @@ describe('ReviewQueue AI provider availability', () => {
         fireEvent.click(button);
 
         await waitFor(() => expect(fetch).toHaveBeenCalledWith(
-            '/api/jobs/1/titles/1/llm-match',
+            '/api/jobs/1/titles/1/llm-match?background=true',
             { method: 'POST' },
         ));
     });
@@ -307,7 +307,7 @@ describe('ReviewQueue season-less recovery (#935)', () => {
         fireEvent.click(button);
         await waitFor(() =>
             expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toContain(
-                '/api/jobs/1/titles/1/llm-match?season=2',
+                '/api/jobs/1/titles/1/llm-match?season=2&background=true',
             ),
         );
     });

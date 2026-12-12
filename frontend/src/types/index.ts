@@ -353,6 +353,18 @@ export interface DriveArmedMessage {
     } | null;
 }
 
+/**
+ * A background AI match ended (`POST .../llm-match?background=true`):
+ * `status_code` and `result` are what a held request would have answered.
+ */
+export interface LLMMatchResultMessage {
+    type: 'llm_match_result';
+    job_id: number;
+    title_id: number;
+    status_code: number;
+    result: unknown;
+}
+
 export type WebSocketMessage =
     | DriveEvent
     | JobUpdate
@@ -364,7 +376,8 @@ export type WebSocketMessage =
     | UpdateStatusMessage
     | FingerprintDisclosureRequiredMessage
     | ParkedDiscsMessage
-    | DriveArmedMessage;
+    | DriveArmedMessage
+    | LLMMatchResultMessage;
 
 export interface Config {
     makemkv_path: string;
