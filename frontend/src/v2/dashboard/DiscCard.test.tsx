@@ -85,7 +85,7 @@ describe('disc cards, one per phase', () => {
         for (const name of ['Blade Runner', 'BR_AGAIN']) {
             const item = await card(name);
             expect(item).toHaveTextContent('Already filed on 3 Dec as Blade Runner (1982): 1 of 3 tracks are in the library.');
-            expect(within(item).getByRole('link', { name: 'See the earlier rip' })).toHaveAttribute('href', '/v2/review/3');
+            expect(within(item).getByRole('link', { name: 'See the earlier rip' })).toHaveAttribute('href', '/v2/history/3');
         }
     });
 
