@@ -1,5 +1,6 @@
 import { Link, Outlet, useNavigate } from '@tanstack/react-router';
 import { CommandPalette } from './commands/CommandPalette';
+import { DiscSearch } from './commands/DiscSearch';
 import { useCommands } from './commands/useCommands';
 import { RefreshProblem } from './ui/RefreshProblem';
 import { useLiveConnection } from './live/liveConnection';
@@ -38,6 +39,7 @@ function Frame() {
     ]);
     return (
         <div className="min-h-dvh">
+            <DiscSearch />
             <header className="sticky top-0 z-10 border-b border-line/60 bg-canvas/80 backdrop-blur-lg">
                 <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
                     <Link to="/" className="flex items-center gap-2 font-semibold tracking-tight">
