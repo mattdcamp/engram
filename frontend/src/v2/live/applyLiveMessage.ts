@@ -2,7 +2,8 @@
  * Fold one WebSocket message into the v2 query cache.
  *
  * Messages that carry the changed fields (`job_update`, `title_update`,
- * `title_activity`) patch the cached job or title in place, so every screen
+ * `title_activity`, `subtitle_event`, `backup_progress`, `drive_armed`,
+ * `parked_discs`) patch the cache in place, so every screen
  * showing it updates at once with no request. Anything the message can't
  * patch, such as a new job or derived data like a review plan, is
  * invalidated and refetched by whichever screen is showing it.
@@ -10,6 +11,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { deliverLLMMatchResult } from '../../api/client';
 import type { WebSocketMessage } from '../../types';
+import { armedDrivesKey, discSummariesKey, drivesKey, parkedDiscsKey, storageKey, type ArmedIdentity } from '../api/dashboard';
 import { jobKey, jobsKey, reviewPlanKey, titlesKey, type Job, type Title } from '../api/queries';
 
 /** `job_update` fields that only report progress: nothing derived changes. */
@@ -34,6 +36,22 @@ function invalidateDerived(queryClient: QueryClient, jobId: number): void {
             void queryClient.invalidateQueries({ queryKey: reviewPlanKey(jobId) });
         }, 250),
     );
+}
+
+let pendingSummaries: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Refetch the dashboard's per-disc notes (repeat disc, won't fit) and free
+ * space after a disc changes phase or a track changes state. A burst collapses
+ * into one refetch; progress ticks never trigger it.
+ */
+function invalidateSummaries(queryClient: QueryClient): void {
+    if (pendingSummaries) return;
+    pendingSummaries = setTimeout(() => {
+        pendingSummaries = null;
+        void queryClient.invalidateQueries({ queryKey: discSummariesKey() });
+        void queryClient.invalidateQueries({ queryKey: storageKey() });
+    }, 1000);
 }
 
 function patchJob(queryClient: QueryClient, jobId: number, patch: (job: Job) => Job): boolean {
@@ -99,6 +117,7 @@ export function applyLiveMessage(queryClient: QueryClient, message: WebSocketMes
                 void queryClient.invalidateQueries({ queryKey: jobKey(jobId) });
             }
             if (keys.some((k) => !PROGRESS_ONLY.has(k))) invalidateDerived(queryClient, jobId);
+            if (!known || changes.state !== undefined) invalidateSummaries(queryClient);
             return;
         }
         case 'backup_progress': {
@@ -115,14 +134,22 @@ export function applyLiveMessage(queryClient: QueryClient, message: WebSocketMes
             return;
         }
         case 'title_update': {
-            // `error` has no column on the titles endpoint's shape; the next
-            // titles fetch carries the failure reason in match_details.
+            // `error` has no column on the titles endpoint's shape; it is kept
+            // as `error_message` until the next titles fetch, which carries the
+            // reason in match_details. Rip and match progress (sizes,
+            // match_progress) ride along the same way.
             const { type, job_id: jobId, title_id: titleId, error, ...fields } = message;
-            patchTitle(queryClient, jobId, titleId, (title) => ({
-                ...title,
-                ...(fields as Partial<Title>),
-            }));
+            let stateChanged = false;
+            patchTitle(queryClient, jobId, titleId, (title) => {
+                if (fields.state !== undefined && fields.state !== title.state) stateChanged = true;
+                return {
+                    ...title,
+                    ...(fields as Partial<Title>),
+                    ...(error !== undefined ? { error_message: error || null } : {}),
+                };
+            });
             invalidateDerived(queryClient, jobId);
+            if (stateChanged) invalidateSummaries(queryClient);
             return;
         }
         case 'title_activity':
@@ -135,10 +162,36 @@ export function applyLiveMessage(queryClient: QueryClient, message: WebSocketMes
             void queryClient.invalidateQueries({ queryKey: titlesKey(message.job_id) });
             void queryClient.invalidateQueries({ queryKey: jobKey(message.job_id) });
             void queryClient.invalidateQueries({ queryKey: jobsKey() });
+            invalidateSummaries(queryClient);
             return;
         case 'drive_event':
-        case 'parked_discs':
             void queryClient.invalidateQueries({ queryKey: jobsKey() });
+            void queryClient.invalidateQueries({ queryKey: drivesKey() });
+            // Inserting a disc consumes an armed identity; the server sends drive_armed too, but be sure.
+            void queryClient.invalidateQueries({ queryKey: armedDrivesKey() });
+            invalidateSummaries(queryClient);
+            return;
+        case 'parked_discs':
+            // The whole list, every time.
+            queryClient.setQueryData(parkedDiscsKey(), { discs: message.discs });
+            return;
+        case 'drive_armed':
+            // One drive's change: an identity armed, or null for disarmed / used by an insert.
+            queryClient.setQueryData<{ armed: Record<string, ArmedIdentity> }>(armedDrivesKey(), (current) => {
+                const armed = { ...(current?.armed ?? {}) };
+                if (message.identity) armed[message.drive_id] = message.identity;
+                else delete armed[message.drive_id];
+                return { armed };
+            });
+            return;
+        case 'subtitle_event':
+            patchJob(queryClient, message.job_id, (job) => ({
+                ...job,
+                subtitle_status: message.status,
+                subtitles_downloaded: message.downloaded,
+                subtitles_total: message.total,
+                subtitles_failed: message.failed_count,
+            }));
             return;
         case 'llm_match_result':
             deliverLLMMatchResult(message);

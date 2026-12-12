@@ -7,7 +7,7 @@ import { ProgressBar } from './ProgressBar';
  * Where a disc stands, live: what Engram is doing with it, how far along and
  * how fast, and in words what went wrong if it failed or stalled.
  */
-export function JobStatus({ job }: { job: Job }) {
+export function JobStatus({ job, label }: { job: Job; label?: string }) {
     const working = WORKING.has(job.state);
     const progress = Math.round(job.progress_percent);
     const facts: string[] = [];
@@ -18,6 +18,13 @@ export function JobStatus({ job }: { job: Job }) {
         if (progress > 0) facts.push(`${progress}%`);
         if (job.current_speed) facts.push(job.current_speed);
         if (job.eta_seconds > 0) facts.push(timeLeft(job.eta_seconds));
+        if (job.subtitle_status === 'downloading') {
+            facts.push(
+                job.subtitles_total
+                    ? `downloading subtitles (${job.subtitles_downloaded ?? 0} of ${job.subtitles_total})`
+                    : 'downloading subtitles',
+            );
+        }
     }
     if (job.state === 'failed' && !job.error_message) {
         facts.push('no reason recorded');
@@ -33,8 +40,8 @@ export function JobStatus({ job }: { job: Job }) {
     const stalledMinutes = job.stalled_for_seconds ? Math.round(job.stalled_for_seconds / 60) : 0;
     return (
         <div data-status={job.state}>
-            <p className={`text-xs font-medium ${tone}`}>
-                {STATE_LABELS[job.state] ?? job.state}
+            <p className={`text-xs font-medium break-words ${tone}`}>
+                {label ?? STATE_LABELS[job.state] ?? job.state}
                 {facts.length > 0 && <span className="font-normal text-muted tabular-nums"> · {facts.join(' · ')}</span>}
             </p>
             {working && (

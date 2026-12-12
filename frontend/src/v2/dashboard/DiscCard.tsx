@@ -1,0 +1,262 @@
+import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { useId, useState, type ReactNode } from 'react';
+import { liveTitlesQuery, recoveryQuery, type DiscSummary, type LiveTitle } from '../api/dashboard';
+import type { Job } from '../api/queries';
+import { CommandButton } from '../commands/CommandButton';
+import { useCommands } from '../commands/useCommands';
+import { jobName, plural } from '../format';
+import { JobStatus } from '../ui/JobStatus';
+import { Poster } from '../ui/Poster';
+import { ConfirmDialog } from './ConfirmDialog';
+import { bytes, isPhysical, nothingRippedYet, phaseOf, promptKind, promptLabel, rerippable, shortDate, type Phase } from './discPhase';
+import { TrackList } from './TrackList';
+import { useDiscActions, type Outcome } from './useDiscActions';
+
+const PHASE_LABELS: Record<Phase, string> = {
+    identifying: 'Identifying',
+    'needs-name': 'Needs a name',
+    held: 'Waiting for you to start the rip',
+    review: 'Needs you',
+    waiting: 'Waiting',
+    'backing-up': 'Backing up',
+    ripping: 'Ripping',
+    matching: 'Matching',
+    organizing: 'Filing',
+    finished: 'Filed',
+    failed: 'Failed',
+};
+
+const ROLE_NAMES: Record<string, string> = { staging: 'staging', movies: 'the movie library', tv: 'the TV library' };
+const OUTCOME_TONE = { good: 'text-good', warn: 'text-warn', bad: 'text-bad' };
+
+function Note({ tone, children }: { tone: 'warn' | 'bad' | 'info'; children: ReactNode }) {
+    const styles = {
+        warn: 'bg-warn/10 text-warn ring-warn/30',
+        bad: 'bg-bad/10 text-bad ring-bad/30',
+        info: 'bg-raised text-muted ring-line',
+    };
+    return <p className={`rounded-lg px-3 py-2 text-sm break-words ring-1 ${styles[tone]}`}>{children}</p>;
+}
+
+function counts(phase: Phase, titles: LiveTitle[] | undefined): string | null {
+    if (!titles?.length) return null;
+    const live = titles.filter((t) => t.state !== 'skipped');
+    const n = live.length;
+    if (!n) return null;
+    const ripped = live.filter((t) => !['pending', 'ripping', 'failed'].includes(t.state ?? 'pending')).length;
+    const matched = live.filter((t) => t.state === 'matched' || t.state === 'completed').length;
+    const filed = live.filter((t) => t.state === 'completed').length;
+    if (phase === 'ripping') return `Ripped ${ripped} of ${n} · matched ${matched} of ${n}`;
+    if (phase === 'matching') return `Matched ${matched} of ${n}`;
+    if (phase === 'organizing') return `Filed ${filed} of ${n}`;
+    return null;
+}
+
+/** What to do about a failed disc, in words. */
+function nextStep(job: Job, titles: LiveTitle[] | undefined, recovery: Record<string, unknown> | undefined): string {
+    const readProblem =
+        titles?.some((t) => t.state === 'failed' || rerippable(t)) ||
+        /read|disc|stall|makemkv|i\/o/i.test(job.error_message ?? '');
+    const physical = isPhysical(job);
+    if (recovery?.can_retry === true) {
+        return physical && readProblem
+            ? 'Try again from the files already ripped, or clean the disc and put it back in to rip it fresh.'
+            : 'Try again from the files already ripped.';
+    }
+    const why = typeof recovery?.reason === 'string' && recovery.reason ? ` (${recovery.reason.replace(/\.$/, '')})` : '';
+    if (physical) {
+        return readProblem
+            ? `Clean the disc and put it back in: Engram rips it again as a new disc${why ? `. It can't retry from the ripped files${why}` : ''}.`
+            : `Put the disc back in to try again${why ? `. It can't retry from the ripped files${why}` : ''}.`;
+    }
+    return `Import the files again to try again${why ? `. It can't retry from the ripped files${why}` : ''}.`;
+}
+
+/** One disc: where it stands, what needs doing, and (expanded) every track. */
+export function DiscCard({ job, summary }: { job: Job; summary?: DiscSummary }) {
+    const holdReason = !!job.review_reason?.startsWith('Holding before the rip');
+    const [expanded, setExpanded] = useState(holdReason);
+    const finished = job.state === 'completed' || job.state === 'failed';
+    const { data: titles } = useQuery({
+        ...liveTitlesQuery(job.id),
+        enabled: expanded || !finished || job.state === 'failed',
+    });
+    const { data: recovery } = useQuery({ ...recoveryQuery(job.id), enabled: job.state === 'failed' });
+    const phase = phaseOf(job, titles);
+    const { commands, confirmation, closeConfirmation, outcome, report, refresh } = useDiscActions(job, titles, recovery);
+    const prompt = promptKind(job);
+    const tracksId = useId();
+    useCommands([
+        commands.cancel,
+        commands.eject,
+        commands.start,
+        commands.retry,
+        { ...commands.force, enabled: commands.force.enabled && !!job.looks_stuck },
+    ]);
+
+    const label = phase === 'needs-name' && prompt ? `${promptLabel(prompt)}${job.state === 'ripping' ? ' (still ripping)' : ''}` : PHASE_LABELS[phase];
+    const statusLine = counts(phase, titles);
+    const failedTracks = titles?.filter((t) => t.state === 'failed').length ?? 0;
+    const repeat = summary?.repeat;
+    const space = summary?.space_warning;
+    const trackCount = titles?.length ?? job.total_titles;
+
+    return (
+        <li
+            className={`@container rounded-2xl bg-surface p-3 ring-1 sm:p-4 ${phase === 'failed' ? 'ring-bad/40' : 'ring-line/70'}`}
+            data-phase={phase}
+            aria-label={jobName(job)}
+        >
+            <div className="flex items-start gap-3 sm:gap-4">
+                <Poster job={job} className="w-12 sm:w-14" />
+                <div className="min-w-0 flex-1">
+                    <p className="font-semibold tracking-tight break-words">{jobName(job)}</p>
+                    <p className="mt-0.5 text-sm break-words text-muted">
+                        {[job.volume_label, plural(trackCount, 'track'), !isPhysical(job) ? 'imported' : job.drive_id ? `drive ${job.drive_id}` : null]
+                            .filter(Boolean)
+                            .join(' · ')}
+                    </p>
+                    <div className="mt-1.5">
+                        <JobStatus job={job} label={label} />
+                    </div>
+                    {statusLine && <p className="mt-1 text-xs text-muted tabular-nums">{statusLine}</p>}
+                </div>
+            </div>
+
+            <div className="mt-3 flex flex-col gap-2 empty:hidden">
+                {repeat && (
+                    <Note tone="warn">
+                        {repeat.tracks_in_library > 0
+                            ? `Already filed${shortDate(repeat.earlier_at) ? ` on ${shortDate(repeat.earlier_at)}` : ''} as ${repeat.earlier_name}: ${repeat.tracks_in_library} of ${repeat.total_tracks} tracks are in the library. `
+                            : `Ripped before${shortDate(repeat.earlier_at) ? ` on ${shortDate(repeat.earlier_at)}` : ''} as ${repeat.earlier_name}, but none of it was filed. `}
+                        <Link
+                            to="/review/$jobId"
+                            params={{ jobId: repeat.earlier_job_id }}
+                            className="font-medium underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                        >
+                            See the earlier rip
+                        </Link>
+                    </Note>
+                )}
+                {space && (
+                    <Note tone="bad">
+                        Not enough space: the rest of this disc needs {bytes(space.needed_bytes)}, but {ROLE_NAMES[space.role] ?? space.role} has {bytes(space.free_bytes)} free.
+                    </Note>
+                )}
+                {phase === 'needs-name' && (
+                    <Note tone="info">
+                        {job.state === 'ripping'
+                            ? 'Engram keeps ripping while it waits. Give the disc a name so it can be filed.'
+                            : 'Engram needs to know what this disc is before it can go on.'}{' '}
+                        <Link
+                            to="/review/$jobId"
+                            params={{ jobId: job.id }}
+                            className="font-medium text-accent underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                        >
+                            {prompt ? promptLabel(prompt) : 'Name it'}
+                        </Link>
+                    </Note>
+                )}
+                {phase === 'held' && <Note tone="info">Nothing ripped yet. Leave the disc in the drive, skip the tracks you don't want, then start the rip.</Note>}
+                {phase === 'review' && job.review_reason && <p className="text-sm break-words text-muted">{job.review_reason}</p>}
+                {phase === 'review' && titles && titles.length > 0 && isPhysical(job) && (
+                    <Note tone="info">
+                        {nothingRippedYet(job, titles)
+                            ? 'Nothing ripped yet. Leave the disc in the drive: the rip starts once you confirm.'
+                            : 'Already ripped. The disc is no longer read unless you re-rip a track.'}
+                    </Note>
+                )}
+                {job.conflict_status && phase === 'matching' && (
+                    <Note tone="info">{job.conflict_status} Engram is sorting it out itself; each pass reads more of the track, and can take a few minutes.</Note>
+                )}
+                {job.subtitle_status === 'failed' && !finished && (
+                    <Note tone="warn">No subtitles found, so episodes can&apos;t be matched automatically. Choose them in review.</Note>
+                )}
+                {job.tmdb_degraded_reason && !finished && <Note tone="warn">{job.tmdb_degraded_reason}</Note>}
+                {(job.backup_status === 'failed' || job.backup_status === 'skipped') && (
+                    <Note tone="warn">
+                        Backup {job.backup_status}: {job.backup_status_reason || 'the backup did not run; the disc was ripped directly'}
+                    </Note>
+                )}
+                {phase === 'failed' && (
+                    <Note tone="bad">
+                        {failedTracks > 0 && `${plural(failedTracks, 'track')} did not rip. `}
+                        {nextStep(job, titles, recovery)}
+                    </Note>
+                )}
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+                {phase === 'review' && (
+                    <Link
+                        to="/review/$jobId"
+                        params={{ jobId: job.id }}
+                        className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-on-accent hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none"
+                    >
+                        Review
+                    </Link>
+                )}
+                {phase === 'held' && (
+                    <CommandButton command={commands.start} look="primary">
+                        {commands.start.enabled || commands.start.busy ? (commands.start.busy ? 'Starting…' : 'Start the rip') : 'Nothing to rip: un-skip a track'}
+                    </CommandButton>
+                )}
+                {commands.retry.enabled && (
+                    <CommandButton command={commands.retry} look="quiet">
+                        Try again
+                    </CommandButton>
+                )}
+                {job.looks_stuck && commands.force.enabled && (
+                    <CommandButton command={commands.force} look="quiet">
+                        Force next step
+                    </CommandButton>
+                )}
+                {commands.eject.enabled && (
+                    <CommandButton command={commands.eject} look="plain">
+                        Eject, keep finished tracks
+                    </CommandButton>
+                )}
+                {commands.cancel.enabled && (
+                    <CommandButton command={commands.cancel} look="danger">
+                        Cancel
+                    </CommandButton>
+                )}
+                {trackCount > 0 && (
+                    <button
+                        type="button"
+                        aria-expanded={expanded}
+                        aria-controls={tracksId}
+                        onClick={() => setExpanded(!expanded)}
+                        className="ml-auto rounded-lg px-3 py-1.5 text-sm text-muted hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                    >
+                        {expanded ? 'Hide tracks' : `Show ${plural(trackCount, 'track')}`}
+                    </button>
+                )}
+            </div>
+
+            <OutcomeLine outcome={outcome} />
+
+            {expanded && (
+                <div id={tracksId} className="mt-3">
+                    {titles ? (
+                        <TrackList job={job} titles={titles} report={report} refresh={refresh} />
+                    ) : (
+                        <p className="text-sm text-muted">Fetching the tracks…</p>
+                    )}
+                </div>
+            )}
+
+            <ConfirmDialog confirmation={confirmation} onClose={closeConfirmation} />
+        </li>
+    );
+}
+
+/** Always there, so a screen reader announces the outcome when it arrives. */
+function OutcomeLine({ outcome }: { outcome: Outcome | null }) {
+    return (
+        <p role="status" className={outcome ? `mt-2 text-sm break-words ${OUTCOME_TONE[outcome.tone]}` : undefined}>
+            {outcome?.text}
+        </p>
+    );
+}

@@ -1178,6 +1178,22 @@ export type DiscEpisodesRequest = {
 };
 
 /**
+ * DiscSummaryResponse
+ */
+export type DiscSummaryResponse = {
+    /**
+     * Bytes To Rip
+     */
+    bytes_to_rip?: number;
+    /**
+     * Job Id
+     */
+    job_id: number;
+    repeat?: RepeatDiscResponse | null;
+    space_warning?: SpaceWarningResponse | null;
+};
+
+/**
  * DiscordTemplateValidationRequest
  *
  * Request model for Discord notification template validation.
@@ -2343,6 +2359,42 @@ export type RematchRequest = {
 };
 
 /**
+ * RepeatDiscResponse
+ *
+ * This disc was ripped before.
+ */
+export type RepeatDiscResponse = {
+    /**
+     * Earlier At
+     */
+    earlier_at: string | null;
+    /**
+     * Earlier Job Id
+     */
+    earlier_job_id: number;
+    /**
+     * Earlier Name
+     */
+    earlier_name: string;
+    /**
+     * Earlier State
+     */
+    earlier_state: string;
+    /**
+     * Total Tracks
+     */
+    total_tracks: number;
+    /**
+     * Tracks In Library
+     */
+    tracks_in_library: number;
+    /**
+     * Tracks Seen Before
+     */
+    tracks_seen_before: number;
+};
+
+/**
  * ReviewBatchRequest
  *
  * Request model for submitting multiple review decisions at once.
@@ -2871,6 +2923,26 @@ export type SkipVersionRequest = {
 };
 
 /**
+ * SpaceWarningResponse
+ *
+ * The rest of this disc won't fit where it is going.
+ */
+export type SpaceWarningResponse = {
+    /**
+     * Free Bytes
+     */
+    free_bytes: number;
+    /**
+     * Needed Bytes
+     */
+    needed_bytes: number;
+    /**
+     * Role
+     */
+    role: string;
+};
+
+/**
  * StagingImportRequest
  *
  * Request model for importing pre-ripped MKV files from a staging directory.
@@ -2946,6 +3018,44 @@ export type StatsResponse = {
      * Tv Count
      */
     tv_count?: number;
+};
+
+/**
+ * StorageResponse
+ */
+export type StorageResponse = {
+    /**
+     * Volumes
+     */
+    volumes: Array<StorageVolumeResponse>;
+};
+
+/**
+ * StorageVolumeResponse
+ *
+ * One folder Engram writes to, and the space left where it lives.
+ */
+export type StorageVolumeResponse = {
+    /**
+     * Configured
+     */
+    configured: boolean;
+    /**
+     * Free Bytes
+     */
+    free_bytes?: number | null;
+    /**
+     * Role
+     */
+    role: 'staging' | 'movies' | 'tv';
+    /**
+     * Same Volume As
+     */
+    same_volume_as?: 'staging' | 'movies' | 'tv' | null;
+    /**
+     * Total Bytes
+     */
+    total_bytes?: number | null;
 };
 
 /**
@@ -3781,6 +3891,24 @@ export type UpcLookupApiContributionsJobIdUpcLookupPostResponses = {
      */
     200: unknown;
 };
+
+export type GetDiscSummariesApiDashboardDiscsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/dashboard/discs';
+};
+
+export type GetDiscSummariesApiDashboardDiscsGetResponses = {
+    /**
+     * Response Get Disc Summaries Api Dashboard Discs Get
+     *
+     * Successful Response
+     */
+    200: Array<DiscSummaryResponse>;
+};
+
+export type GetDiscSummariesApiDashboardDiscsGetResponse = GetDiscSummariesApiDashboardDiscsGetResponses[keyof GetDiscSummariesApiDashboardDiscsGetResponses];
 
 export type DebugSeedFingerprintApiDebugFingerprintSeedPostData = {
     body?: never;
@@ -6535,6 +6663,22 @@ export type GetStagingSizeApiStagingSizeGetResponses = {
 };
 
 export type GetStagingSizeApiStagingSizeGetResponse = GetStagingSizeApiStagingSizeGetResponses[keyof GetStagingSizeApiStagingSizeGetResponses];
+
+export type GetStorageApiStorageGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/storage';
+};
+
+export type GetStorageApiStorageGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: StorageResponse;
+};
+
+export type GetStorageApiStorageGetResponse = GetStorageApiStorageGetResponses[keyof GetStorageApiStorageGetResponses];
 
 export type TestMatchApiTestMatchPostData = {
     body: MatchRequest;

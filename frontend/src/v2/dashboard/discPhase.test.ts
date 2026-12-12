@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest';
+import { keepLiveFields } from '../api/dashboard';
+import { driveStates } from './driveState';
+import { autoSkipSummary, episodeLabel, needsYou, phaseOf, promptKind, skipNote, trackError, trackName, trackProgress } from './discPhase';
+import { job, title } from './testing';
+
+const HOLD = 'Holding before the rip. Skip the tracks you don\'t want, then start the rip.';
+
+describe('phaseOf', () => {
+    it('tells a held rip from a review once the tracks show nothing was ripped', () => {
+        const held = job({ state: 'review_needed', review_reason: HOLD });
+        expect(phaseOf(held, [title({ state: 'pending' }), title({ state: 'skipped' })])).toBe('held');
+        expect(phaseOf(held, [title({ state: 'completed', output_filename: 'a.mkv' })])).toBe('review');
+        expect(phaseOf(held, undefined)).toBe('held');
+    });
+
+    it('a question about the title wins over the job state while ripping or in review', () => {
+        expect(phaseOf(job({ state: 'ripping', identity_prompt_json: '{"kind":"season"}' }), [])).toBe('needs-name');
+        expect(phaseOf(job({ state: 'matching', identity_prompt_json: '{"kind":"season"}' }), [])).toBe('matching');
+        expect(phaseOf(job({ state: 'ripping', identity_prompt_json: '{bad json' }), [])).toBe('ripping');
+    });
+});
+
+describe('promptKind and needsYou', () => {
+    it('reads the legacy review reasons', () => {
+        expect(promptKind(job({ state: 'review_needed', review_reason: 'Disc label unreadable' }))).toBe('name');
+        expect(promptKind(job({ state: 'review_needed', review_reason: 'Please select a season' }))).toBe('season');
+        expect(promptKind(job({ state: 'review_needed', review_reason: 'Low confidence' }))).toBeNull();
+    });
+
+    it('counts reviews and open questions, not working discs', () => {
+        expect(needsYou(job({ state: 'review_needed' }))).toBe(true);
+        expect(needsYou(job({ state: 'ripping', identity_prompt_json: '{"kind":"name"}' }))).toBe(true);
+        expect(needsYou(job({ state: 'ripping' }))).toBe(false);
+    });
+});
+
+describe('tracks', () => {
+    it('explains skips, and only while skipped', () => {
+        const details = JSON.stringify({ auto_skipped: true, duplicate_of: 3 });
+        expect(skipNote(title({ state: 'skipped', match_details: details }))).toEqual({ kind: 'auto', reason: 'Same video as track 3' });
+        expect(skipNote(title({ state: 'pending', match_details: details }))).toBeNull();
+        expect(skipNote(title({ state: 'skipped', match_details: JSON.stringify({ stopped: true }) }))?.kind).toBe('stopped');
+        expect(skipNote(title({ state: 'skipped' }))?.kind).toBe('user');
+    });
+
+    it('sums up auto-skips', () => {
+        const short = title({ state: 'skipped', match_details: JSON.stringify({ auto_skipped: true }) });
+        expect(autoSkipSummary([short, short])).toBe(
+            'Engram skipped 2 tracks before the rip: Too short to be an episode (2). Un-skip any you want ripped.',
+        );
+        expect(autoSkipSummary([title({})])).toBeNull();
+    });
+
+    it('says why a track failed: live text first, then the stored reason', () => {
+        expect(trackError(title({ state: 'failed', error_message: 'Read error' }))).toBe('Read error');
+        expect(trackError(title({ state: 'failed', match_details: JSON.stringify({ reason: 'No file produced' }) }))).toBe('No file produced');
+        expect(trackError(title({ state: 'review', match_details: JSON.stringify({ error: 'rip_ejected' }) }))).toBe(
+            'The rip of this track did not finish.',
+        );
+        expect(trackError(title({ state: 'matched' }))).toBeNull();
+    });
+
+    it('has a figure only when there is one', () => {
+        expect(trackProgress(title({ state: 'ripping', actual_size_bytes: 1, expected_size_bytes: 4 }))).toBe(25);
+        expect(trackProgress(title({ state: 'ripping' }))).toBeNull();
+        expect(trackProgress(title({ state: 'matching', match_progress: 0 }))).toBeNull();
+        expect(trackProgress(title({ state: 'matching', match_progress: 60 }))).toBe(60);
+    });
+
+    it('names a track by its episode code and name', () => {
+        const names = new Map([
+            ['S01E03', 'Bushwhacked'],
+            ['S01E04', 'Shindig'],
+        ]);
+        expect(episodeLabel('S01E03', names)).toBe('S01E03 · Bushwhacked');
+        expect(episodeLabel('S01E03-E04', names)).toBe('S01E03-E04 · Bushwhacked / Shindig');
+        expect(episodeLabel('S02E01', names)).toBe('S02E01');
+        expect(trackName(title({ title_index: 4 }), names)).toBe('Track 5');
+        expect(trackName(title({ organized_to: '/lib/Heat (1995)/Heat (1995).mkv' }), names)).toBe('Heat (1995)');
+    });
+});
+
+describe('keepLiveFields', () => {
+    it('keeps live progress across a refetch while the track stays in the same state', () => {
+        const before = [title({ id: 1, state: 'ripping', actual_size_bytes: 9 }), title({ id: 2, state: 'ripping', actual_size_bytes: 5 })];
+        const after = [title({ id: 1, state: 'ripping' }), title({ id: 2, state: 'queued' })];
+        const merged = keepLiveFields(before, after) as ReturnType<typeof title>[];
+        expect(merged[0].actual_size_bytes).toBe(9);
+        expect(merged[1].actual_size_bytes).toBeUndefined();
+    });
+});
+
+describe('driveStates', () => {
+    it('tells reading, waiting, done, failed and empty drives apart, newest disc per drive', () => {
+        const states = driveStates(
+            [
+                job({ id: 1, state: 'completed', drive_id: 'E:' }),
+                job({ id: 2, state: 'ripping', drive_id: 'E:' }),
+                job({ id: 3, state: 'organizing', drive_id: 'F:' }),
+                job({ id: 4, state: 'review_needed', drive_id: 'G:', review_reason: HOLD }),
+                job({ id: 5, state: 'failed', drive_id: 'H:' }),
+                job({ id: 6, state: 'ripping', drive_id: 'import' }),
+            ],
+            ['E:', 'I:'],
+            {},
+        );
+        expect(states.map((d) => [d.driveId, d.status])).toEqual([
+            ['E:', 'reading'],
+            ['F:', 'done'],
+            ['G:', 'waiting'],
+            ['H:', 'failed'],
+            ['I:', 'empty'],
+        ]);
+    });
+
+    it('a post-rip review has finished with the disc', () => {
+        const [drive] = driveStates([job({ id: 1, state: 'review_needed', drive_id: 'E:', review_reason: 'Low confidence' })], [], {});
+        expect(drive.status).toBe('done');
+    });
+});
