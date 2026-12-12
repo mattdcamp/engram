@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { DiscNote } from '../ui/DiscNote';
 import { useId, useState, type ReactNode } from 'react';
 import { liveTitlesQuery, recoveryQuery, type DiscSummary, type LiveTitle } from '../api/dashboard';
 import type { Job } from '../api/queries';
@@ -123,6 +124,10 @@ export function DiscCard({ job, summary }: { job: Job; summary?: DiscSummary }) 
                     </div>
                     {statusLine && <p className="mt-1 text-xs text-muted tabular-nums">{statusLine}</p>}
                 </div>
+            </div>
+
+            <div className="mt-2">
+                <DiscNote jobId={job.id} note={job.note} />
             </div>
 
             <div className="mt-3 flex flex-col gap-2 empty:hidden">

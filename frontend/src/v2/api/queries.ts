@@ -22,6 +22,7 @@ import {
     fileMovieAsExtrasApiJobsJobIdReviewFileAsExtrasPostMutation,
     llmMatchTitleApiJobsJobIdTitlesTitleIdLlmMatchPostMutation,
     reripTitleApiJobsJobIdTitlesTitleIdReripPostMutation,
+    setJobNoteApiJobsJobIdNotePutMutation,
     startJobApiJobsJobIdStartPostMutation,
     submitReviewApiJobsJobIdReviewPostMutation,
     submitReviewBatchApiJobsJobIdReviewBatchPostMutation,
@@ -129,6 +130,9 @@ export const reripMutation = () => reripTitleApiJobsJobIdTitlesTitleIdReripPostM
 export const fileAsExtrasMutation = () => fileMovieAsExtrasApiJobsJobIdReviewFileAsExtrasPostMutation();
 /** Ask the AI which episode a track is. It answers later, over the live connection. */
 export const aiMatchMutation = () => llmMatchTitleApiJobsJobIdTitlesTitleIdLlmMatchPostMutation();
+
+/** Write, change or remove (empty) the user's note on a disc. */
+export const noteMutation = () => setJobNoteApiJobsJobIdNotePutMutation();
 
 /** The server's reason for a failed request, in words. */
 export function errorText(error: unknown): string {

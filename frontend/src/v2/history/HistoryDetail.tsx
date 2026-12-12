@@ -11,6 +11,7 @@ import {
 } from '../api/history';
 import { errorText, jobsKey, rosterQuery } from '../api/queries';
 import { CommandButton } from '../commands/CommandButton';
+import { DiscNote } from '../ui/DiscNote';
 import { useCommands } from '../commands/useCommands';
 import { clock, plural } from '../format';
 import { IdentityEdit, TrackEdit } from './EditForms';
@@ -247,6 +248,8 @@ export function HistoryDetail() {
                     </p>
                 </div>
             </header>
+
+            <DiscNote jobId={detail.id} note={detail.note} />
 
             {detail.error_message && (
                 <p role="note" className="rounded-xl bg-bad/10 px-4 py-3 text-sm break-words text-bad">

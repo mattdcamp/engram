@@ -206,3 +206,36 @@ async def preview_review_destinations(
     # Off the event loop: an {episode_title} format asks TMDB (cached) for the roster.
     found = await asyncio.to_thread(preview_destinations, info, sources, decisions, roots)
     return DestinationsResponse(destinations=[DestinationResponse(**asdict(d)) for d in found])
+
+
+NOTE_MAX_LENGTH = 2000
+
+
+class NoteRequest(BaseModel):
+    note: str | None = Field(
+        default=None,
+        max_length=NOTE_MAX_LENGTH,
+        description="The note. Empty or null removes it.",
+    )
+
+
+class NoteResponse(BaseModel):
+    job_id: int
+    note: str | None
+
+
+@router.put("/jobs/{job_id}/note", response_model=NoteResponse)
+async def set_job_note(
+    request: NoteRequest,
+    job: Annotated[DiscJob, Depends(get_job_or_404)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> NoteResponse:
+    """Write, change or remove the user's note on a disc.
+
+    Works on a disc in any state, finished ones included. The note is only
+    shown back: nothing in Engram reads it.
+    """
+    job.note = (request.note or "").strip() or None
+    session.add(job)
+    await session.commit()
+    return NoteResponse(job_id=job.id or 0, note=job.note)

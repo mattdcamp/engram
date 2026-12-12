@@ -190,6 +190,7 @@ class HistoryDetailResponse(BaseModel):
     created_at: str | None = None
     completed_at: str | None = None
     final_path: str | None = None
+    note: str | None = None
     # Edits after filing are offered for a filed disc only.
     editable: bool
     identity: IdentityChoiceResponse
@@ -747,6 +748,7 @@ async def get_history_detail(
         created_at=_iso(job.created_at),
         completed_at=_iso(job.completed_at),
         final_path=job.final_path,
+        note=job.note,
         editable=job.state == JobState.COMPLETED and job.destination_mode != "in_place",
         identity=IdentityChoiceResponse(**identity_choice(job)),
         tracks=tracks,
