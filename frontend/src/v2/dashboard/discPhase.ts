@@ -170,7 +170,7 @@ export const TRACK_STATE_LABELS: Record<string, string> = {
     matching: 'Matching',
     matched: 'Matched',
     review: 'Needs review',
-    completed: 'Filed',
+    completed: 'In library',
     failed: 'Failed',
     skipped: 'Skipped',
 };

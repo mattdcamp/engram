@@ -331,11 +331,11 @@ def _settled_reason(title: Any, details: dict, is_movie: bool) -> tuple[GroupKey
             )
         episode = title.matched_episode
         if getattr(title, "is_extra", False) or episode == "extra":
-            text = "Filed as an extra"
+            text = "Added as an extra"
         elif _is_real_episode(episode):
-            text = f"Filed as {episode.upper()}"
+            text = f"Added as {episode.upper()}"
         else:
-            text = "Filed"
+            text = "In library"
         return "done", Reason(
             "filed", text, {"organized_to": getattr(title, "organized_to", None) or None}
         )
@@ -346,7 +346,7 @@ def _settled_reason(title: Any, details: dict, is_movie: bool) -> tuple[GroupKey
         if details.get("reason") == UNSELECTED_BY_USER_REASON:
             # Ripped, then deleted on purpose when another cut was filed: settled,
             # not a failure (and it was ripped, so not "not ripped" either).
-            return "done", Reason("unselected", "Rip deleted when another cut was filed")
+            return "done", Reason("unselected", "Rip deleted when another cut was added")
         message = (
             details.get("message")
             or details.get("reason")
@@ -926,11 +926,11 @@ def _primary_action(
                 name = getattr(job, "detected_title", None) or "the movie"
                 return PrimaryAction(
                     "file_as_extras",
-                    f"File {_plural(extras_only, 'track')} as extras of {name}",
+                    f"Add {_plural(extras_only, 'track')} to the library as extras of {name}",
                     enabled="in_progress" not in blocking,
                     keeps_extras=extras_only,
                 )
-            return PrimaryAction("none", "No feature-length track to file", enabled=False)
+            return PrimaryAction("none", "No feature-length track to add", enabled=False)
         feature = next(t for t in tracks if t.title_id == feature_id)
         if feature.reason.code == "library_conflict":
             return PrimaryAction(
@@ -940,7 +940,7 @@ def _primary_action(
                 title_id=feature_id,
                 requires_confirmation=confirm,
             )
-        parts = [f"File #{feature.title_index} as the movie"]
+        parts = [f"Add #{feature.title_index} to the library as the movie"]
         if keeps_extras:
             parts.append(f"keep {_plural(keeps_extras, 'extra')}")
         if deletes_rips:
@@ -971,7 +971,8 @@ def _primary_action(
         )
     episodes = sum(1 for t in tracks if t.suggested_action == "keep")
     extras = sum(1 for t in tracks if t.suggested_action == "extra")
-    label = f"File {episodes} episode{'s' if episodes != 1 else ''}"
+    label = f"Add {episodes} episode{'s' if episodes != 1 else ''}"
     if extras:
         label += f" and {extras} extra{'s' if extras != 1 else ''}"
+    label += " to the library"
     return PrimaryAction("file_episodes", label, enabled=bool(episodes or extras) and not blocking)

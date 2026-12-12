@@ -28,7 +28,7 @@ function Frame() {
             id: 'go.history',
             name: 'Go to history',
             section: 'Go to',
-            keywords: 'ripped filed past',
+            keywords: 'ripped added library filed past',
             perform: () => void navigate({ to: '/history' }),
         },
         { id: 'go.settings', name: 'Go to settings', section: 'Go to', perform: () => void navigate({ to: '/settings' }) },

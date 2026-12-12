@@ -184,7 +184,7 @@ export function RipGraphView({ data, live, compact = false }: { data: RipStats; 
     const trackAt = (i: number) => data.tracks.find((t) => data.elapsed_s[i] > t.start_s - 1e-6 && data.elapsed_s[i] <= t.end_s + 1e-6);
     const describe = (i: number) => {
         const where = data.phases.find((p) => p.phase === 'organize' && data.elapsed_s[i] > p.start_s && data.elapsed_s[i] <= p.end_s)
-            ? 'filing'
+            ? 'adding to the library'
             : trackAt(i)?.title_index != null
               ? `track ${trackAt(i)!.title_index! + 1}`
               : null;
@@ -326,7 +326,7 @@ export function RipGraphView({ data, live, compact = false }: { data: RipStats; 
                             className="pointer-events-none absolute bottom-1 pl-1 text-[10px] leading-none text-muted"
                             style={{ left: pct((p.start_s / end) * W) }}
                         >
-                            Filing
+                            Adding
                         </span>
                     ))}
 

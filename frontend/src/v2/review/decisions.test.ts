@@ -58,7 +58,7 @@ describe('tvAction', () => {
             keep(5, 'S01E03', 'matched'),
         ];
         const action = tvAction(plan(tracks), new Map([[2, 'S01E02']]));
-        expect(action.label).toBe('File 3 episodes and 1 extra');
+        expect(action.label).toBe('Add 3 episodes and 1 extra to the library');
         expect(action.enabled).toBe(true);
         // Matched #5 is already settled, so it isn't resent.
         expect(action.decisions).toEqual([
@@ -76,21 +76,21 @@ describe('tvAction', () => {
 
     it('confirms the matches of a disc that was only held for a look', () => {
         const action = tvAction(plan([keep(1, 'S01E01', 'matched'), keep(2, 'S01E02', 'matched')]), new Map());
-        expect(action).toMatchObject({ label: 'File 2 episodes', enabled: true });
+        expect(action).toMatchObject({ label: 'Add 2 episodes to the library', enabled: true });
         expect(action.decisions).toHaveLength(2);
     });
 
     it('lets a matched extra be changed', () => {
         const extra = track(3, { group: 'extras', suggested_action: 'extra', state: 'matched' });
         const action = tvAction(plan([keep(1, 'S01E01'), extra]), new Map([[3, 'S01E02']]));
-        expect(action.label).toBe('File 2 episodes');
+        expect(action.label).toBe('Add 2 episodes to the library');
         expect(action.decisions).toContainEqual({ title_id: 3, episode_code: 'S01E02' });
     });
 
     it('leaves a failed rip out, so the rest can be filed', () => {
         const failed = track(4, { suggested_action: 'rerip', state: 'review', group: 'failed' });
         const action = tvAction(plan([keep(1, 'S01E01'), failed]), new Map());
-        expect(action).toMatchObject({ label: 'File 1 episode', enabled: true });
+        expect(action).toMatchObject({ label: 'Add 1 episode to the library', enabled: true });
         expect(action.decisions).toEqual([{ title_id: 1, episode_code: 'S01E01' }]);
     });
 
@@ -152,12 +152,12 @@ describe('movie', () => {
         ],
         {
             content_type: 'movie',
-            primary_action: { code: 'file_movie', label: 'File #0 as the movie, delete 2 other rips', enabled: true, title_id: 10, requires_confirmation: false, keeps_extras: 0, deletes_rips: 0, },
+            primary_action: { code: 'file_movie', label: 'Add #0 to the library as the movie, delete 2 other rips', enabled: true, title_id: 10, requires_confirmation: false, keeps_extras: 0, deletes_rips: 0, },
         },
     );
 
     it("files the server's pick unless the reviewer picks another cut", () => {
-        expect(movieLabel(movie, movieFeature(movie, null)!)).toBe('File #0 as the movie, delete 2 other rips');
-        expect(movieLabel(movie, movieFeature(movie, 11)!)).toBe('File #3 as the movie, delete 2 other rips');
+        expect(movieLabel(movie, movieFeature(movie, null)!)).toBe('Add #0 to the library as the movie, delete 2 other rips');
+        expect(movieLabel(movie, movieFeature(movie, 11)!)).toBe('Add #3 to the library as the movie, delete 2 other rips');
     });
 });

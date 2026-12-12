@@ -95,7 +95,7 @@ function PreviewBody({ preview }: { preview: Preview }) {
                         ))}
                     </ul>
                     <p className="mt-1 text-xs text-muted">
-                        Disc backups are scanned and ripped like a disc in the drive, not filed as they are. Expect
+                        Disc backups are scanned and ripped like a disc in the drive, not added as they are. Expect
                         a full rip for each one.
                     </p>
                 </div>

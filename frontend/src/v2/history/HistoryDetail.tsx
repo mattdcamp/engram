@@ -114,13 +114,13 @@ function TrackRow({
             </p>
             {track.organized_to && (
                 <p className="text-sm text-muted">
-                    <span>Filed at </span>
+                    <span>In the library at </span>
                     <Path>{track.organized_to}</Path>
                 </p>
             )}
             {track.file_missing && (
                 <p className="text-sm break-words text-warn" data-missing>
-                    This file is no longer there. It was renamed, moved or deleted after Engram filed it.
+                    This file is no longer there. It was renamed, moved or deleted after Engram added it.
                 </p>
             )}
             <TrackChoice track={track} contentType={detail.content_type} names={names} />
@@ -128,7 +128,7 @@ function TrackRow({
                 <p className="text-xs text-faint">
                     Ripped before:{' '}
                     {(track.ripped_before ?? [])
-                        .map((rip) => `${when(rip.created_at) || `disc ${rip.job_id}`}, ${rip.filed_as ? `filed as ${rip.filed_as}` : rip.outcome.replace(/_/g, ' ')}`)
+                        .map((rip) => `${when(rip.created_at) || `disc ${rip.job_id}`}, ${rip.filed_as ? `added as ${rip.filed_as}` : rip.outcome.replace(/_/g, ' ')}`)
                         .join('; ')}
                 </p>
             )}
@@ -273,7 +273,7 @@ export function HistoryDetail() {
                                 </Link>
                                 <span className="text-muted">
                                     {' '}
-                                    · {OUTCOME_LABELS[rip.outcome] ?? rip.outcome} · {rip.filed_tracks} of {plural(rip.matching_tracks, 'matching track')} filed
+                                    · {OUTCOME_LABELS[rip.outcome] ?? rip.outcome} · {rip.filed_tracks} of {plural(rip.matching_tracks, 'matching track')} added
                                 </span>
                             </li>
                         ))}
@@ -331,7 +331,7 @@ export function HistoryDetail() {
             </Section>
 
             {detail.edits.length > 0 && (
-                <Section title="Changed since filing">
+                <Section title="Changed since it was added">
                     <ul className="divide-y divide-line">
                         {detail.edits.map((edit) => (
                             <EditRow key={edit.id} edit={edit} />

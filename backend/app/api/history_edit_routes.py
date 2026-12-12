@@ -422,7 +422,7 @@ def _require_editable(job: DiscJob) -> None:
     if job.state != JobState.COMPLETED:
         raise HTTPException(
             status_code=409,
-            detail="Only a filed disc can be edited after the fact "
+            detail="Only a disc that was added to the library can be edited after the fact "
             f"(this one is {_value(job.state)}).",
         )
     if job.destination_mode == "in_place":

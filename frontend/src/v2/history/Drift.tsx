@@ -18,11 +18,11 @@ export function Drift() {
         <details className="rounded-lg bg-warn/10 px-3 py-2 text-sm border border-warn/40" data-drift>
             <summary className={`cursor-pointer rounded font-medium text-warn ${FOCUS}`}>
                 {missing.length === 1
-                    ? '1 filed file is no longer where Engram put it'
-                    : `${missing.length} filed files are no longer where Engram put them`}
+                    ? '1 file is no longer where Engram put it'
+                    : `${missing.length} files are no longer where Engram put them`}
             </summary>
             <p className="mt-2 text-muted">
-                Renamed, moved or deleted since they were filed. Nothing is changed here: open a disc to see its record
+                Renamed, moved or deleted since they were added. Nothing is changed here: open a disc to see its record
                 or correct it.
                 {data?.truncated ? ` Only the newest ${plural(data.checked, 'track')} were checked.` : ''}
             </p>

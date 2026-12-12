@@ -74,7 +74,7 @@ export function progressText(progress: SeasonProgress, season: number): string[]
     else lines.push(`Still to come: ${missing.length === 1 ? 'episode' : 'episodes'} ${ranges(missing)}.`);
     if (again.length > 0)
         lines.push(
-            `${again.length === 1 ? 'Episode' : 'Episodes'} ${ranges(again)} ${again.length === 1 ? 'is' : 'are'} already in the library and would be filed again.`,
+            `${again.length === 1 ? 'Episode' : 'Episodes'} ${ranges(again)} ${again.length === 1 ? 'is' : 'are'} already in the library and would be added again.`,
         );
     return lines;
 }

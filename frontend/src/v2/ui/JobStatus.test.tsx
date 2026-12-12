@@ -42,7 +42,7 @@ describe('JobStatus', () => {
 
     it('shows no progress bar once filed', () => {
         const { container, queryByRole } = render(<JobStatus job={job({ state: 'completed', progress_percent: 100 })} />);
-        expect(container).toHaveTextContent('Filed');
+        expect(container).toHaveTextContent('In library');
         expect(queryByRole('progressbar')).toBeNull();
     });
 });

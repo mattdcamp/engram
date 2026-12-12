@@ -130,7 +130,7 @@ describe('History detail', () => {
         const second = document.querySelector('[data-track="72"]')!;
         expect(second.querySelector('[data-choice]')).toHaveTextContent('Engram chose: not recorded · You: S01E03 · Bushwhacked');
         expect(document.querySelector('[data-track="73"]')).toHaveTextContent('Discarded');
-        expect(screen.getByRole('region', { name: 'You already have this' })).toHaveTextContent('2 of 2 matching tracks filed');
+        expect(screen.getByRole('region', { name: 'You already have this' })).toHaveTextContent('2 of 2 matching tracks added');
         expect(screen.getByRole('region', { name: 'What it is' })).toHaveTextContent('Engram chose: Firefly · Season 1 (92% sure, from TheDiscDB)');
     });
 

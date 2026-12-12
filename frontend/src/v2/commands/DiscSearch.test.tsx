@@ -90,7 +90,7 @@ describe('finding a disc from the palette', () => {
         act(() => palette.type('final'));
         await waitFor(() => expect(offered('History')).toHaveLength(1), { timeout: 3000 });
 
-        expect(offered('History')[0]).toMatch(/^Blade Runner \(1982\) · Movie · Filed /);
+        expect(offered('History')[0]).toMatch(/^Blade Runner \(1982\) · Movie · In library /);
         // One letter is not a search, and typing is waited out: only the finished word was asked for.
         expect(searches).toEqual(['/api/jobs/history?q=final']);
         expect(palette.actions['search.history.41'].keywords).toContain('final');

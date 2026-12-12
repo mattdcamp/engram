@@ -184,7 +184,7 @@ export function Queue() {
         onSuccess: ({ filed, failed }) => {
             setTicked(new Set());
             setOutcome(
-                `Filed ${plural(filed, 'disc')}.${failed.length ? ` ${failed.length} not filed: ${failed.join('; ')}` : ''}`,
+                `Added ${plural(filed, 'disc')}.${failed.length ? ` ${failed.length} not added: ${failed.join('; ')}` : ''}`,
             );
         },
     });
@@ -195,7 +195,7 @@ export function Queue() {
             id: 'queue.approve-ready',
             name: `Approve all ${readyIds.size} ready`,
             section: 'Review queue',
-            keywords: 'file sure confident bulk',
+            keywords: 'add library file sure confident bulk',
             enabled: readyIds.size > 0 && !approve.isPending,
             busy: approve.isPending,
             perform: () => approve.mutate([...readyIds]),

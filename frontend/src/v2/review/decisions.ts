@@ -111,10 +111,10 @@ export function tvAction(plan: ReviewPlan, choices: Choices, resolutions: Resolu
     if (inLibrary) return off(`${plural(inLibrary, 'episode')} already in the library: replace or keep both`);
     const parts = [episodes ? plural(episodes, 'episode') : '', extras ? plural(extras, 'extra') : ''].filter(Boolean);
     const label = parts.length
-        ? `File ${parts.join(' and ')}`
+        ? `Add ${parts.join(' and ')} to the library`
         : decisions.length
           ? `Discard ${plural(decisions.length, 'track')}`
-          : 'Nothing to file';
+          : 'Nothing to add';
     return { label, enabled: !blocked && decisions.length > 0, decisions, conflicts };
 }
 
@@ -134,7 +134,7 @@ export function movieLabel(plan: ReviewPlan, feature: ReviewTrack): string {
     const { label, title_id } = plan.primary_action;
     if (feature.title_id === title_id) return label;
     const rest = label.includes(',') ? label.slice(label.indexOf(',')) : '';
-    return `File #${feature.title_index} as the movie${rest}`;
+    return `Add #${feature.title_index} to the library as the movie${rest}`;
 }
 
 /** What approving a disc sends, when Engram is sure enough that nobody needs to look. */

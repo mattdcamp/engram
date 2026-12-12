@@ -16,7 +16,7 @@ export function kindLabel(contentType: string, season: number | null | undefined
 }
 
 export const OUTCOME_LABELS: Record<string, string> = {
-    filed: 'Filed',
+    filed: 'In library',
     failed: 'Failed',
     cancelled: 'Cancelled',
     in_progress: 'In progress',
@@ -74,7 +74,7 @@ export function trackBecame(track: HistoryTrack, contentType: string, names: Epi
         case 'in_review':
             return 'Waiting for review';
         default:
-            return 'Not filed';
+            return 'Not added';
     }
 }
 

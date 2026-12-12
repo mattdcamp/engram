@@ -51,6 +51,14 @@ covers everything; then v2 moves to `/` and the old screens are deleted.
   FastAPI's schema, so the frontend can't silently drift from the backend. It
   supports TypeScript 6 (openapi-typescript doesn't yet).
 
+## Words
+
+Moving a rip into the library is **adding** it: the action is "Add to library" ("Add 2
+episodes to the library"), while it happens a disc is "Adding to library", and afterwards it
+is "In library" (a state) or "added" (in a sentence). v2 doesn't say "file", "filed" or
+"filing" for this; "file" only means a file on disk. The API keeps its own names (`filed`,
+`organizing`, `organized_to`): only the words people read changed.
+
 ## Regenerating the API client
 
 The client covers every backend endpoint. After changing any endpoint:

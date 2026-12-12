@@ -6,8 +6,8 @@ export const STATE_LABELS: Record<string, string> = {
     backing_up: 'Backing up',
     ripping: 'Ripping',
     matching: 'Matching',
-    organizing: 'Filing',
-    completed: 'Filed',
+    organizing: 'Adding to library',
+    completed: 'In library',
     failed: 'Failed',
 };
 

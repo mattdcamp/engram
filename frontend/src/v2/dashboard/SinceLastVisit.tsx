@@ -13,7 +13,7 @@ import { historyTitle, when } from '../history/describe';
 const SEEN_AT = 'dashboard.seen_at';
 
 const GROUPS = [
-    { outcome: 'filed', label: 'filed', tone: 'text-good' },
+    { outcome: 'filed', label: 'added', tone: 'text-good' },
     { outcome: 'failed', label: 'failed', tone: 'text-bad' },
     { outcome: 'cancelled', label: 'cancelled', tone: 'text-muted' },
 ] as const;

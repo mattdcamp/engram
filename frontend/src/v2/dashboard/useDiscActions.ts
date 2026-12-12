@@ -143,7 +143,7 @@ export function useDiscActions(job: Job, titles: LiveTitle[] | undefined, recove
             perform: () =>
                 setConfirmation({
                     title: 'Force the next step?',
-                    body: 'Tracks still ripping or matching go to review (or fail if no file was made), and anything already matched is filed.',
+                    body: 'Tracks still ripping or matching go to review (or fail if no file was made), and anything already matched is added to the library.',
                     confirm: 'Force next step',
                     keep: 'Wait',
                     onConfirm: () => advance.mutate({ path }),

@@ -550,7 +550,7 @@ class TestExport:
         movie, extra, episode = rows
         assert movie["Type"] == "Movie" and movie["Edition"] == "Final Cut"
         assert movie["Chosen by"] == "You" and movie["Engram's pick"] == ""
-        assert extra["Track outcome"] == "Filed as an extra" and extra["Episode"] == ""
+        assert extra["Track outcome"] == "In library as an extra" and extra["Episode"] == ""
         assert episode == {
             "Finished": "2026-11-01 12:00",
             "Title": "Firefly",
@@ -558,11 +558,11 @@ class TestExport:
             "Type": "TV",
             "Season": "1",
             "Disc label": "FIREFLY_D1",
-            "Disc outcome": "Filed",
+            "Disc outcome": "In library",
             "Track": "2",
             "Minutes": "44",
             "Size (GB)": "2.50",
-            "Track outcome": "Filed",
+            "Track outcome": "In library",
             "Episode": "S01E02",
             "Edition": "",
             "Chosen by": "Engram",

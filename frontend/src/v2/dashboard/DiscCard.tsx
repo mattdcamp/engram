@@ -24,8 +24,8 @@ const PHASE_LABELS: Record<Phase, string> = {
     'backing-up': 'Backing up',
     ripping: 'Ripping',
     matching: 'Matching',
-    organizing: 'Filing',
-    finished: 'Filed',
+    organizing: 'Adding to library',
+    finished: 'In library',
     failed: 'Failed',
 };
 
@@ -51,7 +51,7 @@ function counts(phase: Phase, titles: LiveTitle[] | undefined): string | null {
     const filed = live.filter((t) => t.state === 'completed').length;
     if (phase === 'ripping') return `Ripped ${ripped} of ${n} · matched ${matched} of ${n}`;
     if (phase === 'matching') return `Matched ${matched} of ${n}`;
-    if (phase === 'organizing') return `Filed ${filed} of ${n}`;
+    if (phase === 'organizing') return `Added ${filed} of ${n}`;
     return null;
 }
 
@@ -141,8 +141,8 @@ export function DiscCard({ job, summary }: { job: Job; summary?: DiscSummary }) 
                 {repeat && (
                     <Note tone="warn">
                         {repeat.tracks_in_library > 0
-                            ? `Already filed${shortDate(repeat.earlier_at) ? ` on ${shortDate(repeat.earlier_at)}` : ''} as ${repeat.earlier_name}: ${repeat.tracks_in_library} of ${repeat.total_tracks} tracks are in the library. `
-                            : `Ripped before${shortDate(repeat.earlier_at) ? ` on ${shortDate(repeat.earlier_at)}` : ''} as ${repeat.earlier_name}, but none of it was filed. `}
+                            ? `Already added${shortDate(repeat.earlier_at) ? ` on ${shortDate(repeat.earlier_at)}` : ''} as ${repeat.earlier_name}: ${repeat.tracks_in_library} of ${repeat.total_tracks} tracks are in the library. `
+                            : `Ripped before${shortDate(repeat.earlier_at) ? ` on ${shortDate(repeat.earlier_at)}` : ''} as ${repeat.earlier_name}, but none of it was added to the library. `}
                         <Link
                             to="/history/$jobId"
                             params={{ jobId: repeat.earlier_job_id }}
@@ -160,7 +160,7 @@ export function DiscCard({ job, summary }: { job: Job; summary?: DiscSummary }) 
                 {phase === 'needs-name' && (
                     <Note tone="info">
                         {job.state === 'ripping'
-                            ? 'Engram keeps ripping while it waits. Give the disc a name so it can be filed.'
+                            ? 'Engram keeps ripping while it waits. Give the disc a name so it can be added to the library.'
                             : 'Engram needs to know what this disc is before it can go on.'}{' '}
                         <Link
                             to="/review/$jobId"

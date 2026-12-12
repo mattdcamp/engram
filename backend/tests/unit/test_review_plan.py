@@ -103,7 +103,7 @@ def test_blade_runner_48_primary_action_files_the_original():
     assert action.code == "file_movie"
     # Select deletes every other rip still in staging: the three other cuts and
     # the three extras the skip policy left there. Settled tracks hold no rip.
-    assert action.label == "File #0 as the movie, delete 6 other rips"
+    assert action.label == "Add #0 to the library as the movie, delete 6 other rips"
     assert (action.keeps_extras, action.deletes_rips) == (0, 6)
     assert action.enabled is True
     assert action.title_id == 100
@@ -133,7 +133,7 @@ def test_the_only_feature_length_track_is_the_feature():
     plan = build_review_plan(job(), [title(0, duration_seconds=6000)])
     (track,) = plan.tracks
     assert (track.suggested_action, track.reason.code) == ("feature", "longest")
-    assert plan.primary_action.label == "File #0 as the movie"
+    assert plan.primary_action.label == "Add #0 to the library as the movie"
 
 
 def test_without_alternates_the_longest_cut_is_suggested():
@@ -184,7 +184,7 @@ def test_a_movie_extra_awaiting_a_choice_is_a_held_extra():
     )
     assert extra.reason.text == "Extra, kept unless you discard it"
     assert group(plan, "extras").collapsed is False
-    assert plan.primary_action.label == "File #0 as the movie, keep 1 extra"
+    assert plan.primary_action.label == "Add #0 to the library as the movie, keep 1 extra"
 
 
 def test_a_movie_still_ripping_cannot_be_filed_yet():
@@ -281,7 +281,7 @@ def test_a_clean_tv_disc_files_its_episodes_and_kept_extras():
     assert extra.reason.text == "Duration 5min doesn't match episode runtimes"
     assert plan.blockers == []
     assert plan.primary_action.code == "file_episodes"
-    assert plan.primary_action.label == "File 2 episodes and 1 extra"
+    assert plan.primary_action.label == "Add 2 episodes and 1 extra to the library"
     assert plan.primary_action.enabled is True
 
 
@@ -361,7 +361,7 @@ def test_settled_tracks_say_what_became_of_them():
     }
     assert {i: (tracks[i].group, tracks[i].reason.code) for i in expected} == expected
     assert tracks[5].reason.text == "MakeMKV wrote no file"
-    assert tracks[6].reason.text == "Filed as S01E06"
+    assert tracks[6].reason.text == "Added as S01E06"
     assert tracks[6].reason.evidence == {
         "organized_to": "/tv/Firefly/Season 01/Firefly - S01E06.mkv"
     }
@@ -491,7 +491,9 @@ async def test_endpoint_serves_the_plan_for_a_stored_disc(client, monkeypatch):
     assert [g["key"] for g in body["groups"]][:3] == ["features", "alternates", "extras"]
     assert body["groups"][2]["collapsed"] is True
     assert len(body["tracks"]) == 48
-    assert body["primary_action"]["label"] == "File #0 as the movie, delete 6 other rips"
+    assert (
+        body["primary_action"]["label"] == "Add #0 to the library as the movie, delete 6 other rips"
+    )
     assert body["primary_action"]["keeps_extras"] == 0
     assert body["primary_action"]["deletes_rips"] == 6
     first = body["tracks"][0]
@@ -627,7 +629,7 @@ def test_a_rip_failed_movie_cut_is_never_the_feature():
     assert [b.code for b in plan.blockers] == ["rip_failed"]
     assert plan.primary_action.code == "file_movie"
     assert plan.primary_action.title_id == 101
-    assert plan.primary_action.label == "File #1 as the movie"
+    assert plan.primary_action.label == "Add #1 to the library as the movie"
     assert plan.primary_action.enabled is True
 
 
@@ -695,7 +697,7 @@ def test_filing_the_feature_keeps_held_extras_and_deletes_the_other_cut():
     assert {tracks[i].suggested_action for i in (2, 3)} == {"extra"}
     assert tracks[4].reason.code == "discarded"
     action = plan.primary_action
-    assert action.label == "File #0 as the movie, keep 2 extras, delete 1 other rip"
+    assert action.label == "Add #0 to the library as the movie, keep 2 extras, delete 1 other rip"
     assert (action.keeps_extras, action.deletes_rips) == (2, 1)
 
 
@@ -703,7 +705,7 @@ def test_an_imported_movie_deletes_nothing():
     disc, titles = movie_with_held_extras()
     disc.drive_id = "import"
     action = build_review_plan(disc, titles, extras_policy="ask").primary_action
-    assert action.label == "File #0 as the movie, keep 2 extras"
+    assert action.label == "Add #0 to the library as the movie, keep 2 extras"
     assert (action.keeps_extras, action.deletes_rips) == (2, 0)
 
 
@@ -714,7 +716,7 @@ def test_a_disc_with_no_feature_files_its_tracks_as_extras():
     disc, titles = bonus_disc()
     action = build_review_plan(disc, titles, extras_policy="ask").primary_action
     assert action.code == "file_as_extras"
-    assert action.label == "File 2 tracks as extras of Blade Runner"
+    assert action.label == "Add 2 tracks to the library as extras of Blade Runner"
     assert action.enabled is True
     assert action.keeps_extras == 2
     assert action.title_id is None

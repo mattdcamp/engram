@@ -61,28 +61,28 @@ export function RippingSection() {
 
 export function ReviewSection() {
     return (
-        <Group title="Review and filing">
+        <Group title="Review before adding">
             <ToggleSetting
                 field="always_review"
-                label="Review every disc before filing"
+                label="Review every disc before adding it"
                 help="Hold every disc for your confirmation, however confident the match. The matcher still pre-fills its best guess; you get the last word before anything moves into the library."
             />
             <ToggleSetting
                 field="warn_movie_runtime_mismatch"
-                label="Check a movie’s length before filing it"
-                help="Hold a movie for review when its feature differs from the chosen movie’s runtime on TMDB by more than 5 minutes or 5%, whichever is more. Catches a disc filed as the wrong movie, such as Part 1 identified as Part 2."
+                label="Check a movie’s length before adding it"
+                help="Hold a movie for review when its feature differs from the chosen movie’s runtime on TMDB by more than 5 minutes or 5%, whichever is more. Catches a disc added as the wrong movie, such as Part 1 identified as Part 2."
             />
             <ToggleSetting
                 field="movie_dialogue_check"
-                label="Check a movie against its dialogue before filing it"
-                help="Listen to three short clips from the middle of the feature and compare what is said (character names, and the AI's reading if one is set up) with the movie Engram picked. If the dialogue clearly belongs to a different movie, the disc is held for review with the reason. Adds a few minutes before a movie is filed."
+                label="Check a movie against its dialogue before adding it"
+                help="Listen to three short clips from the middle of the feature and compare what is said (character names, and the AI's reading if one is set up) with the movie Engram picked. If the dialogue clearly belongs to a different movie, the disc is held for review with the reason. Adds a few minutes before a movie is added."
             />
             <SelectSetting
                 field="extras_policy"
                 label="Extras"
                 help="What to do with the bonus tracks on a disc."
                 choices={[
-                    { value: 'keep', label: 'Keep them (file into the library)' },
+                    { value: 'keep', label: 'Keep them (add to the library)' },
                     { value: 'skip', label: 'Skip them' },
                     { value: 'ask', label: 'Ask me on each disc' },
                 ]}
@@ -189,7 +189,7 @@ export function FoldersSection() {
                 <TextSetting
                     field="staging_path"
                     label="Staging folder"
-                    help="Where discs are ripped to before filing. Give it room: 10–50 GB."
+                    help="Where discs are ripped to before they go to the library. Give it room: 10–50 GB."
                     check={pathCheck}
                 />
                 <TextSetting field="library_movies_path" label="Movies library" check={pathCheck} />
@@ -201,8 +201,8 @@ export function FoldersSection() {
                     label="Delete staged rips"
                     help="A single Blu-ray rip can be 30–50 GB."
                     choices={[
-                        { value: 'on_success', label: 'After they are filed' },
-                        { value: 'on_completion', label: 'After the disc finishes, filed or failed' },
+                        { value: 'on_success', label: 'After they are added to the library' },
+                        { value: 'on_completion', label: 'After the disc finishes, added or failed' },
                         { value: 'after_days', label: 'After a number of days' },
                         { value: 'manual', label: 'Never (I delete them myself)' },
                     ]}
