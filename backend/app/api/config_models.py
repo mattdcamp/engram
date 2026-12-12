@@ -192,6 +192,25 @@ async def validate_config_update(update_data: dict, *, probe_paths: bool = True)
                 ),
             )
 
+    # Tool paths are executed later (ripping, transcoding, fingerprinting), so a
+    # stored value must name the expected program, by the same file-name rule
+    # the /api/validate/<tool> endpoints apply before running anything. Blank
+    # means "auto-detect / use PATH" and stays allowed.
+    from app.api.validation import _FFMPEG_EXE_NAMES, _FPCALC_EXE_NAMES, _MAKEMKV_EXE_NAMES
+    from app.core.security import executable_basename_allowed
+
+    for field, allowed_names in (
+        ("makemkv_path", _MAKEMKV_EXE_NAMES),
+        ("ffmpeg_path", _FFMPEG_EXE_NAMES),
+        ("fpcalc_path", _FPCALC_EXE_NAMES),
+    ):
+        value = update_data.get(field)
+        if value and not executable_basename_allowed(str(value), allowed_names):
+            raise HTTPException(
+                status_code=422,
+                detail=f"{field} must point to one of: {', '.join(allowed_names)}",
+            )
+
     # Validate Discord notification templates before persisting
     from app.core.discord_notifier import validate_discord_template
 

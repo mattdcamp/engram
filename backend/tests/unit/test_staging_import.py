@@ -4,6 +4,7 @@ Tests that the endpoint is accessible without DEBUG mode, validates paths,
 and creates jobs from directories containing MKV files.
 """
 
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -30,14 +31,22 @@ async def client():
     app.dependency_overrides.clear()
 
 
+@pytest.fixture(autouse=True)
+def staging_root(tmp_path):
+    """Configure tmp_path as the staging root: the endpoint only imports inside it."""
+    config = SimpleNamespace(staging_path=str(tmp_path))
+    with patch("app.services.config_service.get_config", new=AsyncMock(return_value=config)):
+        yield tmp_path
+
+
 class TestStagingImportEndpoint:
     """Tests for POST /api/staging/import."""
 
-    async def test_missing_staging_path_returns_404(self, client: AsyncClient):
+    async def test_missing_staging_path_returns_404(self, client: AsyncClient, tmp_path):
         """A nonexistent staging path should return 404."""
         resp = await client.post(
             "/api/staging/import",
-            json={"staging_path": "/nonexistent/path/to/nowhere"},
+            json={"staging_path": str(tmp_path / "nonexistent" / "nowhere")},
         )
         assert resp.status_code == 404
         assert "not found" in resp.json()["detail"].lower()

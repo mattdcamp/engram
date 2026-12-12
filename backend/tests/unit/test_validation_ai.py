@@ -55,7 +55,7 @@ class TestValidateAI:
     async def test_blank_key_falls_back_to_stored_config(self, client):
         """The primary support case: a key was saved earlier and the user does not
         have it to hand. NOTE: get_config is mocked, never written to."""
-        stored = SimpleNamespace(ai_api_key="sk-stored")
+        stored = SimpleNamespace(ai_provider="openai", ai_api_key="sk-stored")
         spy = AsyncMock(return_value={"ok": True})
         with (
             patch("app.services.config_service.get_config", new=AsyncMock(return_value=stored)),

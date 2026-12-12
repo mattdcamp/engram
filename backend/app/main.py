@@ -14,6 +14,7 @@ from app import __version__
 from app.api import manager as ws_manager
 from app.api import router as api_router
 from app.api import test_router
+from app.api.cross_site import CrossSiteGuardMiddleware
 from app.api.dashboard_routes import router as dashboard_router
 from app.api.fork_routes import router as v2_router
 from app.api.history_edit_routes import router as history_edit_router
@@ -203,6 +204,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Added after CORS so it runs first: a refused cross-site request never reaches
+# a route. See app/api/cross_site.py for the rules.
+app.add_middleware(CrossSiteGuardMiddleware, allowed_origins=_allowed_origins)
 
 # Include API routes
 app.include_router(api_router)
