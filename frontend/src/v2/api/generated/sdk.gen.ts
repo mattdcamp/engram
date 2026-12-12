@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetJobApiJobsJobIdGetData, GetJobApiJobsJobIdGetErrors, GetJobApiJobsJobIdGetResponses, GetJobTitlesApiJobsJobIdTitlesGetData, GetJobTitlesApiJobsJobIdTitlesGetErrors, GetJobTitlesApiJobsJobIdTitlesGetResponses, GetReviewPlanApiJobsJobIdReviewPlanGetData, GetReviewPlanApiJobsJobIdReviewPlanGetErrors, GetReviewPlanApiJobsJobIdReviewPlanGetResponses, ListJobsApiJobsGetData, ListJobsApiJobsGetResponses } from './types.gen';
+import type { GetJobApiJobsJobIdGetData, GetJobApiJobsJobIdGetErrors, GetJobApiJobsJobIdGetResponses, GetJobPosterApiJobsJobIdPosterGetData, GetJobPosterApiJobsJobIdPosterGetErrors, GetJobPosterApiJobsJobIdPosterGetResponses, GetJobTitlesApiJobsJobIdTitlesGetData, GetJobTitlesApiJobsJobIdTitlesGetErrors, GetJobTitlesApiJobsJobIdTitlesGetResponses, GetReviewPlanApiJobsJobIdReviewPlanGetData, GetReviewPlanApiJobsJobIdReviewPlanGetErrors, GetReviewPlanApiJobsJobIdReviewPlanGetResponses, ListJobsApiJobsGetData, ListJobsApiJobsGetResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -38,6 +38,13 @@ export const listJobsApiJobsGet = <ThrowOnError extends boolean = false>(options
  * Get a specific job by ID.
  */
 export const getJobApiJobsJobIdGet = <ThrowOnError extends boolean = false>(options: Options<GetJobApiJobsJobIdGetData, ThrowOnError>): RequestResult<GetJobApiJobsJobIdGetResponses, GetJobApiJobsJobIdGetErrors, ThrowOnError> => (options.client ?? client).get<GetJobApiJobsJobIdGetResponses, GetJobApiJobsJobIdGetErrors, ThrowOnError>({ url: '/api/jobs/{job_id}', ...options });
+
+/**
+ * Get Job Poster
+ *
+ * Get the TMDB poster URL for a job.
+ */
+export const getJobPosterApiJobsJobIdPosterGet = <ThrowOnError extends boolean = false>(options: Options<GetJobPosterApiJobsJobIdPosterGetData, ThrowOnError>): RequestResult<GetJobPosterApiJobsJobIdPosterGetResponses, GetJobPosterApiJobsJobIdPosterGetErrors, ThrowOnError> => (options.client ?? client).get<GetJobPosterApiJobsJobIdPosterGetResponses, GetJobPosterApiJobsJobIdPosterGetErrors, ThrowOnError>({ url: '/api/jobs/{job_id}/poster', ...options });
 
 /**
  * Get Review Plan

@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { getJobApiJobsJobIdGet, getJobTitlesApiJobsJobIdTitlesGet, getReviewPlanApiJobsJobIdReviewPlanGet, listJobsApiJobsGet, type Options } from '../sdk.gen';
-import type { GetJobApiJobsJobIdGetData, GetJobApiJobsJobIdGetError, GetJobApiJobsJobIdGetResponse, GetJobTitlesApiJobsJobIdTitlesGetData, GetJobTitlesApiJobsJobIdTitlesGetError, GetJobTitlesApiJobsJobIdTitlesGetResponse, GetReviewPlanApiJobsJobIdReviewPlanGetData, GetReviewPlanApiJobsJobIdReviewPlanGetError, GetReviewPlanApiJobsJobIdReviewPlanGetResponse, ListJobsApiJobsGetData, ListJobsApiJobsGetResponse } from '../types.gen';
+import { getJobApiJobsJobIdGet, getJobPosterApiJobsJobIdPosterGet, getJobTitlesApiJobsJobIdTitlesGet, getReviewPlanApiJobsJobIdReviewPlanGet, listJobsApiJobsGet, type Options } from '../sdk.gen';
+import type { GetJobApiJobsJobIdGetData, GetJobApiJobsJobIdGetError, GetJobApiJobsJobIdGetResponse, GetJobPosterApiJobsJobIdPosterGetData, GetJobPosterApiJobsJobIdPosterGetError, GetJobPosterApiJobsJobIdPosterGetResponse, GetJobTitlesApiJobsJobIdTitlesGetData, GetJobTitlesApiJobsJobIdTitlesGetError, GetJobTitlesApiJobsJobIdTitlesGetResponse, GetReviewPlanApiJobsJobIdReviewPlanGetData, GetReviewPlanApiJobsJobIdReviewPlanGetError, GetReviewPlanApiJobsJobIdReviewPlanGetResponse, ListJobsApiJobsGetData, ListJobsApiJobsGetResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -84,6 +84,26 @@ export const getJobApiJobsJobIdGetOptions = (options: Options<GetJobApiJobsJobId
         return data;
     },
     queryKey: getJobApiJobsJobIdGetQueryKey(options)
+});
+
+export const getJobPosterApiJobsJobIdPosterGetQueryKey = (options: Options<GetJobPosterApiJobsJobIdPosterGetData>) => createQueryKey('getJobPosterApiJobsJobIdPosterGet', options);
+
+/**
+ * Get Job Poster
+ *
+ * Get the TMDB poster URL for a job.
+ */
+export const getJobPosterApiJobsJobIdPosterGetOptions = (options: Options<GetJobPosterApiJobsJobIdPosterGetData>) => queryOptions<GetJobPosterApiJobsJobIdPosterGetResponse, GetJobPosterApiJobsJobIdPosterGetError, GetJobPosterApiJobsJobIdPosterGetResponse, ReturnType<typeof getJobPosterApiJobsJobIdPosterGetQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getJobPosterApiJobsJobIdPosterGet({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getJobPosterApiJobsJobIdPosterGetQueryKey(options)
 });
 
 export const getReviewPlanApiJobsJobIdReviewPlanGetQueryKey = (options: Options<GetReviewPlanApiJobsJobIdReviewPlanGetData>) => createQueryKey('getReviewPlanApiJobsJobIdReviewPlanGet', options);

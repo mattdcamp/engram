@@ -10,6 +10,7 @@ import {
     getJobApiJobsJobIdGetQueryKey,
     getJobTitlesApiJobsJobIdTitlesGetOptions,
     getJobTitlesApiJobsJobIdTitlesGetQueryKey,
+    getJobPosterApiJobsJobIdPosterGetOptions,
     getReviewPlanApiJobsJobIdReviewPlanGetOptions,
     getReviewPlanApiJobsJobIdReviewPlanGetQueryKey,
     listJobsApiJobsGetOptions,
@@ -44,6 +45,14 @@ export const reviewPlanQuery = (jobId: number) =>
     getReviewPlanApiJobsJobIdReviewPlanGetOptions({ path: { job_id: jobId } });
 export const reviewPlanKey = (jobId: number) =>
     getReviewPlanApiJobsJobIdReviewPlanGetQueryKey({ path: { job_id: jobId } });
+
+/** The disc's TMDB poster URL (or null). Posters don't change, so it's cached for good. */
+export const posterQuery = (jobId: number) => ({
+    ...getJobPosterApiJobsJobIdPosterGetOptions({ path: { job_id: jobId } }),
+    staleTime: Infinity,
+    gcTime: Infinity,
+    retry: false,
+});
 
 /** The job a generated query key is about, if any (`path.job_id`). */
 export function jobIdOfKey(queryKey: readonly unknown[]): number | null {

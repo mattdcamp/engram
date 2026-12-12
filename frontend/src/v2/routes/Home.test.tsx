@@ -33,6 +33,19 @@ describe('v2 Home', () => {
         expect(items[1]).toHaveTextContent('FIREFLY_D1 · 6 tracks');
     });
 
+    it('groups discs into needs you, working and recent', async () => {
+        await renderWith([
+            { id: 1, state: 'completed', volume_label: 'OLD', total_titles: 3 },
+            { id: 2, state: 'ripping', volume_label: 'NOW', total_titles: 4, progress_percent: 52.4 },
+            { id: 3, state: 'review_needed', volume_label: 'YOU', total_titles: 5 },
+        ]);
+        const section = (name: string) => screen.getByRole('region', { name });
+        expect(await screen.findByRole('region', { name: 'Needs you' })).toHaveTextContent('YOU');
+        expect(section('Working')).toHaveTextContent('NOW');
+        expect(section('Working')).toHaveTextContent('Ripping · 52%');
+        expect(section('Recent')).toHaveTextContent('OLD');
+    });
+
     it('says so when there are no discs', async () => {
         await renderWith([]);
         expect(await screen.findByText('No discs right now.')).toBeInTheDocument();

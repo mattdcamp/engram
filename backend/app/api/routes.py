@@ -2565,7 +2565,11 @@ async def get_parked_discs() -> dict:
     return {"discs": job_manager.parked_discs}
 
 
-@router.get("/jobs/{job_id}/poster")
+class PosterResponse(BaseModel):
+    poster_url: str | None
+
+
+@router.get("/jobs/{job_id}/poster", response_model=PosterResponse)
 async def get_job_poster(job: DiscJob = Depends(get_job_or_404)) -> dict:
     """Get the TMDB poster URL for a job."""
     from app.core.tmdb_poster import resolve_poster_url

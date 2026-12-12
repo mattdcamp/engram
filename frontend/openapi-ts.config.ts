@@ -15,6 +15,7 @@ export default defineConfig({
                     'GET /api/jobs/{job_id}',
                     'GET /api/jobs/{job_id}/titles',
                     'GET /api/jobs/{job_id}/review-plan',
+                    'GET /api/jobs/{job_id}/poster',
                 ],
             },
         },

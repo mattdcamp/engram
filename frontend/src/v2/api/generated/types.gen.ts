@@ -163,6 +163,16 @@ export type JobResponse = {
 };
 
 /**
+ * PosterResponse
+ */
+export type PosterResponse = {
+    /**
+     * Poster Url
+     */
+    poster_url: string | null;
+};
+
+/**
  * PriorRipResponse
  *
  * The same track on an earlier job of the same disc, and what became of it.
@@ -565,6 +575,36 @@ export type GetJobApiJobsJobIdGetResponses = {
 };
 
 export type GetJobApiJobsJobIdGetResponse = GetJobApiJobsJobIdGetResponses[keyof GetJobApiJobsJobIdGetResponses];
+
+export type GetJobPosterApiJobsJobIdPosterGetData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/poster';
+};
+
+export type GetJobPosterApiJobsJobIdPosterGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetJobPosterApiJobsJobIdPosterGetError = GetJobPosterApiJobsJobIdPosterGetErrors[keyof GetJobPosterApiJobsJobIdPosterGetErrors];
+
+export type GetJobPosterApiJobsJobIdPosterGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: PosterResponse;
+};
+
+export type GetJobPosterApiJobsJobIdPosterGetResponse = GetJobPosterApiJobsJobIdPosterGetResponses[keyof GetJobPosterApiJobsJobIdPosterGetResponses];
 
 export type GetReviewPlanApiJobsJobIdReviewPlanGetData = {
     body?: never;
