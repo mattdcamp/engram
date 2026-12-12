@@ -6,6 +6,7 @@ import { DiscCard } from '../dashboard/DiscCard';
 import { needsYou } from '../dashboard/discPhase';
 import { Drives } from '../dashboard/Drives';
 import { FinishedSection } from '../dashboard/FinishedSection';
+import { SinceLastVisit } from '../dashboard/SinceLastVisit';
 import { Storage } from '../dashboard/Storage';
 import { useTabTitle } from '../dashboard/useTabTitle';
 import { FINISHED } from '../ui/jobStates';
@@ -61,6 +62,7 @@ export function Home() {
     return (
         <div className="flex flex-col gap-6">
             <Storage />
+            <SinceLastVisit />
             <Drives jobs={newest} />
             {newest.length === 0 && <p className="py-16 text-center text-muted">No discs right now.</p>}
             <Section

@@ -15,6 +15,7 @@ import {
     getDiscSummariesApiDashboardDiscsGetOptions,
     getDiscSummariesApiDashboardDiscsGetQueryKey,
     getJobHistoryApiJobsHistoryGetInfiniteOptions,
+    getJobHistoryApiJobsHistoryGetOptions,
     getJobHistoryApiJobsHistoryGetInfiniteQueryKey,
     getJobRecoveryApiJobsJobIdRecoveryGetOptions,
     getParkedDiscsApiParkedDiscsGetOptions,
@@ -110,6 +111,16 @@ export const finishedPagesQuery = () => ({
         last.length < FINISHED_PAGE ? undefined : pages.length + 1,
 });
 export const finishedPagesKey = () => getJobHistoryApiJobsHistoryGetInfiniteQueryKey(historyOptions);
+
+/**
+ * The discs that finished on or after the day of `since` (an ISO time), newest
+ * first. The server filters by whole days, so the caller drops the ones from
+ * earlier that day.
+ */
+export const finishedSinceQuery = (since: string) => ({
+    ...getJobHistoryApiJobsHistoryGetOptions({ query: { date_from: since.slice(0, 10), per_page: 100 } }),
+    staleTime: 30_000,
+});
 export type FinishedPages = InfiniteData<HistoryJobResponse[]>;
 
 export interface ArmedIdentity {
