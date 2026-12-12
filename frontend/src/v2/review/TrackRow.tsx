@@ -9,6 +9,8 @@ const ACTION_LABELS: Record<ReviewTrack['suggested_action'], string> = {
     extra: 'Extra',
     discard: 'Skip',
     wait: 'Working',
+    resolve: 'Already in the library',
+    rerip: 'Rip failed',
     none: '',
 };
 
