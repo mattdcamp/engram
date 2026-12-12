@@ -207,7 +207,7 @@ describe('a card stays put', () => {
     });
 });
 
-describe('since you last looked', () => {
+describe('since last time', () => {
     const seen = '2026-12-11T23:00:00.000Z';
     const history = [
         { id: 31, outcome: 'filed', content_type: 'movie', tmdb_name: 'Alien', completed_at: '2026-12-12T02:10:00+00:00' },
@@ -222,18 +222,22 @@ describe('since you last looked', () => {
         { path: '/api/jobs/history', body: (url: URL) => (url.searchParams.get('date_from') === '2026-12-11' ? history : []) },
     ];
 
-    it('lists what finished since, by outcome, and stays until dismissed', async () => {
+    it('lists the discs that finished since, one per row, and stays until dismissed', async () => {
         stubServer(routes({ 'dashboard.seen_at': seen }));
         await renderHome({ jobs: [] });
-        const summary = await screen.findByRole('region', { name: 'Since you last looked' });
-        expect(within(summary).getByRole('heading')).toHaveTextContent('3 discs finished since you last looked');
-        expect(summary).toHaveTextContent('2 addedAlien, Heat');
-        expect(summary).toHaveTextContent('1 failedFirefly S1');
+        const summary = await screen.findByRole('region', { name: 'Since last time' });
+        expect(within(summary).getByRole('heading')).toHaveTextContent(/^Since last time$/);
+        // One row per disc, newest first, each with what became of it and nothing else in words.
+        const rows = within(summary).getAllByRole('listitem');
+        expect(rows.map((row) => within(row).getByRole('link').textContent)).toEqual(['Alien', 'Firefly S1', 'Heat']);
+        expect(rows[0]).toHaveTextContent('In library');
+        expect(rows[1]).toHaveTextContent('Failed');
         expect(summary).not.toHaveTextContent('Ronin');
+        expect(summary).not.toHaveTextContent('finished');
         expect(within(summary).getByRole('link', { name: 'Alien' })).toHaveAttribute('href', '/v2/history/31');
 
-        fireEvent.click(within(summary).getByRole('button', { name: 'Got it' }));
-        await waitFor(() => expect(screen.queryByRole('region', { name: 'Since you last looked' })).toBeNull());
+        fireEvent.click(within(summary).getByRole('button', { name: 'Dismiss' }));
+        await waitFor(() => expect(screen.queryByRole('region', { name: 'Since last time' })).toBeNull());
         const saved = requests.find((r) => r.method === 'PUT' && r.path === '/api/preferences');
         const at = (saved?.body as Record<string, string>)['dashboard.seen_at'];
         expect(Date.parse(at)).toBeGreaterThan(Date.parse(seen));
@@ -243,6 +247,6 @@ describe('since you last looked', () => {
         stubServer(routes({}));
         await renderHome({ jobs: [] });
         await waitFor(() => expect(requests.some((r) => r.method === 'PUT' && r.path === '/api/preferences')).toBe(true));
-        expect(screen.queryByRole('region', { name: 'Since you last looked' })).toBeNull();
+        expect(screen.queryByRole('region', { name: 'Since last time' })).toBeNull();
     });
 });
