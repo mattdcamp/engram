@@ -104,6 +104,7 @@ class ConnectionManager:
         tmdb_degraded_reason: str | None = None,
         identity_prompt_json: str | None = None,
         runtime_warning: str | None = None,
+        ai_identity_json: str | None = None,
     ) -> None:
         """Broadcast a job status update.
 
@@ -161,6 +162,9 @@ class ConnectionManager:
         # "" forwarded deliberately: clears a warning the last finalize dropped.
         if runtime_warning is not None:
             data["runtime_warning"] = runtime_warning
+        # "" forwarded deliberately: clears a stale AI identity suggestion.
+        if ai_identity_json is not None:
+            data["ai_identity_json"] = ai_identity_json
         await self.broadcast(data)
 
     async def broadcast_drive_event(

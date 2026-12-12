@@ -242,6 +242,11 @@ class DiscJob(SQLModel, table=True):
     # TMDB." Shown on the review page; recomputed at each movie finalize and
     # cleared by a re-identify. None = no warning.
     runtime_warning: str | None = None
+    # The AI identity check's state and pick (ai_identity_suggestions), JSON:
+    # {"status": "pending"|"ready"|"applied"|"none"|"failed", "content_type",
+    # "tmdb_id", "name", "year", "season", "confidence", "reason",
+    # "auto_accept_blocked"}. Cleared by a re-identify. None = never asked.
+    ai_identity_json: str | None = None
     # Which episode numbering this job's matched_episode codes, references and
     # filenames use (TheTVDB spec 2026-10-08). "tmdb" is the canonical default;
     # "tvdb" means TheTVDB official order. server_default so rows that predate

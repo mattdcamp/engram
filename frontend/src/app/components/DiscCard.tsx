@@ -15,6 +15,7 @@ import { useElapsedTime } from "../hooks/useElapsedTime";
 import { sv, SvPanel, SvLabel, SvDiscInsert, SvProgressBar, type DiscInsertPhase } from "./synapse";
 import { formatEta } from "../../utils/formatting";
 import { useJobRecovery } from "../../api/recoveryClient";
+import { AiIdentitySuggestion } from "../../components/ReviewQueue/AiIdentitySuggestion";
 
 export type MediaType = "movie" | "tv" | "unknown";
 export type DiscState = "idle" | "scanning" | "review_needed" | "backing_up" | "ripping" | "matching" | "organizing" | "processing" | "completed" | "error";
@@ -144,6 +145,8 @@ export interface DiscData {
    *  (key absent or rejected). Shown verbatim on active jobs; it also covers
    *  the configured-but-invalid-key case the global flag can't see (#243). */
   tmdbDegradedReason?: string;
+  /** The AI identity check's state and pick as JSON (ai_identity_suggestions). */
+  aiIdentityJson?: string;
   /** Outcome of the optional whole-disc backup (pending / completed / failed /
    *  skipped), straight from the job row. */
   backupStatus?: string | null;
@@ -682,6 +685,15 @@ const DiscCardComponent = React.forwardRef<HTMLDivElement, DiscCardProps>(
                       "This disc's identity isn't confirmed yet."}{" "}
                     Use "Wrong title?" to pick the correct show.
                   </span>
+                </div>
+              )}
+
+              {/* What the AI thinks the disc is, when identification was unsure
+                  (ai_identity_suggestions). Live over the WebSocket; "Use
+                  suggestion" re-identifies the disc. */}
+              {(disc.state === 'review_needed' || isActive) && disc.aiIdentityJson && (
+                <div style={{ marginBottom: 16 }}>
+                  <AiIdentitySuggestion jobId={disc.id} raw={disc.aiIdentityJson} />
                 </div>
               )}
 

@@ -65,6 +65,11 @@ export interface Job {
      * TMDB. …". The movie review page shows it verbatim.
      */
     runtime_warning?: string | null;
+    /**
+     * The AI identity check's state and pick as JSON (ai_identity_suggestions);
+     * parsed by `parseAiIdentity`. Null when the AI was never asked.
+     */
+    ai_identity_json?: string | null;
     destination_mode?: string;
     created_at?: string;
     /**

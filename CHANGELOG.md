@@ -6,6 +6,16 @@ All notable changes to Engram will be documented in this file.
 
 ### Added
 
+- Ask the AI when identification is unsure, a new setting (off by default, under AI
+  assistance). When a disc stops for its identity (a review, a **Confirm title** prompt,
+  or a movie whose length doesn't match), the AI is given the volume label, the track
+  names MakeMKV read, track lengths and chapters, and up to 10 TMDB movies and shows,
+  and picks one of them. The card and review page show the pick, how sure it is and why,
+  with a **Use suggestion** button that re-identifies the disc. A pick that isn't one of
+  the TMDB candidates is ignored. With **Accept a confident AI match without review** on,
+  a pick at least 90% sure whose runtime (movie) or season (show) fits the disc is
+  applied. The Deathly Hallows Part 1 disc, every track named "...Part 1", now gets Part 1
+  instead of the TV series or Part 2.
 - Check a movie's length before filing it, a new setting (off by default, under Naming &
   extras). When a movie's feature runs more than 8 minutes under or 12 minutes over the
   chosen movie's runtime on TMDB, the disc is held for review and the movie review page

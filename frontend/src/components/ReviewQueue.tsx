@@ -32,6 +32,7 @@ import { getRerippableStateFromTitle } from './ReviewQueue/rerip';
 import { canStartRip, startRipErrorMessage } from './ReviewQueue/startRip';
 import { DamagedTrackNotice } from './ReviewQueue/DamagedTrackNotice';
 import { ReviewReasonNotice } from './ReviewQueue/ReviewReasonNotice';
+import { AiIdentitySuggestion } from './ReviewQueue/AiIdentitySuggestion';
 import { MovieConflictNotice, type ConflictResolution } from './ReviewQueue/MovieConflictNotice';
 import { PlayerControls } from './ReviewQueue/PlayerControls';
 import { SubtitleUploadModal } from './ReviewQueue/SubtitleUploadModal';
@@ -361,6 +362,11 @@ function ReviewQueue() {
             if (msg.type === 'job_update' && msg.job_id === numericJobId && identityGatedRef.current) {
                 void refreshJobRef.current();
                 return;
+            }
+            // The AI identity check runs in the background; show its progress
+            // and pick as they arrive ("" clears it).
+            if (msg.type === 'job_update' && msg.job_id === numericJobId && 'ai_identity_json' in msg) {
+                setJob((prev) => (prev ? { ...prev, ai_identity_json: (msg.ai_identity_json as string | undefined) || null } : prev));
             }
             // A track's whole-file transcription or AI request, live.
             if (msg.type === 'title_activity' && msg.job_id === numericJobId) {
@@ -1111,6 +1117,11 @@ function ReviewQueue() {
                             › {job.runtime_warning}
                         </SvNotice>
                     )}
+                    <AiIdentitySuggestion
+                        jobId={job.id}
+                        raw={job.ai_identity_json}
+                        onApplied={() => void fetchJobDetails()}
+                    />
                     <SvNotice tone="warn">
                         {(() => {
                             const notice = movieReviewNotice(titles);
@@ -1365,6 +1376,11 @@ function ReviewQueue() {
                 )}
                 {job.error_message && <SvNotice tone="warn">› {job.error_message}</SvNotice>}
                 <ReviewReasonNotice reason={job.review_reason} />
+                <AiIdentitySuggestion
+                    jobId={job.id}
+                    raw={job.ai_identity_json}
+                    onApplied={() => void fetchJobDetails()}
+                />
                 {/* Nothing staged yet: say so, or the review reads like one
                     over finished files and the disc gets removed (#927). */}
                 {titles.length > 0 && canStartRip(job, titles) && (

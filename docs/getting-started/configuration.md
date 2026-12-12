@@ -199,6 +199,39 @@ The `conflict_resolution_default` field accepts one of four values:
 
 See [Local AI](#local-ai-ollama-and-lm-studio) to run this against your own machine instead of a paid API.
 
+#### Ask the AI when identification is unsure
+
+`ai_identity_suggestions` (default: `false`) — when a disc stops for its identity, the AI
+picks what the disc is from a list of TMDB matches, and its pick is offered on the disc's
+card and its review page. Title resolution above only runs when TMDB finds nothing; this
+runs when TMDB found something but Engram isn't sure it is right. It starts when:
+
+- identification parks the disc for review (for example "TMDB suggests tv but heuristics
+  strongly suggest movie"),
+- a disc rips while a **Confirm title** question is open (an unconfirmed identity or a
+  same-name collision), or
+- a movie is held because its length doesn't match the chosen movie (see
+  [Movie length check](#movie-length-check)).
+
+The AI is sent the volume label, the track names MakeMKV read from the disc (which often
+name the film, such as "Harry Potter and the Deathly Hallows - Part 1"), each track's
+length and chapter count, Engram's current guess and why it is unsure, and up to 10 TMDB
+candidates, movies and shows, found by searching the track name, the label (with
+`P1`/`PT1` read as "Part 1" and season/disc markers dropped) and the current guess. Each
+candidate carries its year and either its runtime or its number of seasons. The AI must
+answer with one of those candidates (any other id is ignored), a season for a show, a
+confidence and a one-sentence reason. The review page then shows, for example, "AI
+suggests Harry Potter and the Deathly Hallows: Part 1 (2010) · movie · 96% sure" with the
+reason and a **Use suggestion** button, which re-identifies the disc just as **Wrong
+title?** would. The check runs in the background; if the AI is down or unsure, nothing
+is shown and the disc waits as before.
+
+With `ai_auto_accept` on as well, a pick is applied without waiting when the AI is at
+least 90% sure and the pick fits the disc: a movie's TMDB runtime must be within 8
+minutes under or 12 minutes over the feature (a movie with no runtime is never applied),
+and a show must have the season picked. Otherwise the pick stays a suggestion. Needs
+`ai_provider`, plus `ai_api_key` for a hosted provider, and a TMDB key.
+
 ### AI-Powered Episode Matching
 
 `ai_episode_matching_enabled` (default: `false`) — when enabled, low-confidence TV episode matches are sent to your configured AI provider with the season's TMDB synopses for a suggested episode. Always surfaces through the [review queue](../guide/review-queue.md); never auto-organizes. Shares `ai_provider`/`ai_api_key` with [AI-Powered Title Resolution](#ai-powered-title-resolution).
@@ -207,7 +240,7 @@ See the [LLM Episode Matcher guide](../guide/llm-episode-matcher.md) for accurac
 
 `ai_match_evidence` (default: `false`) — with episode matching on, the AI must quote the transcript lines behind its pick, may answer that it is unsure, and sees the episodes in shuffled order. Engram checks each quote against the transcript and holds a pick with no real quote to 50% confidence. See [Make the AI show its evidence](../guide/llm-episode-matcher.md#make-the-ai-show-its-evidence).
 
-`ai_auto_accept` (default: `false`) — a track episode matching is unsure about takes the AI's pick instead of going to review and the deep re-match, when the AI is at least 90% sure with a runner-up at 10% or less, quoted a line found in the transcript, TheDiscDB does not name another episode, and no other track already has it. See [Accept a confident AI match without review](../guide/llm-episode-matcher.md#accept-a-confident-ai-match-without-review).
+`ai_auto_accept` (default: `false`) — a track episode matching is unsure about takes the AI's pick instead of going to review and the deep re-match, when the AI is at least 90% sure with a runner-up at 10% or less, quoted a line found in the transcript, TheDiscDB does not name another episode, and no other track already has it. See [Accept a confident AI match without review](../guide/llm-episode-matcher.md#accept-a-confident-ai-match-without-review). With [Ask the AI when identification is unsure](#ask-the-ai-when-identification-is-unsure) on, it also applies a disc identity the AI is sure of when it fits the disc.
 
 ### Local AI (Ollama and LM Studio)
 

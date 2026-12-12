@@ -132,7 +132,9 @@ class TestFinalizeHoldsOnMismatch:
         cfg.tmdb_api_key = "k"
         organize = _organize_ok(monkeypatch, tmp_path / "lib" / "x.mkv")
         job_id, _ = await _seed(tmp_path, specs=[(0, 146.08, False)])
-        await _set_identity(job_id, tmdb_id=12444, name="Harry Potter and the Deathly Hallows: Part 1")
+        await _set_identity(
+            job_id, tmdb_id=12444, name="Harry Potter and the Deathly Hallows: Part 1"
+        )
 
         await _finalize(job_manager_module, job_id, tmp_path, monkeypatch)
 
@@ -197,7 +199,9 @@ class TestFinalizeHoldsOnMismatch:
         cfg.tmdb_api_key = "k"
         _organize_ok(monkeypatch, tmp_path / "lib" / "x.mkv")
         job_id, _ = await _seed(tmp_path, specs=[(0, 146.08, False)])
-        await _set_identity(job_id, tmdb_id=12444, name="Harry Potter and the Deathly Hallows: Part 1")
+        await _set_identity(
+            job_id, tmdb_id=12444, name="Harry Potter and the Deathly Hallows: Part 1"
+        )
 
         await _finalize(job_manager_module, job_id, tmp_path, monkeypatch)
 
@@ -228,3 +232,59 @@ class TestFinalizeHoldsOnMismatch:
 
         organize.assert_called_once()
         assert (await _job(job_id)).runtime_warning is None
+
+
+class TestHoldAsksTheAi:
+    async def test_runtime_hold_schedules_the_ai_identity_check(
+        self,
+        tmp_path,
+        monkeypatch,
+        cfg,  # noqa: F811
+        tmdb_runtime,
+        job_manager_module,  # noqa: F811
+    ):
+        from app.services import ai_identity_service
+
+        scheduled = []
+        monkeypatch.setattr(
+            ai_identity_service, "schedule_ai_identity", lambda j, why: scheduled.append((j, why))
+        )
+        cfg.always_review = False
+        cfg.warn_movie_runtime_mismatch = True
+        cfg.tmdb_api_key = "k"
+        _organize_ok(monkeypatch, tmp_path / "lib" / "x.mkv")
+        job_id, _ = await _seed(tmp_path, specs=[(0, 146.08, False)])
+        await _set_identity(job_id)
+
+        await _finalize(job_manager_module, job_id, tmp_path, monkeypatch)
+
+        assert len(scheduled) == 1
+        assert scheduled[0][0] == job_id
+        assert scheduled[0][1].startswith("Feature is 146 min")
+
+    async def test_plain_always_review_hold_does_not_ask(
+        self,
+        tmp_path,
+        monkeypatch,
+        cfg,  # noqa: F811
+        tmdb_runtime,
+        job_manager_module,  # noqa: F811
+    ):
+        from app.services import ai_identity_service
+
+        scheduled = []
+        monkeypatch.setattr(
+            ai_identity_service, "schedule_ai_identity", lambda j, why: scheduled.append((j, why))
+        )
+        cfg.always_review = True
+        cfg.warn_movie_runtime_mismatch = True
+        cfg.tmdb_api_key = "k"
+        _organize_ok(monkeypatch, tmp_path / "lib" / "x.mkv")
+        job_id, _ = await _seed(tmp_path, specs=[(0, 146.08, False)])
+        await _set_identity(
+            job_id, tmdb_id=12444, name="Harry Potter and the Deathly Hallows: Part 1"
+        )
+
+        await _finalize(job_manager_module, job_id, tmp_path, monkeypatch)
+
+        assert scheduled == []
