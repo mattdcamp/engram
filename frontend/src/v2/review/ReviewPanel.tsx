@@ -24,6 +24,8 @@ import type { Command } from '../commands/types';
 import { useCommands } from '../commands/useCommands';
 import { plural } from '../format';
 import { ProgressBar } from '../ui/ProgressBar';
+import { parseDialogueCheck } from './dialogue';
+import { DialogueCheck } from './DialogueCheck';
 import {
     bestGuess,
     codeFor,
@@ -342,15 +344,24 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
         return commands;
     };
 
+    const dialogue = parseDialogueCheck(job.dialogue_check_json);
     const tracks = new Map(plan.tracks.map((t) => [t.title_id, t]));
     const askSeason = isTv && reviewing && (plan.blockers.some((b) => b.code === 'season_unknown') || job.detected_season == null);
     const seasons = Array.from({ length: Math.max(roster?.season_count ?? 0, 12) }, (_, i) => i + 1);
 
     return (
         <div className="flex flex-col" data-panel={jobId}>
-            {(plan.review_reason || plan.blockers.length > 0 || identify.enabled) && (
+            {(plan.review_reason || plan.blockers.length > 0 || identify.enabled || dialogue) && (
                 <div className="flex flex-col gap-2 border-t border-line/60 px-4 py-3">
-                    {plan.review_reason && <p className="text-sm break-words text-muted">{plan.review_reason}</p>}
+                    {plan.review_reason && plan.review_reason !== dialogue?.sentence && (
+                        <p className="text-sm break-words text-muted">{plan.review_reason}</p>
+                    )}
+                    {reviewing && (
+                        <DialogueCheck
+                            job={job}
+                            onSwitched={() => void settle('Switched. Engram is looking at the disc again.')}
+                        />
+                    )}
                     {plan.blockers.length > 0 && (
                         <ul className="flex flex-col gap-2" aria-label="What needs attention">
                             {plan.blockers.map((blocker) => (
