@@ -5,15 +5,20 @@ import {
     createRoute,
     createRouter,
     lazyRouteComponent,
+    notFound,
 } from '@tanstack/react-router';
-import { jobQuery, jobsQuery, reviewPlanQuery } from './api/queries';
+import { jobsQuery, reviewPlanQuery } from './api/queries';
 import { Shell } from './Shell';
+import { NotFound, RouteProblem } from './ui/RouteStates';
 
 export interface RouterContext {
     queryClient: QueryClient;
 }
 
-const rootRoute = createRootRouteWithContext<RouterContext>()({ component: Shell });
+const rootRoute = createRootRouteWithContext<RouterContext>()({
+    component: Shell,
+    notFoundComponent: NotFound,
+});
 
 // Each route loads its data through the shared query cache. With intent
 // preloading the loader runs when a link is touched or hovered, so the page
@@ -25,22 +30,37 @@ const homeRoute = createRoute({
     component: lazyRouteComponent(() => import('./routes/Home'), 'Home'),
 });
 
+// The review queue: every disc waiting on a decision, one open at a time.
+// `/review/$jobId` is the same screen with that disc open.
+const queue = lazyRouteComponent(() => import('./routes/Queue'), 'Queue');
+
+const queueRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/review',
+    loader: ({ context }) => context.queryClient.ensureQueryData({ ...jobsQuery(), revalidateIfStale: true }),
+    component: queue,
+});
+
 const reviewRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/review/$jobId',
     params: {
-        parse: ({ jobId }) => ({ jobId: Number(jobId) }),
+        parse: ({ jobId }) => {
+            const id = Number(jobId);
+            if (!Number.isInteger(id) || id <= 0) throw notFound();
+            return { jobId: id };
+        },
         stringify: ({ jobId }) => ({ jobId: String(jobId) }),
     },
-    loader: ({ context, params }) =>
-        Promise.all([
-            context.queryClient.ensureQueryData({ ...jobQuery(params.jobId), revalidateIfStale: true }),
-            context.queryClient.ensureQueryData({ ...reviewPlanQuery(params.jobId), revalidateIfStale: true }),
-        ]),
-    component: lazyRouteComponent(() => import('./routes/Review'), 'Review'),
+    loader: ({ context, params }) => {
+        // The open disc's plan is fetched alongside, not awaited: its card shows a barber pole meanwhile.
+        void context.queryClient.prefetchQuery(reviewPlanQuery(params.jobId));
+        return context.queryClient.ensureQueryData({ ...jobsQuery(), revalidateIfStale: true });
+    },
+    component: queue,
 });
 
-export const routeTree = rootRoute.addChildren([homeRoute, reviewRoute]);
+export const routeTree = rootRoute.addChildren([homeRoute, queueRoute, reviewRoute]);
 
 /** `history` is for tests; the app uses the browser's. */
 export function createAppRouter(queryClient: QueryClient, history?: RouterHistory) {
@@ -50,6 +70,8 @@ export function createAppRouter(queryClient: QueryClient, history?: RouterHistor
         basepath: '/v2',
         context: { queryClient },
         defaultPreload: 'intent',
+        defaultErrorComponent: RouteProblem,
+        defaultNotFoundComponent: NotFound,
         // The query cache decides freshness; the router always asks it.
         defaultPreloadStaleTime: 0,
         scrollRestoration: true,

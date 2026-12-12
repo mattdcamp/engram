@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ReviewPlan, ReviewTrack } from '../api/queries';
-import { movieFeature, movieLabel, suggestedCode, tvAction } from './decisions';
+import { movieFeature, movieLabel, sureApproval, suggestedCode, tvAction } from './decisions';
 
 const track = (id: number, extra: Partial<ReviewTrack>): ReviewTrack => ({
     title_id: id,
@@ -74,6 +74,40 @@ describe('tvAction', () => {
         expect(action.decisions).toContainEqual({ title_id: 5, episode_code: 'S01E04' });
     });
 
+    it('confirms the matches of a disc that was only held for a look', () => {
+        const action = tvAction(plan([keep(1, 'S01E01', 'matched'), keep(2, 'S01E02', 'matched')]), new Map());
+        expect(action).toMatchObject({ label: 'File 2 episodes', enabled: true });
+        expect(action.decisions).toHaveLength(2);
+    });
+
+    it('lets a matched extra be changed', () => {
+        const extra = track(3, { group: 'extras', suggested_action: 'extra', state: 'matched' });
+        const action = tvAction(plan([keep(1, 'S01E01'), extra]), new Map([[3, 'S01E02']]));
+        expect(action.label).toBe('File 2 episodes');
+        expect(action.decisions).toContainEqual({ title_id: 3, episode_code: 'S01E02' });
+    });
+
+    it('leaves a failed rip out, so the rest can be filed', () => {
+        const failed = track(4, { suggested_action: 'rerip', state: 'review', group: 'failed' });
+        const action = tvAction(plan([keep(1, 'S01E01'), failed]), new Map());
+        expect(action).toMatchObject({ label: 'File 1 episode', enabled: true });
+        expect(action.decisions).toEqual([{ title_id: 1, episode_code: 'S01E01' }]);
+    });
+
+    it('asks what to do with an episode already in the library, then sends the answer', () => {
+        const inLibrary = track(2, { matched_episode: 'S01E02', suggested_action: 'resolve', group: 'episodes' });
+        const tracks = [keep(1, 'S01E01'), inLibrary];
+        expect(tvAction(plan(tracks), new Map())).toMatchObject({ enabled: false });
+        const action = tvAction(plan(tracks), new Map(), new Map([[2, 'overwrite' as const]]));
+        expect(action.enabled).toBe(true);
+        expect(action.decisions).toContainEqual({ title_id: 2, episode_code: 'S01E02', conflict_resolution: 'overwrite' });
+    });
+
+    it('a double episode claims both of its episodes', () => {
+        const action = tvAction(plan([keep(1, 'S01E01E02'), keep(2, 'S01E02')]), new Map());
+        expect(action).toMatchObject({ label: 'Two tracks have the same episode', enabled: false });
+    });
+
     it('stops two tracks being filed as the same episode', () => {
         const action = tvAction(plan([keep(1, 'S01E01'), guess(2, 'S01E02')]), new Map([[2, 's01e01']]));
         expect(action).toMatchObject({ label: 'Two tracks have the same episode', enabled: false });
@@ -86,6 +120,29 @@ describe('tvAction', () => {
     });
 });
 
+describe('sureApproval', () => {
+    it('approves a TV disc whose every track was matched with confidence', () => {
+        const matched = (id: number, code: string) =>
+            track(id, { matched_episode: code, reason: { code: 'matched', text: '', evidence: {} } });
+        expect(sureApproval(plan([matched(1, 'S01E01'), matched(2, 'S01E02')]))).toEqual({
+            kind: 'tv',
+            body: { decisions: [{ title_id: 1, episode_code: 'S01E01' }, { title_id: 2, episode_code: 'S01E02' }] },
+        });
+    });
+
+    it('leaves a disc with a blocker, a doubtful match or two cuts to a person', () => {
+        const blockers = [{ code: 'runtime_mismatch' as const, text: '', count: 0 }];
+        const sure = track(1, { matched_episode: 'S01E01', reason: { code: 'matched', text: '', evidence: {} } });
+        const doubtful = track(2, { matched_episode: 'S01E02', reason: { code: 'low_confidence', text: '', evidence: {} } });
+        expect(sureApproval(plan([sure], { blockers }))).toBeNull();
+        expect(sureApproval(plan([sure, doubtful]))).toBeNull();
+        const cut = (id: number) => track(id, { group: 'features', suggested_action: 'feature' });
+        const movie = { content_type: 'movie', primary_action: { code: 'file_movie' as const, label: '', enabled: true, title_id: 1, requires_confirmation: true, keeps_extras: 0, deletes_rips: 0 } };
+        expect(sureApproval(plan([cut(1), cut(2)], movie))).toBeNull();
+        expect(sureApproval(plan([cut(1)], movie))).toEqual({ kind: 'movie', body: { title_id: 1 } });
+    });
+});
+
 describe('movie', () => {
     const movie = plan(
         [
@@ -95,12 +152,12 @@ describe('movie', () => {
         ],
         {
             content_type: 'movie',
-            primary_action: { code: 'file_movie', label: '', enabled: true, title_id: 10, requires_confirmation: false, keeps_extras: 0, deletes_rips: 0, },
+            primary_action: { code: 'file_movie', label: 'File #0 as the movie, delete 2 other rips', enabled: true, title_id: 10, requires_confirmation: false, keeps_extras: 0, deletes_rips: 0, },
         },
     );
 
     it("files the server's pick unless the reviewer picks another cut", () => {
-        expect(movieLabel(movie, movieFeature(movie, null)!)).toBe('File #0 as the movie, skip 2 others');
-        expect(movieLabel(movie, movieFeature(movie, 11)!)).toBe('File #3 as the movie, skip 2 others');
+        expect(movieLabel(movie, movieFeature(movie, null)!)).toBe('File #0 as the movie, delete 2 other rips');
+        expect(movieLabel(movie, movieFeature(movie, 11)!)).toBe('File #3 as the movie, delete 2 other rips');
     });
 });

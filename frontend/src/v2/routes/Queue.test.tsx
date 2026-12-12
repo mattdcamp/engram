@@ -1,0 +1,222 @@
+import '@testing-library/jest-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Job, ReviewPlan, ReviewTrack } from '../api/queries';
+import { createAppRouter } from '../router';
+
+const track = (index: number, extra: Partial<ReviewTrack>): ReviewTrack => ({
+    title_id: 100 + index,
+    title_index: index,
+    duration_seconds: 2640,
+    state: 'review',
+    group: 'episodes',
+    suggested_action: 'keep',
+    reason: { code: 'matched', text: 'Matched with confidence', evidence: {} },
+    matched_episode: null,
+    match_confidence: 0.9,
+    video_resolution: '1080p',
+    is_extra: false,
+    ...extra,
+});
+
+const action = (extra: Partial<ReviewPlan['primary_action']>): ReviewPlan['primary_action'] => ({
+    code: 'file_movie', label: '', enabled: true, title_id: null, requires_confirmation: false, keeps_extras: 0, deletes_rips: 0,
+    ...extra,
+});
+
+const moviePlan: ReviewPlan = {
+    job_id: 1,
+    content_type: 'movie',
+    job_state: 'review_needed',
+    review_reason: 'Held so you can check it before it is filed.',
+    extras_policy: 'skip',
+    groups: [
+        { key: 'features', label: 'Feature', title_ids: [100], collapsed: false, summary: '1 track' },
+        { key: 'extras', label: 'Extras', title_ids: [105], collapsed: true, summary: '1 track' },
+    ],
+    tracks: [
+        track(0, { group: 'features', suggested_action: 'feature', duration_seconds: 7056, reason: { code: 'longest', text: 'The longest track', evidence: {} } }),
+        track(5, { group: 'extras', suggested_action: 'discard', duration_seconds: 300, reason: { code: 'too_short', text: '5 min: too short to be the feature', evidence: {} } }),
+    ],
+    blockers: [],
+    primary_action: action({ label: 'File #0 as the movie, delete 1 other rip', title_id: 100, requires_confirmation: true, deletes_rips: 1 }),
+};
+
+const tvPlan: ReviewPlan = {
+    job_id: 2,
+    content_type: 'tv',
+    job_state: 'review_needed',
+    review_reason: null,
+    extras_policy: 'keep',
+    groups: [{ key: 'episodes', label: 'Episodes', title_ids: [101, 102], collapsed: false, summary: '2 tracks' }],
+    tracks: [
+        track(1, { matched_episode: 'S01E01' }),
+        track(2, { suggested_action: 'assign', matched_episode: 'S01E03', match_confidence: 0.4, reason: { code: 'low_confidence', text: 'Best guess S01E03 (40%)', evidence: {} } }),
+    ],
+    blockers: [{ code: 'needs_choice', text: '1 track needs an episode', count: 1 }],
+    primary_action: action({ code: 'choose', label: 'Choose 1 more', enabled: false }),
+};
+
+const roster = {
+    available: true,
+    season_number: 1,
+    episodes: [
+        { episode_code: 'S01E01', episode_number: 1, name: 'Serenity', assigned_title_ids: [], status: 'missing' },
+        { episode_code: 'S01E02', episode_number: 2, name: 'The Train Job', assigned_title_ids: [], status: 'missing' },
+        { episode_code: 'S01E03', episode_number: 3, name: 'Bushwhacked', assigned_title_ids: [], status: 'missing' },
+    ],
+};
+
+const job = (id: number, extra: Partial<Job>) =>
+    ({
+        id, state: 'review_needed', volume_label: `DISC_${id}`, progress_percent: 0, current_speed: '', eta_seconds: 0,
+        current_title: 0, total_titles: 2, error_message: null, detected_season: null, ...extra,
+    }) as Job;
+
+const requests: { method: string; path: string; body: unknown }[] = [];
+
+/** A server holding two discs in review; a POST to a disc's review files it. */
+function stubServer(plans: Record<number, ReviewPlan> = { 1: moviePlan, 2: tvPlan }) {
+    const jobs: Record<number, Job> = {
+        1: job(1, { content_type: 'movie', tmdb_name: 'Blade Runner', tmdb_year: 1982 }),
+        2: job(2, { content_type: 'tv', tmdb_name: 'Firefly', tmdb_year: 2002, detected_season: 1 }),
+    };
+    vi.stubGlobal('fetch', async (request: Request) => {
+        const path = new URL(request.url).pathname;
+        const body = request.method === 'POST' ? await request.json().catch(() => null) : null;
+        requests.push({ method: request.method, path, body });
+        const json = (data: unknown) =>
+            new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        const id = Number(/^\/api\/jobs\/(\d+)/.exec(path)?.[1]);
+        if (request.method === 'POST') {
+            jobs[id] = { ...jobs[id], state: 'completed' };
+            return json({ status: 'reviewed' });
+        }
+        if (path === '/api/jobs') return json(Object.values(jobs));
+        if (path.endsWith('/review-plan')) return json({ ...plans[id], job_state: jobs[id].state });
+        if (path.endsWith('/season-roster')) return json(roster);
+        if (path.endsWith('/poster')) return json({ poster_url: null });
+        return json(jobs[id] ?? {});
+    });
+}
+
+afterEach(() => {
+    vi.unstubAllGlobals();
+    requests.length = 0;
+});
+
+async function renderQueue(at = '/v2/review') {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: [at] }));
+    render(
+        <QueryClientProvider client={queryClient}>
+            <RouterProvider router={router} />
+        </QueryClientProvider>,
+    );
+    await screen.findByRole('heading', { level: 1 });
+    return router;
+}
+
+const card = (id: number) => document.querySelector<HTMLElement>(`[data-card="${id}"]`)!;
+const progress = () => document.querySelector<HTMLElement>('[data-progress]')!;
+const posts = () => requests.filter((r) => r.method === 'POST');
+
+describe('the review queue', () => {
+    it('lists every disc waiting, with the first one open', async () => {
+        stubServer();
+        await renderQueue();
+        expect(progress()).toHaveTextContent('0 of 2 done');
+        expect(within(card(1)).getByRole('button', { name: /Blade Runner \(1982\)/ })).toHaveAttribute('aria-expanded', 'true');
+        expect(await within(card(1)).findByText('The longest track')).toBeInTheDocument();
+        expect(within(card(2)).getByRole('button', { name: /Firefly/ })).toHaveAttribute('aria-expanded', 'false');
+        expect(await within(card(2)).findByText('1 track needs an episode')).toBeInTheDocument();
+        expect(card(2).querySelector('[data-panel]')).toBeNull();
+    });
+
+    it('filing a disc collapses it in place and opens the next, without leaving the queue', async () => {
+        stubServer();
+        const router = await renderQueue();
+        fireEvent.click(await within(card(1)).findByRole('button', { name: 'File #0 as the movie, delete 1 other rip' }));
+        const dialog = await screen.findByRole('dialog');
+        expect(dialog).toHaveTextContent('1 other rip of this disc is deleted.');
+        fireEvent.click(within(dialog).getByRole('button', { name: 'File it' }));
+
+        await waitFor(() => expect(router.state.location.pathname).toBe('/review/2'));
+        expect(posts()).toEqual([{ method: 'POST', path: '/api/jobs/1/review', body: { title_id: 100, edition: null } }]);
+        await waitFor(() => expect(card(1).querySelector('[data-panel]')).toBeNull());
+        expect(card(1)).toHaveTextContent('Filed');
+        expect(card(2).querySelector('[data-panel]')).not.toBeNull();
+        expect(progress()).toHaveTextContent('1 of 2 done');
+        // Same list, same order.
+        expect([...document.querySelectorAll('[data-card]')].map((el) => el.getAttribute('data-card'))).toEqual(['1', '2']);
+    });
+
+    it('picks an episode by typing part of its name, then files the disc', async () => {
+        stubServer();
+        await renderQueue('/v2/review/2');
+        const picker = await within(card(2)).findByRole('combobox', { name: 'Track #2' });
+        await waitFor(() => expect(within(card(2)).getByRole('combobox', { name: 'Track #1' })).toHaveValue('S01E01 · Serenity'));
+        expect(within(card(2)).getByRole('button', { name: 'Choose 1 more' })).toBeDisabled();
+
+        const user = userEvent.setup();
+        await user.click(picker);
+        await user.clear(picker);
+        await user.type(picker, 'train');
+        const options = await screen.findAllByRole('option');
+        expect(options.map((o) => o.textContent)).toEqual(['S01E02 · The Train Job']);
+        fireEvent.click(options[0]);
+
+        fireEvent.click(await within(card(2)).findByRole('button', { name: 'File 2 episodes' }));
+        await waitFor(() => expect(posts()).toHaveLength(1));
+        expect(posts()[0]).toEqual({
+            method: 'POST',
+            path: '/api/jobs/2/review/batch',
+            body: { decisions: [{ title_id: 101, episode_code: 'S01E01' }, { title_id: 102, episode_code: 'S01E02' }] },
+        });
+    });
+
+    it('selects tracks in bulk and decides them together', async () => {
+        stubServer();
+        await renderQueue('/v2/review/2');
+        fireEvent.click(await within(card(2)).findByRole('button', { name: 'Select all' }));
+        expect(card(2)).toHaveTextContent('2 tracks selected');
+        fireEvent.click(within(card(2)).getByRole('button', { name: 'Make extras' }));
+        expect(within(card(2)).getByRole('button', { name: 'File 2 extras' })).toBeDefined();
+        expect(within(card(2)).getByRole('combobox', { name: 'Track #2' })).toHaveValue('Extra');
+
+        fireEvent.click(within(card(2)).getByRole('button', { name: 'Clear selection' }));
+        fireEvent.click(within(card(2)).getByRole('button', { name: 'Select episodes' }));
+        expect(card(2)).not.toHaveTextContent('tracks selected');
+    });
+
+    it('approves every disc Engram is sure about in one go, and leaves the rest', async () => {
+        stubServer();
+        await renderQueue();
+        fireEvent.click(await screen.findByRole('button', { name: 'Approve all 1 ready' }));
+        await waitFor(() => expect(posts()).toHaveLength(1));
+        expect(posts()[0]).toEqual({ method: 'POST', path: '/api/jobs/1/review', body: { title_id: 100 } });
+        expect(await screen.findByText('Filed 1 disc.')).toBeInTheDocument();
+        await waitFor(() => expect(card(1)).toHaveTextContent('Filed'));
+    });
+
+    it('asks what the disc is when Engram could not tell', async () => {
+        const unknown: ReviewPlan = {
+            ...moviePlan,
+            content_type: 'unknown',
+            blockers: [{ code: 'identity_unresolved', text: 'Engram could not tell what this disc is', count: 0 }],
+            primary_action: action({ code: 'identify', label: 'Say what this disc is' }),
+        };
+        stubServer({ 1: unknown, 2: tvPlan });
+        await renderQueue();
+        await waitFor(() => expect(card(1).querySelector('[data-identity]')).not.toBeNull());
+    });
+
+    it('says so when the address is not a disc', async () => {
+        stubServer();
+        await renderQueue('/v2/review/abc');
+        expect(screen.getByRole('heading', { name: 'Nothing here' })).toBeInTheDocument();
+    });
+});

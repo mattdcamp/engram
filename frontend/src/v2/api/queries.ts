@@ -6,6 +6,10 @@
  */
 import { client } from './generated/client.gen';
 import {
+    submitReviewApiJobsJobIdReviewPost,
+    submitReviewBatchApiJobsJobIdReviewBatchPost,
+} from './generated/sdk.gen';
+import {
     getJobApiJobsJobIdGetOptions,
     getJobApiJobsJobIdGetQueryKey,
     getJobTitlesApiJobsJobIdTitlesGetOptions,
@@ -14,6 +18,9 @@ import {
     getReviewPlanApiJobsJobIdReviewPlanGetOptions,
     getReviewPlanApiJobsJobIdReviewPlanGetQueryKey,
     getSeasonRosterApiJobsJobIdSeasonRosterGetOptions,
+    fileMovieAsExtrasApiJobsJobIdReviewFileAsExtrasPostMutation,
+    llmMatchTitleApiJobsJobIdTitlesTitleIdLlmMatchPostMutation,
+    reripTitleApiJobsJobIdTitlesTitleIdReripPostMutation,
     startJobApiJobsJobIdStartPostMutation,
     submitReviewApiJobsJobIdReviewPostMutation,
     submitReviewBatchApiJobsJobIdReviewBatchPostMutation,
@@ -61,8 +68,11 @@ export const posterQuery = (jobId: number) => ({
 });
 
 /** A TV disc's season: every episode (code, name) and which tracks claim it. */
-export const rosterQuery = (jobId: number) =>
-    getSeasonRosterApiJobsJobIdSeasonRosterGetOptions({ path: { job_id: jobId } });
+export const rosterQuery = (jobId: number, season?: number | null) =>
+    getSeasonRosterApiJobsJobIdSeasonRosterGetOptions({
+        path: { job_id: jobId },
+        ...(season != null ? { query: { season } } : {}),
+    });
 
 // Review actions. Each runs the decision (and any filing) inside the request.
 /** One movie track: file it as the movie (the other rips are deleted), or skip it. */
@@ -71,6 +81,25 @@ export const reviewTitleMutation = () => submitReviewApiJobsJobIdReviewPostMutat
 export const reviewBatchMutation = () => submitReviewBatchApiJobsJobIdReviewBatchPostMutation();
 /** Start the rip of a disc that is waiting before it. */
 export const startRipMutation = () => startJobApiJobsJobIdStartPostMutation();
+
+/** File a disc with the decisions given, outside any screen (used to approve several discs in a row). */
+export async function approveDisc(
+    jobId: number,
+    approval:
+        | { kind: 'movie'; body: { title_id: number } }
+        | { kind: 'tv'; body: { decisions: { title_id: number; episode_code: string }[] } },
+): Promise<void> {
+    const path = { job_id: jobId };
+    if (approval.kind === 'movie') await submitReviewApiJobsJobIdReviewPost({ path, body: approval.body, throwOnError: true });
+    else await submitReviewBatchApiJobsJobIdReviewBatchPost({ path, body: approval.body, throwOnError: true });
+}
+
+/** Rip one track again (it failed or came out wrong). The disc must be in the drive. */
+export const reripMutation = () => reripTitleApiJobsJobIdTitlesTitleIdReripPostMutation();
+/** A movie disc with no feature worth filing: file its tracks as extras of the movie. */
+export const fileAsExtrasMutation = () => fileMovieAsExtrasApiJobsJobIdReviewFileAsExtrasPostMutation();
+/** Ask the AI which episode a track is. It answers later, over the live connection. */
+export const aiMatchMutation = () => llmMatchTitleApiJobsJobIdTitlesTitleIdLlmMatchPostMutation();
 
 /** The server's reason for a failed request, in words. */
 export function errorText(error: unknown): string {
