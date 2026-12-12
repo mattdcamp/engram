@@ -35,7 +35,7 @@ describe('disc cards, one per phase', () => {
         });
         const item = await card('DVD_VIDEO');
         expect(item).toHaveTextContent('Needs a name (still ripping)');
-        expect(within(item).getByRole('link', { name: 'Needs a name' })).toHaveAttribute('href', '/v2/review/9');
+        expect(within(item).getByRole('link', { name: 'Needs a name' })).toHaveAttribute('href', '/review/9');
     });
 
     it('a review card links to review and says whether the disc has been read', async () => {
@@ -45,7 +45,7 @@ describe('disc cards, one per phase', () => {
             titles: { 7: [title({ id: 70, job_id: 7, state: 'review' })] },
         });
         const item = await card('Fargo');
-        expect(within(item).getByRole('link', { name: 'Review' })).toHaveAttribute('href', '/v2/review/7');
+        expect(within(item).getByRole('link', { name: 'Review' })).toHaveAttribute('href', '/review/7');
         expect(item).toHaveTextContent('Already ripped. The disc is no longer read unless you re-rip a track.');
     });
 
@@ -85,7 +85,7 @@ describe('disc cards, one per phase', () => {
         for (const name of ['Blade Runner', 'BR_AGAIN']) {
             const item = await card(name);
             expect(item).toHaveTextContent('Already added on 3 Dec as Blade Runner (1982): 1 of 3 tracks are in the library.');
-            expect(within(item).getByRole('link', { name: 'See the earlier rip' })).toHaveAttribute('href', '/v2/history/3');
+            expect(within(item).getByRole('link', { name: 'See the earlier rip' })).toHaveAttribute('href', '/history/3');
         }
     });
 

@@ -239,18 +239,35 @@ async def health_check():
     return {"status": "healthy"}
 
 
+def _under(full_path: str, prefix: str) -> bool:
+    return full_path == prefix or full_path.startswith(prefix + "/")
+
+
 def spa_index(static_dir: Path, full_path: str) -> Path:
     """The index.html for a client-side route.
 
-    Engram v2 is a second app built beside the first (``v2/index.html``) and
-    served under ``/v2`` while the current interface keeps ``/``. A v2 route
-    gets v2's page, when the build has one; anything else gets the main page.
+    The build holds two apps. The interface (``index.html``) has ``/`` and
+    every route under it. The old interface is kept beside it
+    (``v1/index.html``) and served under ``/v1``. A ``/v1`` route gets the old
+    page, when the build has one; anything else gets the main page.
     """
-    if full_path == "v2" or full_path.startswith("v2/"):
-        v2_index = static_dir / "v2" / "index.html"
-        if v2_index.is_file():
-            return v2_index
+    if _under(full_path, "v1"):
+        v1_index = static_dir / "v1" / "index.html"
+        if v1_index.is_file():
+            return v1_index
     return static_dir / "index.html"
+
+
+def moved_from_v2(full_path: str) -> str | None:
+    """Where a ``/v2`` address lives now, or None for any other path.
+
+    The interface was first served under ``/v2`` beside the old one. It has
+    ``/`` now, so a bookmark or an open tab on ``/v2/review/12`` is sent to
+    ``/review/12`` instead of to a "not found" page.
+    """
+    if not _under(full_path, "v2"):
+        return None
+    return "/" + full_path[len("v2") :].lstrip("/")
 
 
 def mount_brand_assets(app: FastAPI, static_dir: Path) -> None:
@@ -282,7 +299,8 @@ else:
     _static_dir = Path(__file__).parent / "static"
 
 if _static_dir.is_dir():
-    from fastapi.responses import FileResponse
+    from fastapi import Request
+    from fastapi.responses import FileResponse, RedirectResponse
     from fastapi.staticfiles import StaticFiles
 
     # Vite content-hashes everything under /assets (e.g. index-AbC123.js), so the
@@ -321,8 +339,13 @@ if _static_dir.is_dir():
     }
 
     @app.get("/{full_path:path}")
-    async def serve_spa(full_path: str):
+    async def serve_spa(full_path: str, request: Request):
         """Serve the SPA frontend — catch-all for client-side routing."""
+        moved = moved_from_v2(full_path)
+        if moved is not None:
+            # Temporary (307), so no browser pins the redirect.
+            query = request.url.query
+            return RedirectResponse(moved + (f"?{query}" if query else ""), status_code=307)
         # full_path is used only as a dict key — the served path is a value
         # from the startup listing, so no user input is interpolated into a
         # filesystem path. Nested assets are served by the /assets mount

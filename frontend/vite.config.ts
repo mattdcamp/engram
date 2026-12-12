@@ -15,22 +15,32 @@ const APP_VERSION = versionMatch ? versionMatch[1] : 'dev'
 
 const root = path.dirname(fileURLToPath(import.meta.url))
 
-// React Compiler (automatic memoization) for the v2 app only: the current
+// React Compiler (automatic memoization) for the v2 app only: the old
 // interface keeps building exactly as before while it is still in service.
 const v2Compiler = reactCompilerPreset()
 v2Compiler.rolldown.filter = { ...v2Compiler.rolldown.filter, id: /[\\/]src[\\/]v2[\\/]/ }
 
-// Engram v2 is a second app beside the current one, served under /v2. The dev
-// server's SPA fallback only knows the root index.html, so send v2's client
-// routes (/v2, /v2/review/12) to v2's page; files keep their own paths.
-const v2DevFallback: Plugin = {
-    name: 'engram-v2-dev-fallback',
+// The interface (src/v2) is the root index.html. The old interface is a second
+// app beside it, served under /v1. The dev server's SPA fallback only knows the
+// root index.html, so send the old app's client routes (/v1, /v1/review/12) to
+// its page; files keep their own paths. /v2 was the interface's first address:
+// send it on to the same page at the root, as the backend does.
+const under = (pathname: string, prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+const v1DevFallback: Plugin = {
+    name: 'engram-v1-dev-fallback',
     configureServer(server) {
-        server.middlewares.use((req, _res, next) => {
+        server.middlewares.use((req, res, next) => {
             const url = req.url ?? ''
-            const pathname = url.split('?')[0]
-            if ((pathname === '/v2' || pathname.startsWith('/v2/')) && !path.extname(pathname)) {
-                req.url = '/v2/index.html'
+            const [pathname, query] = url.split('?')
+            if (under(pathname, '/v2') && !path.extname(pathname)) {
+                const moved = `/${pathname.slice('/v2'.length).replace(/^\/+/, '')}`
+                res.statusCode = 307
+                res.setHeader('Location', query ? `${moved}?${query}` : moved)
+                res.end()
+                return
+            }
+            if (under(pathname, '/v1') && !path.extname(pathname)) {
+                req.url = '/v1/index.html'
             }
             next()
         })
@@ -43,13 +53,13 @@ export default defineConfig({
         react(),
         babel({ presets: [v2Compiler] }),
         tailwindcss(),
-        v2DevFallback,
+        v1DevFallback,
     ],
     build: {
         rolldownOptions: {
             input: {
                 main: path.resolve(root, 'index.html'),
-                v2: path.resolve(root, 'v2/index.html'),
+                v1: path.resolve(root, 'v1/index.html'),
             },
         },
     },

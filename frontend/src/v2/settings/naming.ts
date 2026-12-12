@@ -7,7 +7,7 @@ export interface NamingPreset {
     episode: string;
 }
 
-/** Same presets as the current interface. "Custom" is any other pair. */
+/** Same presets as the old interface. "Custom" is any other pair. */
 export const NAMING_PRESETS: NamingPreset[] = [
     { id: 'plex', label: 'Plex', season: 'Season {season:02d}', episode: '{show} - S{season:02d}E{episode:02d}' },
     { id: 'kodi', label: 'Kodi', season: 'Season {season:d}', episode: '{show} - S{season:02d}E{episode:02d}' },

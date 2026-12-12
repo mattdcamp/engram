@@ -75,7 +75,7 @@ async function renderSettings(preferences: Record<string, unknown> = {}, overrid
     const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     queryClient.setQueryData(configKey(), { ...config, ...overrides });
     queryClient.setQueryData(preferencesKey(), preferences);
-    const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: ['/v2/settings'] }));
+    const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: ['/settings'] }));
     render(
         <QueryClientProvider client={queryClient}>
             <RouterProvider router={router} />
@@ -99,7 +99,7 @@ describe('v2 Settings', () => {
         expect(await screen.findByRole('textbox', { name: 'Staging folder' })).toHaveValue('S:/Staging');
         openSection('Review');
         expect(await screen.findByRole('combobox', { name: 'Extras' })).toHaveValue('keep');
-        expect(screen.getByRole('region', { name: 'Still in the current interface' })).toHaveTextContent(
+        expect(screen.getByRole('region', { name: 'Only in the old interface' })).toHaveTextContent(
             'Export and import settings',
         );
     });

@@ -33,11 +33,11 @@ function Frame() {
         },
         { id: 'go.settings', name: 'Go to settings', section: 'Go to', perform: () => void navigate({ to: '/settings' }) },
         {
-            id: 'go.current-interface',
-            name: 'Open the current interface',
+            id: 'go.old-interface',
+            name: 'Open the old interface',
             section: 'Go to',
-            keywords: 'old v1',
-            perform: () => window.location.assign('/'),
+            keywords: 'v1 previous current',
+            perform: () => window.location.assign('/v1'),
         },
         ...THEMES.map((choice) => ({
             id: `theme.${choice.value}`,
@@ -76,8 +76,8 @@ function Frame() {
                         <Link to="/settings" className="rounded-md px-2 py-1 whitespace-nowrap sm:px-2.5 text-muted hover:bg-raised hover:text-ink [&.active]:bg-raised [&.active]:font-medium [&.active]:text-ink [&.active]:shadow-[inset_0_-2px_0_var(--color-accent)]">
                             Settings
                         </Link>
-                        <a href="/" className="rounded-md px-2 py-1 whitespace-nowrap sm:px-2.5 text-faint hover:bg-raised hover:text-ink">
-                            Current interface
+                        <a href="/v1" className="rounded-md px-2 py-1 whitespace-nowrap sm:px-2.5 text-faint hover:bg-raised hover:text-ink">
+                            Old interface
                         </a>
                     </nav>
                 </div>

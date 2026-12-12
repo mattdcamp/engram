@@ -1,14 +1,17 @@
 # Engram v2
 
-The next interface, built beside the current one and served at **`/v2`**
-(`rips.thecampbell.family/v2`). The current interface keeps `/` until v2
-covers everything; then v2 moves to `/` and the old screens are deleted.
+Engram's interface, served at **`/`** (`rips.thecampbell.family`). The old
+interface is kept beside it at **`/v1`** for the few things only it does (see
+"Only in the old interface" in Settings); when v2 covers those, the old
+screens are deleted. v2 was first served under `/v2`: those addresses now
+redirect to the same page at the root.
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `frontend/v2/index.html` | v2's page (a second Vite entry; the backend serves it for `/v2/*`) |
+| `frontend/index.html` | v2's page (the main Vite entry; the backend serves it for every route but `/v1/*`) |
+| `frontend/v1/index.html` | The old interface's page (a second Vite entry, router base `/v1`) |
 | `main.tsx` | Query client, live updates, router |
 | `router.tsx` | Routes. Each loads its data through the query cache |
 | `api/queries.ts` | The only way screens read server data: query options with readable names |
@@ -28,7 +31,7 @@ covers everything; then v2 moves to `/` and the old screens are deleted.
   build. Links preload their page's data when touched or hovered
   (`defaultPreload: 'intent'`), and pages are split into their own chunks.
 - **React Compiler** memoizes automatically, so a live update re-renders the row that
-  changed, not the page. It is enabled for `src/v2/` only, so the current
+  changed, not the page. It is enabled for `src/v2/` only, so the old
   interface builds exactly as before.
 - **Its own look** (`v2.css`): a utility you work in, with big TMDB posters and
   preview stills as the one media touch (never shrink them). Dense rows, flat
@@ -43,7 +46,7 @@ covers everything; then v2 moves to `/` and the old screens are deleted.
   `appearance.theme` preference, `ui/theme.ts`) holds it to one: that puts
   `data-theme` on the root, which only sets `color-scheme`. Each colour token (`bg-surface`,
   `text-muted`, `text-accent`, ...) is a CSS `light-dark()` pair, so components
-  need no `dark:` variants. It doesn't reuse the current interface's Synapse
+  need no `dark:` variants. It doesn't reuse the old interface's Synapse
   tokens.
 - **Tailwind classes** give real breakpoints, hover and focus styles, with no
   inline style objects and no JavaScript layout hooks.

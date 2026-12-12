@@ -92,7 +92,7 @@ afterEach(() => {
 
 async function renderDetail() {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
-    const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: ['/v2/history/7'] }));
+    const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: ['/history/7'] }));
     render(
         <QueryClientProvider client={queryClient}>
             <RouterProvider router={router} />

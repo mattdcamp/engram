@@ -126,7 +126,7 @@ afterEach(() => {
     requests.length = 0;
 });
 
-async function renderQueue(at = '/v2/review') {
+async function renderQueue(at = '/review') {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: [at] }));
     render(
@@ -157,13 +157,13 @@ describe('the review queue', () => {
 
     it('shows where the movie would be filed', async () => {
         stubServer();
-        await renderQueue('/v2/review/1');
+        await renderQueue('/review/1');
         expect(await within(card(1)).findByText('Blade Runner (1982)/Blade Runner (1982).mkv')).toBeInTheDocument();
     });
 
     it('shows where each episode would be filed, and says when a file is already there', async () => {
         stubServer();
-        await renderQueue('/v2/review/2');
+        await renderQueue('/review/2');
         const first = await within(card(2)).findByText('Firefly/Season 01/Firefly - S01E01.mkv');
         expect(first.closest('[data-destination]')).toHaveTextContent('a file is already there');
         const sent = requests.filter((r) => r.path === '/api/jobs/2/review/destinations').pop();
@@ -205,7 +205,7 @@ describe('the review queue', () => {
 
     it('picks an episode by typing part of its name, then files the disc', async () => {
         stubServer();
-        await renderQueue('/v2/review/2');
+        await renderQueue('/review/2');
         const picker = await within(card(2)).findByRole('combobox', { name: 'Track #2' });
         await waitFor(() => expect(within(card(2)).getByRole('combobox', { name: 'Track #1' })).toHaveValue('S01E01 · Serenity'));
         expect(within(card(2)).getByRole('button', { name: 'Choose 1 more' })).toBeDisabled();
@@ -229,7 +229,7 @@ describe('the review queue', () => {
 
     it('selects tracks in bulk and decides them together', async () => {
         stubServer();
-        await renderQueue('/v2/review/2');
+        await renderQueue('/review/2');
         fireEvent.click(await within(card(2)).findByRole('button', { name: 'Select all' }));
         expect(card(2)).toHaveTextContent('2 tracks selected');
         // Carry on in order: the ticked tracks get the season's next free episodes, in disc order.
@@ -270,7 +270,7 @@ describe('the review queue', () => {
 
     it('says so when the address is not a disc', async () => {
         stubServer();
-        await renderQueue('/v2/review/abc');
+        await renderQueue('/review/abc');
         expect(screen.getByRole('heading', { name: 'Nothing here' })).toBeInTheDocument();
     });
 });

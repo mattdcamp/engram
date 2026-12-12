@@ -114,7 +114,7 @@ export async function renderHome(seed: Seed) {
     for (const [id, recovery] of Object.entries(seed.recovery ?? {})) {
         queryClient.setQueryData(recoveryQuery(Number(id)).queryKey, { job_id: Number(id), ...recovery });
     }
-    const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: ['/v2'] }));
+    const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: ['/'] }));
     const view = render(
         <QueryClientProvider client={queryClient}>
             <RouterProvider router={router} />

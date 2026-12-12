@@ -1,4 +1,4 @@
-/** The Settings screen's sections. Wording follows the current interface where it was good. */
+/** The Settings screen's sections. Wording follows the old interface where it was good. */
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { configKey, configQuery, localModelsQuery, removeTvdbKey, type Config } from '../api/settings';

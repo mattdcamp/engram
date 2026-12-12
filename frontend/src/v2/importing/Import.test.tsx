@@ -122,7 +122,7 @@ afterEach(() => {
     observers.length = 0;
 });
 
-async function renderImport(url = '/v2/import') {
+async function renderImport(url = '/import') {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: [url] }));
     render(
@@ -171,7 +171,7 @@ describe('v2 Import', () => {
     });
 
     it('previews each selected unit: show, season, files, size, disc backups and warnings', async () => {
-        await renderImport('/v2/import?path=%2Fmedia');
+        await renderImport('/import?path=%2Fmedia');
         const list = await contents();
         fireEvent.click(within(list).getByRole('checkbox', { name: 'Select Firefly' }));
         fireEvent.click(within(list).getByRole('checkbox', { name: /Serenity\.iso/ }));
@@ -196,7 +196,7 @@ describe('v2 Import', () => {
     });
 
     it('starts the import with the chosen destination and links to the new disc', async () => {
-        await renderImport('/v2/import?path=%2Fmedia');
+        await renderImport('/import?path=%2Fmedia');
         fireEvent.click(within(await contents()).getByRole('checkbox', { name: 'Select Firefly' }));
         fireEvent.click(screen.getByRole('radio', { name: /Organize in place/ }));
         fireEvent.click(await screen.findByRole('button', { name: 'Start import · 1 job' }));
@@ -207,7 +207,7 @@ describe('v2 Import', () => {
         ]);
         expect(result).toHaveTextContent('Started 1 disc');
         await waitFor(() =>
-            expect(within(result).getByRole('link', { name: 'Firefly · Season 1' })).toHaveAttribute('href', '/v2/#job-41'),
+            expect(within(result).getByRole('link', { name: 'Firefly · Season 1' })).toHaveAttribute('href', '/#job-41'),
         );
     });
 
@@ -218,7 +218,7 @@ describe('v2 Import', () => {
         ];
         server.start = (body) =>
             body.force_keys.length ? { job_ids: [42], blocked: [blocked[1]] } : { job_ids: [41], blocked };
-        await renderImport('/v2/import?path=%2Fmedia');
+        await renderImport('/import?path=%2Fmedia');
         fireEvent.click(within(await contents()).getByRole('checkbox', { name: 'Select Firefly' }));
         fireEvent.click(await screen.findByRole('button', { name: 'Start import · 1 job' }));
 
@@ -247,7 +247,7 @@ describe('v2 Import', () => {
     });
 
     it('shows a refused start beside the selection instead of failing silently', async () => {
-        await renderImport('/v2/import?path=%2Fmedia');
+        await renderImport('/import?path=%2Fmedia');
         fireEvent.click(within(await contents()).getByRole('checkbox', { name: 'Select Firefly' }));
         const startButton = await screen.findByRole('button', { name: 'Start import · 1 job' });
         server.refuse.add('/api/import/start');
@@ -258,7 +258,7 @@ describe('v2 Import', () => {
     });
 
     it('draws long folders a page at a time as the list scrolls', async () => {
-        await renderImport('/v2/import?path=%2Fbig');
+        await renderImport('/import?path=%2Fbig');
         const list = await contents();
         expect(within(list).getAllByRole('button')).toHaveLength(60);
         expect(list).toHaveTextContent('90 more');
