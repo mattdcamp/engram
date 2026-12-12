@@ -15,6 +15,7 @@ covers everything; then v2 moves to `/` and the old screens are deleted.
 | `api/generated/` | Typed client + TanStack Query helpers generated from the backend's OpenAPI schema. Don't edit |
 | `live/` | The one WebSocket, folded into the query cache |
 | `routes/` | Pages |
+| `dashboard/` | The home screen's parts: disc cards for every phase, tracks, drives, free space, disc actions as commands |
 
 ## The stack, and why
 

@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as client from '../../api/client';
+import { armedDrivesKey, discSummariesKey, drivesKey, parkedDiscsKey, storageKey } from '../api/dashboard';
 import { jobKey, jobsKey, posterQuery, reviewPlanKey, titlesKey, type Job, type Title } from '../api/queries';
 import { applyLiveMessage } from './applyLiveMessage';
 
@@ -140,5 +141,65 @@ describe('applyLiveMessage', () => {
         applyLiveMessage(queryClient, message);
         expect(deliver).toHaveBeenCalledWith(message);
         expect(invalidated(queryClient, titlesKey(1))).toBe(true);
+    });
+
+    it('shows subtitle download progress on the job', () => {
+        const queryClient = cache();
+        applyLiveMessage(queryClient, { type: 'subtitle_event', job_id: 1, status: 'downloading', downloaded: 3, total: 8, failed_count: 1 });
+        expect(queryClient.getQueryData<Job>(jobKey(1))).toMatchObject({
+            subtitle_status: 'downloading', subtitles_downloaded: 3, subtitles_total: 8, subtitles_failed: 1,
+        });
+        expect(queryClient.getQueryData<Job[]>(jobsKey())![0].subtitle_status).toBe('downloading');
+    });
+
+    it('arms and disarms one drive in place', () => {
+        const queryClient = cache();
+        const identity = { title: 'Firefly', content_type: 'tv', season: 1, tmdb_id: null, disc_number: null };
+        queryClient.setQueryData(armedDrivesKey(), { armed: { 'F:': identity } });
+        applyLiveMessage(queryClient, { type: 'drive_armed', drive_id: 'E:', identity });
+        expect(queryClient.getQueryData(armedDrivesKey())).toEqual({ armed: { 'E:': identity, 'F:': identity } });
+        applyLiveMessage(queryClient, { type: 'drive_armed', drive_id: 'F:', identity: null });
+        expect(queryClient.getQueryData(armedDrivesKey())).toEqual({ armed: { 'E:': identity } });
+    });
+
+    it('replaces the parked discs with the list the server sends', () => {
+        const queryClient = cache();
+        applyLiveMessage(queryClient, { type: 'parked_discs', discs: [{ drive_id: 'E:', volume_label: 'ALIEN' }] });
+        expect(queryClient.getQueryData(parkedDiscsKey())).toEqual({ discs: [{ drive_id: 'E:', volume_label: 'ALIEN' }] });
+        expect(invalidated(queryClient, jobsKey())).toBe(false);
+    });
+
+    it('carries per-track rip progress and the failure text on the title', () => {
+        const queryClient = cache();
+        applyLiveMessage(queryClient, {
+            type: 'title_update', job_id: 1, title_id: 10, state: 'ripping', actual_size_bytes: 2e9, expected_size_bytes: 4e9,
+        } as never);
+        expect(queryClient.getQueryData<Title[]>(titlesKey(1))![0]).toMatchObject({ actual_size_bytes: 2e9, expected_size_bytes: 4e9 });
+        applyLiveMessage(queryClient, { type: 'title_update', job_id: 1, title_id: 10, state: 'failed', error: 'Read error' } as never);
+        expect(queryClient.getQueryData<Title[]>(titlesKey(1))![0]).toMatchObject({ state: 'failed', error_message: 'Read error' });
+    });
+
+    it('refreshes the disc notes and free space after a phase change, once per burst, never on a progress tick', () => {
+        const queryClient = cache();
+        queryClient.setQueryData(discSummariesKey(), []);
+        queryClient.setQueryData(storageKey(), { volumes: [] });
+        applyLiveMessage(queryClient, { type: 'job_update', job_id: 1, progress_percent: 70 } as never);
+        vi.advanceTimersByTime(1500);
+        expect(invalidated(queryClient, discSummariesKey())).toBe(false);
+
+        applyLiveMessage(queryClient, { type: 'job_update', job_id: 1, state: 'matching' } as never);
+        applyLiveMessage(queryClient, { type: 'title_update', job_id: 1, title_id: 11, state: 'matched' } as never);
+        expect(invalidated(queryClient, discSummariesKey())).toBe(false);
+        vi.advanceTimersByTime(1500);
+        expect(invalidated(queryClient, discSummariesKey())).toBe(true);
+        expect(invalidated(queryClient, storageKey())).toBe(true);
+    });
+
+    it('a disc going in or out reloads the jobs and the drives', () => {
+        const queryClient = cache();
+        queryClient.setQueryData(drivesKey(), []);
+        applyLiveMessage(queryClient, { type: 'drive_event', drive_id: 'E:', event: 'inserted', volume_label: 'X' });
+        expect(invalidated(queryClient, jobsKey())).toBe(true);
+        expect(invalidated(queryClient, drivesKey())).toBe(true);
     });
 });
