@@ -104,6 +104,11 @@ function stubServer(plans: Record<number, ReviewPlan> = { 1: moviePlan, 2: tvPla
                 })),
             });
         }
+        if (path.endsWith('/cancel')) {
+            jobs[id] = { ...jobs[id], state: 'failed', error_message: 'Cancelled by user' };
+            return json({ status: 'cancelled', job_id: id });
+        }
+        if (path === '/api/config') return json({ staging_cleanup_policy: 'on_success' });
         if (request.method === 'POST') {
             jobs[id] = { ...jobs[id], state: 'completed' };
             return json({ status: 'reviewed' });
@@ -163,6 +168,21 @@ describe('the review queue', () => {
         expect(first.closest('[data-destination]')).toHaveTextContent('a file is already there');
         const sent = requests.filter((r) => r.path === '/api/jobs/2/review/destinations').pop();
         expect((sent?.body as { decisions: unknown[] }).decisions).toContainEqual({ title_id: 101, episode_code: 'S01E01' });
+    });
+
+    it('discards a whole disc from its review card, after asking', async () => {
+        stubServer();
+        const router = await renderQueue();
+        fireEvent.click(await within(card(1)).findByRole('button', { name: 'Discard this disc' }));
+        const dialog = await screen.findByRole('dialog');
+        expect(dialog).toHaveTextContent('nothing from this disc goes to the library');
+        expect(dialog).toHaveTextContent('stay in staging until you delete them');
+        expect(posts()).toEqual([]);
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Discard disc' }));
+
+        await waitFor(() => expect(router.state.location.pathname).toBe('/review/2'));
+        expect(posts()).toEqual([{ method: 'POST', path: '/api/jobs/1/cancel', body: null }]);
+        await waitFor(() => expect(card(1).querySelector('[data-panel]')).toBeNull());
     });
 
     it('filing a disc collapses it in place and opens the next, without leaving the queue', async () => {

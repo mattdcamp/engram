@@ -21,10 +21,13 @@ import {
     type ReviewPlan,
     type ReviewTrack,
 } from '../api/queries';
+import { cancelMutation } from '../api/dashboard';
+import { configQuery } from '../api/settings';
 import { CommandButton } from '../commands/CommandButton';
 import type { Command } from '../commands/types';
 import { useCommands } from '../commands/useCommands';
-import { plural } from '../format';
+import { jobName, plural } from '../format';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { ProgressBar } from '../ui/ProgressBar';
 import { parseDialogueCheck } from './dialogue';
 import { DialogueCheck } from './DialogueCheck';
@@ -77,6 +80,21 @@ function Group({ group, children }: { group: ReviewGroup; children: ReactNode })
  * it is, and one primary action. When the disc leaves review, `onDone` runs
  * and the queue moves on.
  */
+/** What happens to a discarded disc's ripped files, by the staging cleanup setting. */
+function stagingAfterDiscard(config: { staging_cleanup_policy?: string; staging_cleanup_days?: number } | undefined): string {
+    switch (config?.staging_cleanup_policy) {
+        case 'on_completion':
+            return 'Its ripped files are deleted from staging now.';
+        case 'after_days':
+            return `Its ripped files are deleted from staging after ${config.staging_cleanup_days ?? 'the set number of'} days.`;
+        case 'on_success':
+        case 'manual':
+            return 'Its ripped files stay in staging until you delete them: staging is set to clear only after filing, or never.';
+        default:
+            return 'Its ripped files are deleted from staging when the cleanup setting says so.';
+    }
+}
+
 export function ReviewPanel({ job, onDone }: { job: Job; onDone: () => void }) {
     const { data: plan, error } = useQuery(reviewPlanQuery(job.id));
     if (!plan) {
@@ -120,7 +138,10 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
     const rerip = useMutation(reripMutation());
     const fileAsExtras = useMutation(fileAsExtrasMutation());
     const askAi = useMutation(aiMatchMutation());
-    const all = [reviewTitle, reviewBatch, startRip, rerip, fileAsExtras, askAi];
+    const discard = useMutation(cancelMutation());
+    const [discarding, setDiscarding] = useState(false);
+    const { data: config } = useQuery(configQuery());
+    const all = [reviewTitle, reviewBatch, startRip, rerip, fileAsExtras, askAi, discard];
     const busy = all.some((m) => m.isPending);
     const failure = all.find((m) => m.error)?.error;
 
@@ -344,7 +365,16 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
         enabled: reviewing && !identifying && action.code !== 'identify',
         perform: () => setIdentifying(true),
     };
-    useCommands([...primary, ...bulk, ...onPicked, identify]);
+    /** Drops the whole disc: nothing goes to the library and it leaves the queue. */
+    const discardDisc: Command = {
+        id: 'review.discard-disc',
+        name: 'Discard this disc',
+        section: 'Review',
+        enabled: reviewing && !busy,
+        busy: discard.isPending,
+        perform: () => setDiscarding(true),
+    };
+    useCommands([...primary, ...bulk, ...onPicked, identify, discardDisc]);
 
     const control = (track: ReviewTrack): TrackControl => {
         if (!reviewing) return { kind: 'none' };
@@ -560,6 +590,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                         </p>
                     )
                 )}
+                {reviewing && <CommandButton command={discardDisc} look="plain" className="text-bad" />}
                 {primary.map((command, index) => (
                     <CommandButton
                         key={command.id}
@@ -569,6 +600,35 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                     />
                 ))}
             </div>
+
+            {discarding && (
+                <ConfirmDialog
+                    title="Discard this disc?"
+                    confirmLabel="Discard disc"
+                    busyLabel="Discarding…"
+                    busy={discard.isPending}
+                    danger
+                    onCancel={() => setDiscarding(false)}
+                    onConfirm={() =>
+                        discard.mutate(
+                            { path: { job_id: jobId } },
+                            {
+                                onSuccess: () => {
+                                    setDiscarding(false);
+                                    void settle('Discarded.');
+                                },
+                                onError: () => setDiscarding(false),
+                            },
+                        )
+                    }
+                >
+                    <p>
+                        {jobName(job)}: nothing from this disc goes to the library. It leaves the review queue and is
+                        kept in History as cancelled.
+                    </p>
+                    <p className="mt-2">{stagingAfterDiscard(config)}</p>
+                </ConfirmDialog>
+            )}
 
             {confirming && feature && (
                 <MovieConfirm
