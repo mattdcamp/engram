@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import type { ReviewTrack } from '../api/queries';
 import { CommandButton } from '../commands/CommandButton';
 import type { Command } from '../commands/types';
 import { clock } from '../format';
+import { TrackPreview } from '../ui/TrackPreview';
 import type { Code } from './decisions';
 import { EpisodePicker } from './EpisodePicker';
 import type { EpisodeOption } from './episodeOptions';
@@ -60,6 +62,7 @@ export function TrackRow({
     control,
     selection,
     actions = [],
+    previewJobId,
 }: {
     track: ReviewTrack;
     /** "S01E03 · The Train Job" for a track already matched, when it isn't being decided here. */
@@ -69,7 +72,10 @@ export function TrackRow({
     selection?: { selected: boolean; onToggle: () => void };
     /** Things to do with just this track (re-rip, replace, keep both). */
     actions?: Command[];
+    /** The disc's job, when this track has a ripped file that can be looked at and played. */
+    previewJobId?: number;
 }) {
+    const [previewing, setPreviewing] = useState(false);
     return (
         <li
             className={`flex flex-wrap items-start gap-x-3 gap-y-2 px-4 py-3 ${selection?.selected ? 'bg-accent/5' : ''}`}
@@ -128,7 +134,23 @@ export function TrackRow({
                 {actions.map((command) => (
                     <CommandButton key={command.id} command={command} look="quiet" className="!py-1 !text-xs" />
                 ))}
+                {previewJobId != null && (
+                    <button
+                        type="button"
+                        aria-expanded={previewing}
+                        onClick={() => setPreviewing(!previewing)}
+                        className="rounded-full px-3 py-1 text-xs font-medium text-muted ring-1 ring-line hover:text-ink focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                    >
+                        {previewing ? 'Close' : 'Look at it'}
+                        <span className="sr-only"> track #{track.title_index}</span>
+                    </button>
+                )}
             </div>
+            {previewing && previewJobId != null && (
+                <div className="w-full pt-1">
+                    <TrackPreview jobId={previewJobId} titleId={track.title_id} durationSeconds={track.duration_seconds} />
+                </div>
+            )}
         </li>
     );
 }

@@ -43,6 +43,9 @@ import { IdentityStep } from './IdentityStep';
 import { MovieConfirm } from './MovieConfirm';
 import { TrackRow, type TrackControl } from './TrackRow';
 
+/** Track states that have a file on disk to look at. */
+const RIPPED = new Set(['review', 'matched', 'matching', 'completed']);
+
 function Group({ group, children }: { group: ReviewGroup; children: ReactNode }) {
     return (
         <details open={!group.collapsed} className="group border-t border-line/60" data-group={group.key}>
@@ -456,6 +459,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                                     episode={matched}
                                     control={trackControl}
                                     actions={trackActions(track)}
+                                    previewJobId={RIPPED.has(track.state) ? jobId : undefined}
                                     selection={
                                         decidableIds.has(track.title_id)
                                             ? {
