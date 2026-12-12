@@ -21,7 +21,7 @@ async function renderWith(jobs: Partial<Job>[]) {
 describe('v2 Home', () => {
     it('lists discs that need you first, with a way to review them', async () => {
         await renderWith([
-            { id: 1, state: 'ripping', content_type: 'tv', detected_title: 'Firefly', detected_season: 1, volume_label: 'FIREFLY_D1', total_titles: 6 },
+            { id: 1, state: 'ripping', content_type: 'tv', detected_title: 'Firefly', detected_season: 1, volume_label: 'FIREFLY_D1', total_titles: 6, progress_percent: 0, current_speed: '', eta_seconds: 0, current_title: 0 },
             { id: 2, state: 'review_needed', content_type: 'movie', tmdb_name: 'Blade Runner', tmdb_year: 1982, volume_label: 'BLADE_RUNNER', total_titles: 48, review_reason: 'Multiple feature-length titles found.' },
         ]);
         const items = await screen.findAllByRole('listitem');

@@ -15,3 +15,15 @@ export function clock(seconds: number): string {
     const secs = String(total % 60).padStart(2, '0');
     return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${secs}` : `${minutes}:${secs}`;
 }
+
+/** "1 track", "8 tracks". */
+export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** "under a minute left", "4 min left", "1 h 5 min left". */
+export function timeLeft(seconds: number): string {
+    if (seconds < 60) return 'under a minute left';
+    const minutes = Math.round(seconds / 60);
+    if (minutes < 60) return `${minutes} min left`;
+    const rest = minutes % 60;
+    return `${Math.floor(minutes / 60)} h${rest ? ` ${rest} min` : ''} left`;
+}

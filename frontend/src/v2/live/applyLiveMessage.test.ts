@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as client from '../../api/client';
-import { jobKey, jobsKey, titlesKey, type Job, type Title } from '../api/queries';
+import { jobKey, jobsKey, posterQuery, reviewPlanKey, titlesKey, type Job, type Title } from '../api/queries';
 import { applyLiveMessage } from './applyLiveMessage';
 
 const job = (id: number, extra: Partial<Job> = {}) => ({ id, state: 'ripping', progress_percent: 10, ...extra }) as Job;
@@ -19,6 +19,12 @@ const invalidated = (queryClient: QueryClient, key: readonly unknown[]) =>
     queryClient.getQueryState(key)?.isInvalidated ?? false;
 
 describe('applyLiveMessage', () => {
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => {
+        vi.runOnlyPendingTimers();
+        vi.useRealTimers();
+    });
+
     it('patches a job in the list and in its own query without refetching', () => {
         const queryClient = cache();
         applyLiveMessage(queryClient, { type: 'job_update', job_id: 1, state: 'matching', progress_percent: 55 } as never);
@@ -35,19 +41,66 @@ describe('applyLiveMessage', () => {
         expect(invalidated(queryClient, jobsKey())).toBe(true);
     });
 
-    it('refetches what is derived from a job, never what it patched', () => {
+    it('refetches the review plan after a title changes, once per burst, and nothing else', () => {
         const queryClient = cache();
-        const planKey = [{ _id: 'getReviewPlan', path: { job_id: 1 } }];
-        const otherPlanKey = [{ _id: 'getReviewPlan', path: { job_id: 2 } }];
-        queryClient.setQueryData(planKey, { groups: [] });
-        queryClient.setQueryData(otherPlanKey, { groups: [] });
+        const posterKey = posterQuery(1).queryKey;
+        queryClient.setQueryData(reviewPlanKey(1), { groups: [] });
+        queryClient.setQueryData(reviewPlanKey(2), { groups: [] });
+        queryClient.setQueryData(posterKey, { poster_url: null });
 
         applyLiveMessage(queryClient, { type: 'title_update', job_id: 1, title_id: 10, state: 'matched' } as never);
+        applyLiveMessage(queryClient, { type: 'title_update', job_id: 1, title_id: 11, state: 'matched' } as never);
+        expect(invalidated(queryClient, reviewPlanKey(1))).toBe(false);
+        vi.advanceTimersByTime(300);
 
-        expect(invalidated(queryClient, planKey)).toBe(true);
-        expect(invalidated(queryClient, otherPlanKey)).toBe(false);
+        expect(invalidated(queryClient, reviewPlanKey(1))).toBe(true);
+        expect(invalidated(queryClient, reviewPlanKey(2))).toBe(false);
+        expect(invalidated(queryClient, posterKey)).toBe(false);
         expect(invalidated(queryClient, titlesKey(1))).toBe(false);
-        expect(invalidated(queryClient, jobKey(1))).toBe(false);
+    });
+
+    it('a progress tick refetches nothing', () => {
+        const queryClient = cache();
+        queryClient.setQueryData(reviewPlanKey(1), { groups: [] });
+        applyLiveMessage(queryClient, {
+            type: 'job_update', job_id: 1, progress_percent: 61, current_speed: '20 MB/s', eta_seconds: 90,
+        } as never);
+        vi.advanceTimersByTime(300);
+        expect(invalidated(queryClient, reviewPlanKey(1))).toBe(false);
+        expect(queryClient.getQueryData<Job>(jobKey(1))).toMatchObject({ progress_percent: 61, current_speed: '20 MB/s' });
+    });
+
+    it('a new phase drops the last phase\'s speed, time left and stall warning', () => {
+        const queryClient = cache();
+        queryClient.setQueryData(jobKey(1), job(1, { current_speed: '20 MB/s', eta_seconds: 90, looks_stuck: true }));
+        applyLiveMessage(queryClient, { type: 'job_update', job_id: 1, state: 'matching' } as never);
+        expect(queryClient.getQueryData<Job>(jobKey(1))).toMatchObject({
+            state: 'matching', current_speed: '', eta_seconds: 0, looks_stuck: false,
+        });
+    });
+
+    it('reloads the job when its identity changes, since the message has no TMDB name', () => {
+        const queryClient = cache();
+        applyLiveMessage(queryClient, { type: 'job_update', job_id: 1, detected_title: 'Blade Runner' } as never);
+        expect(invalidated(queryClient, jobKey(1))).toBe(true);
+        expect(invalidated(queryClient, jobsKey())).toBe(true);
+    });
+
+    it('treats "" from the server as a cleared field', () => {
+        const queryClient = cache();
+        queryClient.setQueryData(jobKey(1), job(1, { runtime_warning: 'Runs long' }));
+        applyLiveMessage(queryClient, { type: 'job_update', job_id: 1, runtime_warning: '' } as never);
+        expect(queryClient.getQueryData<Job>(jobKey(1))!.runtime_warning).toBeNull();
+    });
+
+    it('shows backup progress', () => {
+        const queryClient = cache();
+        applyLiveMessage(queryClient, {
+            type: 'backup_progress', job_id: 1, current_bytes: 30, total_bytes: 120, speed: '18 MB/s', eta: 300,
+        });
+        expect(queryClient.getQueryData<Job[]>(jobsKey())![0]).toMatchObject({
+            progress_percent: 25, current_speed: '18 MB/s', eta_seconds: 300,
+        });
     });
 
     it('patches a title and leaves its neighbours alone', () => {
