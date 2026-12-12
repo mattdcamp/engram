@@ -141,3 +141,26 @@ def test_no_brand_dir_is_a_no_op(tmp_path):
     mount_brand_assets(app, tmp_path)
 
     assert "/brand" not in [r.path for r in app.routes]
+
+
+def test_v2_routes_get_the_v2_page_and_the_rest_the_main_page(tmp_path):
+    """Engram v2 is served under /v2 beside the current interface at /."""
+    from app.main import spa_index
+
+    (tmp_path / "index.html").write_text("main")
+    (tmp_path / "v2").mkdir()
+    (tmp_path / "v2" / "index.html").write_text("v2")
+
+    assert spa_index(tmp_path, "v2") == tmp_path / "v2" / "index.html"
+    assert spa_index(tmp_path, "v2/review/12") == tmp_path / "v2" / "index.html"
+    assert spa_index(tmp_path, "review/12") == tmp_path / "index.html"
+    assert spa_index(tmp_path, "") == tmp_path / "index.html"
+    # "v2x" is a main-app route, not v2.
+    assert spa_index(tmp_path, "v2x") == tmp_path / "index.html"
+
+
+def test_v2_routes_fall_back_to_the_main_page_without_a_v2_build(tmp_path):
+    from app.main import spa_index
+
+    (tmp_path / "index.html").write_text("main")
+    assert spa_index(tmp_path, "v2/review/12") == tmp_path / "index.html"

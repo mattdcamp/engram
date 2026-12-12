@@ -227,6 +227,20 @@ async def health_check():
     return {"status": "healthy"}
 
 
+def spa_index(static_dir: Path, full_path: str) -> Path:
+    """The index.html for a client-side route.
+
+    Engram v2 is a second app built beside the first (``v2/index.html``) and
+    served under ``/v2`` while the current interface keeps ``/``. A v2 route
+    gets v2's page, when the build has one; anything else gets the main page.
+    """
+    if full_path == "v2" or full_path.startswith("v2/"):
+        v2_index = static_dir / "v2" / "index.html"
+        if v2_index.is_file():
+            return v2_index
+    return static_dir / "index.html"
+
+
 def mount_brand_assets(app: FastAPI, static_dir: Path) -> None:
     """Serve /brand (the build's copy of frontend/public/brand).
 
@@ -293,7 +307,6 @@ if _static_dir.is_dir():
         # under /assets or /brand (the StaticFiles mounts above). A new
         # root-level subdir from the Vite build would need its own mount.
     }
-    _INDEX_HTML = _static_dir / "index.html"
 
     @app.get("/{full_path:path}")
     async def serve_spa(full_path: str):
@@ -311,7 +324,9 @@ if _static_dir.is_dir():
         # browser heuristically caches it and keeps loading the OLD hashed bundles
         # after an update. no-cache forces revalidation; FileResponse's ETag makes
         # the revalidation a cheap 304 when unchanged.
-        return FileResponse(_INDEX_HTML, headers={"Cache-Control": "no-cache"})
+        return FileResponse(
+            spa_index(_static_dir, full_path), headers={"Cache-Control": "no-cache"}
+        )
 
 else:
 
