@@ -5,6 +5,1253 @@ export type ClientOptions = {
 };
 
 /**
+ * AiValidationRequest
+ *
+ * Request model for AI provider connection testing.
+ *
+ * ``api_key`` is optional: when omitted or blank the stored key for the
+ * provider is used, so a user can verify a key they saved earlier without
+ * having it to hand. The stored key is never returned.
+ *
+ * ``model`` is likewise optional and blank means the provider default. It is
+ * sent from the wizard as typed, not as saved, so the button answers "will
+ * this combination work" rather than "did the last saved one work" — which is
+ * the whole point when the user is testing a model their key might not have.
+ *
+ * ``base_url`` applies only to the local providers and, like the others, is
+ * sent as typed rather than as saved, so the button answers "will this
+ * endpoint work" before the user commits to it.
+ */
+export type AiValidationRequest = {
+    /**
+     * Api Key
+     */
+    api_key?: string | null;
+    /**
+     * Base Url
+     */
+    base_url?: string | null;
+    /**
+     * Model
+     */
+    model?: string | null;
+    /**
+     * Provider
+     */
+    provider: string;
+};
+
+/**
+ * AmendRequest
+ */
+export type AmendRequest = {
+    target: AmendTarget;
+};
+
+/**
+ * AmendTarget
+ *
+ * Where a completed-job track is being reassigned.
+ */
+export type AmendTarget = {
+    /**
+     * Episode Code
+     */
+    episode_code?: string | null;
+    /**
+     * Kind
+     */
+    kind: 'episode' | 'extra' | 'discard';
+};
+
+/**
+ * ArmManualRequest
+ *
+ * Arm a drive so the next disc adopts this identity verbatim.
+ */
+export type ArmManualRequest = {
+    /**
+     * Content Type
+     */
+    content_type: 'tv' | 'movie';
+    /**
+     * Disc Number
+     */
+    disc_number?: number | null;
+    /**
+     * Drive Id
+     */
+    drive_id: string;
+    /**
+     * Season
+     */
+    season?: number | null;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Tmdb Id
+     */
+    tmdb_id?: number | null;
+};
+
+/**
+ * BlockedImportUnit
+ *
+ * One (show, season) unit that import/start refused to start.
+ *
+ * `unit_key` is opaque: the client echoes it back in `force_keys` and must not
+ * parse it. `display_path` is for rendering only, never for identity.
+ */
+export type BlockedImportUnit = {
+    /**
+     * Display Path
+     */
+    display_path: string;
+    /**
+     * Job Ids
+     */
+    job_ids: Array<number>;
+    reason: ImportBlock;
+    /**
+     * Season
+     */
+    season: number | null;
+    /**
+     * Show Name
+     */
+    show_name: string | null;
+    /**
+     * Unit Key
+     */
+    unit_key: string;
+};
+
+/**
+ * BootstrapAcceptItem
+ *
+ * One file + resolved metadata the user confirmed for fingerprinting.
+ */
+export type BootstrapAcceptItem = {
+    /**
+     * Episode
+     */
+    episode: number;
+    /**
+     * File
+     */
+    file: string;
+    /**
+     * Season
+     */
+    season: number;
+    /**
+     * Show Title
+     */
+    show_title?: string | null;
+    /**
+     * Tmdb Id
+     */
+    tmdb_id: number;
+};
+
+/**
+ * BootstrapAcceptRequest
+ *
+ * Request body for /fingerprint/bootstrap/accept.
+ */
+export type BootstrapAcceptRequest = {
+    /**
+     * Items
+     */
+    items: Array<BootstrapAcceptItem>;
+};
+
+/**
+ * BootstrapAcceptResponse
+ *
+ * Response body for /fingerprint/bootstrap/accept.
+ *
+ * ``queued`` counts episodes confirmed in the local contribution queue —
+ * including items already queued by a prior call (idempotent re-runs).
+ */
+export type BootstrapAcceptResponse = {
+    /**
+     * Failed
+     */
+    failed: number;
+    /**
+     * Queued
+     */
+    queued: number;
+};
+
+/**
+ * BootstrapEpisodeItem
+ *
+ * A single parseable episode found during a library scan.
+ */
+export type BootstrapEpisodeItem = {
+    /**
+     * Episode
+     */
+    episode: number;
+    /**
+     * File
+     */
+    file: string;
+    /**
+     * Season
+     */
+    season: number;
+};
+
+/**
+ * BootstrapScanRequest
+ *
+ * Request body for /fingerprint/bootstrap/scan.
+ */
+export type BootstrapScanRequest = {
+    /**
+     * Path
+     */
+    path: string;
+};
+
+/**
+ * BootstrapScanResponse
+ */
+export type BootstrapScanResponse = {
+    /**
+     * Shows
+     */
+    shows: Array<BootstrapShowResult>;
+    summary: BootstrapScanSummary;
+    /**
+     * Unparseable
+     */
+    unparseable: Array<BootstrapUnparseableItem>;
+};
+
+/**
+ * BootstrapScanSummary
+ */
+export type BootstrapScanSummary = {
+    /**
+     * Parsed
+     */
+    parsed: number;
+    /**
+     * Shows
+     */
+    shows: number;
+    /**
+     * Total Files
+     */
+    total_files: number;
+    /**
+     * Unparseable
+     */
+    unparseable: number;
+};
+
+/**
+ * BootstrapShowResult
+ *
+ * Per-show grouping returned by /fingerprint/bootstrap/scan.
+ */
+export type BootstrapShowResult = {
+    /**
+     * Episode Count
+     */
+    episode_count: number;
+    /**
+     * Episodes
+     */
+    episodes: Array<BootstrapEpisodeItem>;
+    /**
+     * Folder Name
+     */
+    folder_name: string;
+    /**
+     * Resolved
+     */
+    resolved: boolean;
+    /**
+     * Tmdb Id
+     */
+    tmdb_id: number | null;
+    /**
+     * Tmdb Name
+     */
+    tmdb_name: string | null;
+    /**
+     * Tmdb Year
+     */
+    tmdb_year: number | null;
+};
+
+/**
+ * BootstrapUnparseableItem
+ *
+ * A media file whose name could not be parsed as Show - SnnEnn.
+ */
+export type BootstrapUnparseableItem = {
+    /**
+     * File
+     */
+    file: string;
+};
+
+/**
+ * ConfigResponse
+ *
+ * Response model for configuration.
+ */
+export type ConfigResponse = {
+    /**
+     * Ai Api Key
+     */
+    ai_api_key: string;
+    /**
+     * Ai Auto Accept
+     */
+    ai_auto_accept: boolean;
+    /**
+     * Ai Episode Matching Enabled
+     */
+    ai_episode_matching_enabled: boolean;
+    /**
+     * Ai Identification Enabled
+     */
+    ai_identification_enabled: boolean;
+    /**
+     * Ai Identity Suggestions
+     */
+    ai_identity_suggestions: boolean;
+    /**
+     * Ai Local Base Url
+     */
+    ai_local_base_url: string;
+    /**
+     * Ai Match Evidence
+     */
+    ai_match_evidence: boolean;
+    /**
+     * Ai Model
+     */
+    ai_model: string;
+    /**
+     * Ai Provider
+     */
+    ai_provider: string;
+    /**
+     * Allow Lan Access
+     */
+    allow_lan_access: boolean;
+    /**
+     * Always Review
+     */
+    always_review: boolean;
+    /**
+     * Analyst Movie Dominance Threshold
+     */
+    analyst_movie_dominance_threshold: number;
+    /**
+     * Analyst Movie Min Duration
+     */
+    analyst_movie_min_duration: number;
+    /**
+     * Analyst Tv Duration Variance
+     */
+    analyst_tv_duration_variance: number;
+    /**
+     * Analyst Tv Max Duration
+     */
+    analyst_tv_max_duration: number;
+    /**
+     * Analyst Tv Min Cluster Size
+     */
+    analyst_tv_min_cluster_size: number;
+    /**
+     * Analyst Tv Min Duration
+     */
+    analyst_tv_min_duration: number;
+    /**
+     * Auto Eject Enabled
+     */
+    auto_eject_enabled: boolean;
+    /**
+     * Backup Before Rip
+     */
+    backup_before_rip: boolean;
+    /**
+     * Backup Path
+     */
+    backup_path: string;
+    /**
+     * Conflict Resolution Default
+     */
+    conflict_resolution_default: string;
+    /**
+     * Contribution Pseudonym
+     */
+    contribution_pseudonym?: string | null;
+    /**
+     * Dashboard Base Url
+     */
+    dashboard_base_url?: string;
+    /**
+     * Disc Episode Entry
+     */
+    disc_episode_entry: boolean;
+    /**
+     * Discdb Api Key Set
+     */
+    discdb_api_key_set: boolean;
+    /**
+     * Discdb Api Url
+     */
+    discdb_api_url: string;
+    /**
+     * Discdb Contribution Tier
+     */
+    discdb_contribution_tier: number;
+    /**
+     * Discdb Contributions Enabled
+     */
+    discdb_contributions_enabled: boolean;
+    /**
+     * Discdb Enabled
+     */
+    discdb_enabled: boolean;
+    /**
+     * Discdb Export Path
+     */
+    discdb_export_path: string;
+    /**
+     * Discord Mention Review
+     */
+    discord_mention_review?: string;
+    /**
+     * Discord Notify Completed
+     */
+    discord_notify_completed?: boolean;
+    /**
+     * Discord Notify Failed
+     */
+    discord_notify_failed?: boolean;
+    /**
+     * Discord Notify Review
+     */
+    discord_notify_review?: boolean;
+    /**
+     * Discord Notify Ripped
+     */
+    discord_notify_ripped?: boolean;
+    /**
+     * Discord Template Completed
+     */
+    discord_template_completed?: string;
+    /**
+     * Discord Template Failed
+     */
+    discord_template_failed?: string;
+    /**
+     * Discord Template Review
+     */
+    discord_template_review?: string;
+    /**
+     * Discord Template Ripped
+     */
+    discord_template_ripped?: string;
+    /**
+     * Discord Webhook Url
+     */
+    discord_webhook_url?: string;
+    /**
+     * Enable Background Pretranscription
+     */
+    enable_background_pretranscription: boolean;
+    /**
+     * Enable Fingerprint Contributions
+     */
+    enable_fingerprint_contributions: boolean;
+    /**
+     * Enable Gpu Acceleration
+     */
+    enable_gpu_acceleration: boolean;
+    /**
+     * Episode Ordering Preference
+     */
+    episode_ordering_preference: string;
+    /**
+     * Extras Policy
+     */
+    extras_policy: string;
+    /**
+     * Ffmpeg Path
+     */
+    ffmpeg_path: string;
+    /**
+     * Fingerprint Disclosure Accepted
+     */
+    fingerprint_disclosure_accepted?: boolean;
+    /**
+     * Fingerprint Disclosure Accepted At
+     */
+    fingerprint_disclosure_accepted_at?: string | null;
+    /**
+     * Fingerprint Server Url
+     */
+    fingerprint_server_url?: string | null;
+    /**
+     * Fpcalc Path
+     */
+    fpcalc_path: string;
+    /**
+     * Hold Before Rip
+     */
+    hold_before_rip: boolean;
+    /**
+     * Import Destination Mode
+     */
+    import_destination_mode?: string;
+    /**
+     * Import Watch Path
+     */
+    import_watch_path?: string | null;
+    /**
+     * Library Movies Path
+     */
+    library_movies_path: string;
+    /**
+     * Library Tv Path
+     */
+    library_tv_path: string;
+    /**
+     * Makemkv Key
+     */
+    makemkv_key: string;
+    /**
+     * Makemkv Min Title Length
+     */
+    makemkv_min_title_length: number;
+    /**
+     * Makemkv Path
+     */
+    makemkv_path: string;
+    /**
+     * Max Concurrent Matches
+     */
+    max_concurrent_matches: number;
+    /**
+     * Naming Episode Format
+     */
+    naming_episode_format: string;
+    /**
+     * Naming Movie File Format
+     */
+    naming_movie_file_format: string;
+    /**
+     * Naming Movie Format
+     */
+    naming_movie_format: string;
+    /**
+     * Naming Season Format
+     */
+    naming_season_format: string;
+    /**
+     * Naming Tv Show Format
+     */
+    naming_tv_show_format: string;
+    /**
+     * Opensubtitles Api Key
+     */
+    opensubtitles_api_key: string;
+    /**
+     * Opensubtitles Password
+     */
+    opensubtitles_password: string;
+    /**
+     * Opensubtitles Username
+     */
+    opensubtitles_username: string;
+    /**
+     * Pretranscribe Full File
+     */
+    pretranscribe_full_file: boolean;
+    /**
+     * Ripping File Poll Interval
+     */
+    ripping_file_poll_interval: number;
+    /**
+     * Ripping File Ready Timeout
+     */
+    ripping_file_ready_timeout: number;
+    /**
+     * Ripping Stability Checks
+     */
+    ripping_stability_checks: number;
+    /**
+     * Sentinel Poll Interval
+     */
+    sentinel_poll_interval: number;
+    /**
+     * Setup Complete
+     */
+    setup_complete: boolean;
+    /**
+     * Skip Alternate Versions
+     */
+    skip_alternate_versions: boolean;
+    /**
+     * Skip Duplicate Titles
+     */
+    skip_duplicate_titles: boolean;
+    /**
+     * Staging Cleanup Days
+     */
+    staging_cleanup_days: number;
+    /**
+     * Staging Cleanup Policy
+     */
+    staging_cleanup_policy: string;
+    /**
+     * Staging Path
+     */
+    staging_path: string;
+    /**
+     * Staging Watch Enabled
+     */
+    staging_watch_enabled: boolean;
+    /**
+     * Stop Track Enabled
+     */
+    stop_track_enabled: boolean;
+    /**
+     * Timeout Backing Up Seconds
+     */
+    timeout_backing_up_seconds: number;
+    /**
+     * Timeout Identifying Seconds
+     */
+    timeout_identifying_seconds: number;
+    /**
+     * Timeout Matching Seconds
+     */
+    timeout_matching_seconds: number;
+    /**
+     * Timeout Organizing Seconds
+     */
+    timeout_organizing_seconds: number;
+    /**
+     * Timeout Ripping Seconds
+     */
+    timeout_ripping_seconds: number;
+    /**
+     * Tmdb Api Key
+     */
+    tmdb_api_key: string;
+    /**
+     * Tmdb Configured
+     */
+    tmdb_configured: boolean;
+    /**
+     * Tvdb Api Key
+     */
+    tvdb_api_key: string;
+    /**
+     * Tvdb Configured
+     */
+    tvdb_configured: boolean;
+    /**
+     * Warn Movie Runtime Mismatch
+     */
+    warn_movie_runtime_mismatch: boolean;
+    /**
+     * Watchdog Enabled
+     */
+    watchdog_enabled: boolean;
+    /**
+     * Watchdog Poll Seconds
+     */
+    watchdog_poll_seconds: number;
+};
+
+/**
+ * ConfigUpdate
+ *
+ * Request model for updating configuration.
+ */
+export type ConfigUpdate = {
+    /**
+     * Ai Api Key
+     */
+    ai_api_key?: string | null;
+    /**
+     * Ai Auto Accept
+     */
+    ai_auto_accept?: boolean | null;
+    /**
+     * Ai Episode Matching Enabled
+     */
+    ai_episode_matching_enabled?: boolean | null;
+    /**
+     * Ai Identification Enabled
+     */
+    ai_identification_enabled?: boolean | null;
+    /**
+     * Ai Identity Suggestions
+     */
+    ai_identity_suggestions?: boolean | null;
+    /**
+     * Ai Local Base Url
+     */
+    ai_local_base_url?: string | null;
+    /**
+     * Ai Match Evidence
+     */
+    ai_match_evidence?: boolean | null;
+    /**
+     * Ai Model
+     */
+    ai_model?: string | null;
+    /**
+     * Ai Provider
+     */
+    ai_provider?: string | null;
+    /**
+     * Allow Lan Access
+     */
+    allow_lan_access?: boolean | null;
+    /**
+     * Always Review
+     */
+    always_review?: boolean | null;
+    /**
+     * Analyst Movie Dominance Threshold
+     */
+    analyst_movie_dominance_threshold?: number | null;
+    /**
+     * Analyst Movie Min Duration
+     */
+    analyst_movie_min_duration?: number | null;
+    /**
+     * Analyst Tv Duration Variance
+     */
+    analyst_tv_duration_variance?: number | null;
+    /**
+     * Analyst Tv Max Duration
+     */
+    analyst_tv_max_duration?: number | null;
+    /**
+     * Analyst Tv Min Cluster Size
+     */
+    analyst_tv_min_cluster_size?: number | null;
+    /**
+     * Analyst Tv Min Duration
+     */
+    analyst_tv_min_duration?: number | null;
+    /**
+     * Auto Eject Enabled
+     */
+    auto_eject_enabled?: boolean | null;
+    /**
+     * Backup Before Rip
+     */
+    backup_before_rip?: boolean | null;
+    /**
+     * Backup Path
+     */
+    backup_path?: string | null;
+    /**
+     * Conflict Resolution Default
+     */
+    conflict_resolution_default?: string | null;
+    /**
+     * Dashboard Base Url
+     */
+    dashboard_base_url?: string | null;
+    /**
+     * Disc Episode Entry
+     */
+    disc_episode_entry?: boolean | null;
+    /**
+     * Discdb Api Key
+     */
+    discdb_api_key?: string | null;
+    /**
+     * Discdb Api Url
+     */
+    discdb_api_url?: string | null;
+    /**
+     * Discdb Contribution Tier
+     */
+    discdb_contribution_tier?: number | null;
+    /**
+     * Discdb Contributions Enabled
+     */
+    discdb_contributions_enabled?: boolean | null;
+    /**
+     * Discdb Enabled
+     */
+    discdb_enabled?: boolean | null;
+    /**
+     * Discdb Export Path
+     */
+    discdb_export_path?: string | null;
+    /**
+     * Discord Mention Review
+     */
+    discord_mention_review?: string | null;
+    /**
+     * Discord Notify Completed
+     */
+    discord_notify_completed?: boolean | null;
+    /**
+     * Discord Notify Failed
+     */
+    discord_notify_failed?: boolean | null;
+    /**
+     * Discord Notify Review
+     */
+    discord_notify_review?: boolean | null;
+    /**
+     * Discord Notify Ripped
+     */
+    discord_notify_ripped?: boolean | null;
+    /**
+     * Discord Template Completed
+     */
+    discord_template_completed?: string | null;
+    /**
+     * Discord Template Failed
+     */
+    discord_template_failed?: string | null;
+    /**
+     * Discord Template Review
+     */
+    discord_template_review?: string | null;
+    /**
+     * Discord Template Ripped
+     */
+    discord_template_ripped?: string | null;
+    /**
+     * Discord Webhook Url
+     */
+    discord_webhook_url?: string | null;
+    /**
+     * Enable Background Pretranscription
+     */
+    enable_background_pretranscription?: boolean | null;
+    /**
+     * Enable Fingerprint Contributions
+     */
+    enable_fingerprint_contributions?: boolean | null;
+    /**
+     * Enable Gpu Acceleration
+     */
+    enable_gpu_acceleration?: boolean | null;
+    /**
+     * Episode Ordering Preference
+     */
+    episode_ordering_preference?: string | null;
+    /**
+     * Extras Policy
+     */
+    extras_policy?: string | null;
+    /**
+     * Ffmpeg Path
+     */
+    ffmpeg_path?: string | null;
+    /**
+     * Fingerprint Disclosure Accepted
+     */
+    fingerprint_disclosure_accepted?: boolean | null;
+    /**
+     * Fingerprint Server Url
+     */
+    fingerprint_server_url?: string | null;
+    /**
+     * Fpcalc Path
+     */
+    fpcalc_path?: string | null;
+    /**
+     * Hold Before Rip
+     */
+    hold_before_rip?: boolean | null;
+    /**
+     * Import Destination Mode
+     */
+    import_destination_mode?: string | null;
+    /**
+     * Import Watch Path
+     */
+    import_watch_path?: string | null;
+    /**
+     * Library Movies Path
+     */
+    library_movies_path?: string | null;
+    /**
+     * Library Tv Path
+     */
+    library_tv_path?: string | null;
+    /**
+     * Makemkv Key
+     */
+    makemkv_key?: string | null;
+    /**
+     * Makemkv Min Title Length
+     */
+    makemkv_min_title_length?: number | null;
+    /**
+     * Makemkv Path
+     */
+    makemkv_path?: string | null;
+    /**
+     * Max Concurrent Matches
+     */
+    max_concurrent_matches?: number | null;
+    /**
+     * Naming Episode Format
+     */
+    naming_episode_format?: string | null;
+    /**
+     * Naming Movie File Format
+     */
+    naming_movie_file_format?: string | null;
+    /**
+     * Naming Movie Format
+     */
+    naming_movie_format?: string | null;
+    /**
+     * Naming Season Format
+     */
+    naming_season_format?: string | null;
+    /**
+     * Naming Tv Show Format
+     */
+    naming_tv_show_format?: string | null;
+    /**
+     * Opensubtitles Api Key
+     */
+    opensubtitles_api_key?: string | null;
+    /**
+     * Opensubtitles Password
+     */
+    opensubtitles_password?: string | null;
+    /**
+     * Opensubtitles Username
+     */
+    opensubtitles_username?: string | null;
+    /**
+     * Pretranscribe Full File
+     */
+    pretranscribe_full_file?: boolean | null;
+    /**
+     * Ripping File Poll Interval
+     */
+    ripping_file_poll_interval?: number | null;
+    /**
+     * Ripping File Ready Timeout
+     */
+    ripping_file_ready_timeout?: number | null;
+    /**
+     * Ripping Stability Checks
+     */
+    ripping_stability_checks?: number | null;
+    /**
+     * Sentinel Poll Interval
+     */
+    sentinel_poll_interval?: number | null;
+    /**
+     * Setup Complete
+     */
+    setup_complete?: boolean | null;
+    /**
+     * Skip Alternate Versions
+     */
+    skip_alternate_versions?: boolean | null;
+    /**
+     * Skip Duplicate Titles
+     */
+    skip_duplicate_titles?: boolean | null;
+    /**
+     * Staging Cleanup Days
+     */
+    staging_cleanup_days?: number | null;
+    /**
+     * Staging Cleanup Policy
+     */
+    staging_cleanup_policy?: string | null;
+    /**
+     * Staging Path
+     */
+    staging_path?: string | null;
+    /**
+     * Staging Watch Enabled
+     */
+    staging_watch_enabled?: boolean | null;
+    /**
+     * Stop Track Enabled
+     */
+    stop_track_enabled?: boolean | null;
+    /**
+     * Timeout Backing Up Seconds
+     */
+    timeout_backing_up_seconds?: number | null;
+    /**
+     * Timeout Identifying Seconds
+     */
+    timeout_identifying_seconds?: number | null;
+    /**
+     * Timeout Matching Seconds
+     */
+    timeout_matching_seconds?: number | null;
+    /**
+     * Timeout Organizing Seconds
+     */
+    timeout_organizing_seconds?: number | null;
+    /**
+     * Timeout Ripping Seconds
+     */
+    timeout_ripping_seconds?: number | null;
+    /**
+     * Tmdb Api Key
+     */
+    tmdb_api_key?: string | null;
+    /**
+     * Tvdb Api Key
+     */
+    tvdb_api_key?: string | null;
+    /**
+     * Warn Movie Runtime Mismatch
+     */
+    warn_movie_runtime_mismatch?: boolean | null;
+    /**
+     * Watchdog Enabled
+     */
+    watchdog_enabled?: boolean | null;
+    /**
+     * Watchdog Poll Seconds
+     */
+    watchdog_poll_seconds?: number | null;
+};
+
+/**
+ * ContributionJobResponse
+ *
+ * Response model for a job in the contributions list.
+ */
+export type ContributionJobResponse = {
+    /**
+     * Asin
+     */
+    asin?: string | null;
+    /**
+     * Completed At
+     */
+    completed_at: string | null;
+    /**
+     * Content Hash
+     */
+    content_hash: string | null;
+    /**
+     * Content Type
+     */
+    content_type: string;
+    /**
+     * Contribute Url
+     */
+    contribute_url?: string | null;
+    /**
+     * Detected Season
+     */
+    detected_season: number | null;
+    /**
+     * Detected Title
+     */
+    detected_title: string | null;
+    /**
+     * Export Status
+     */
+    export_status: string;
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Release Date
+     */
+    release_date?: string | null;
+    /**
+     * Release Group Id
+     */
+    release_group_id?: string | null;
+    /**
+     * Submitted At
+     */
+    submitted_at?: string | null;
+    /**
+     * Upc Code
+     */
+    upc_code?: string | null;
+    /**
+     * Volume Label
+     */
+    volume_label: string;
+};
+
+/**
+ * ContributionStatsResponse
+ *
+ * Stats for the contribution nav badge.
+ */
+export type ContributionStatsResponse = {
+    /**
+     * Exported
+     */
+    exported: number;
+    /**
+     * Pending
+     */
+    pending: number;
+    /**
+     * Skipped
+     */
+    skipped: number;
+    /**
+     * Submitted
+     */
+    submitted: number;
+};
+
+/**
+ * DetectToolsResponse
+ *
+ * Response for the detect-tools endpoint.
+ */
+export type DetectToolsResponse = {
+    ffmpeg: ToolDetectionResult;
+    fpcalc: ToolDetectionResult;
+    makemkv: ToolDetectionResult;
+    /**
+     * Platform
+     */
+    platform: string;
+};
+
+/**
+ * DisarmManualRequest
+ */
+export type DisarmManualRequest = {
+    /**
+     * Drive Id
+     */
+    drive_id: string;
+};
+
+/**
+ * DiscEpisodesRequest
+ *
+ * The episodes printed on a disc, inclusive. Both null clears the range.
+ */
+export type DiscEpisodesRequest = {
+    /**
+     * First
+     */
+    first?: number | null;
+    /**
+     * Last
+     */
+    last?: number | null;
+};
+
+/**
+ * DiscordTemplateValidationRequest
+ *
+ * Request model for Discord notification template validation.
+ */
+export type DiscordTemplateValidationRequest = {
+    /**
+     * Template
+     */
+    template: string;
+};
+
+/**
+ * EnhanceRequest
+ *
+ * Request model for tier-3 contribution enhancement.
+ */
+export type EnhanceRequest = {
+    /**
+     * Asin
+     */
+    asin?: string | null;
+    /**
+     * Extra Descriptions
+     */
+    extra_descriptions?: {
+        [key: string]: string;
+    } | null;
+    /**
+     * Release Date
+     */
+    release_date?: string | null;
+    /**
+     * Upc Code
+     */
+    upc_code?: string | null;
+};
+
+/**
+ * EpisodeNamespaceRequest
+ *
+ * Switch a job between TMDB and TheTVDB numbering (spec 2026-10-08).
+ */
+export type EpisodeNamespaceRequest = {
+    /**
+     * Namespace
+     */
+    namespace: 'tmdb' | 'tvdb';
+};
+
+/**
+ * FetchCoverRequest
+ *
+ * Request model for fetching cover art.
+ */
+export type FetchCoverRequest = {
+    /**
+     * Image Url
+     */
+    image_url: string;
+};
+
+/**
+ * FlagDiscDBRequest
+ *
+ * Request model for flagging incorrect DiscDB data on a title.
+ */
+export type FlagDiscDbRequest = {
+    /**
+     * Details
+     */
+    details?: string | null;
+    /**
+     * Reason
+     */
+    reason: string;
+    /**
+     * Title Id
+     */
+    title_id: number;
+};
+
+/**
  * HTTPValidationError
  */
 export type HttpValidationError = {
@@ -12,6 +1259,289 @@ export type HttpValidationError = {
      * Detail
      */
     detail?: Array<ValidationError>;
+};
+
+/**
+ * HistoryJobResponse
+ *
+ * Response model for a job in history view.
+ */
+export type HistoryJobResponse = {
+    /**
+     * Classification Confidence
+     */
+    classification_confidence?: number;
+    /**
+     * Classification Source
+     */
+    classification_source?: string;
+    /**
+     * Cleared At
+     */
+    cleared_at?: string | null;
+    /**
+     * Completed At
+     */
+    completed_at?: string | null;
+    /**
+     * Content Hash
+     */
+    content_hash?: string | null;
+    /**
+     * Content Type
+     */
+    content_type: string;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+    /**
+     * Detected Season
+     */
+    detected_season?: number | null;
+    /**
+     * Detected Title
+     */
+    detected_title?: string | null;
+    /**
+     * Disc Number
+     */
+    disc_number?: number;
+    /**
+     * Discdb Slug
+     */
+    discdb_slug?: string | null;
+    /**
+     * Error Message
+     */
+    error_message?: string | null;
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * State
+     */
+    state: string;
+    /**
+     * Tmdb Id
+     */
+    tmdb_id?: number | null;
+    /**
+     * Total Titles
+     */
+    total_titles?: number;
+    /**
+     * Volume Label
+     */
+    volume_label: string;
+};
+
+/**
+ * ImportBlock
+ *
+ * Why a staging path refused a new job.
+ */
+export type ImportBlock = 'in_flight' | 'already_imported';
+
+/**
+ * ImportPathRequest
+ */
+export type ImportPathRequest = {
+    /**
+     * Path
+     */
+    path: string;
+};
+
+/**
+ * ImportStartRequest
+ */
+export type ImportStartRequest = {
+    /**
+     * Destination Mode
+     */
+    destination_mode?: string;
+    /**
+     * Force Keys
+     */
+    force_keys?: Array<string>;
+    /**
+     * Path
+     */
+    path: string;
+};
+
+/**
+ * ImportStartResponse
+ */
+export type ImportStartResponse = {
+    /**
+     * Blocked
+     */
+    blocked: Array<BlockedImportUnit>;
+    /**
+     * Job Ids
+     */
+    job_ids: Array<number>;
+};
+
+/**
+ * JobDetailResponse
+ *
+ * Full job detail for history drill-down.
+ */
+export type JobDetailResponse = {
+    /**
+     * Candidates Json
+     */
+    candidates_json?: string | null;
+    /**
+     * Classification Confidence
+     */
+    classification_confidence?: number;
+    /**
+     * Classification Source
+     */
+    classification_source?: string;
+    /**
+     * Cleared At
+     */
+    cleared_at?: string | null;
+    /**
+     * Completed At
+     */
+    completed_at?: string | null;
+    /**
+     * Conflict Status
+     */
+    conflict_status?: string | null;
+    /**
+     * Content Hash
+     */
+    content_hash?: string | null;
+    /**
+     * Content Type
+     */
+    content_type: string;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+    /**
+     * Detected Season
+     */
+    detected_season?: number | null;
+    /**
+     * Detected Title
+     */
+    detected_title?: string | null;
+    /**
+     * Disc Number
+     */
+    disc_number?: number;
+    /**
+     * Discdb Disc Slug
+     */
+    discdb_disc_slug?: string | null;
+    /**
+     * Discdb Mappings
+     */
+    discdb_mappings?: Array<{
+        [key: string]: unknown;
+    }> | null;
+    /**
+     * Discdb Slug
+     */
+    discdb_slug?: string | null;
+    /**
+     * Drive Id
+     */
+    drive_id: string;
+    /**
+     * Episode Namespace
+     */
+    episode_namespace?: string;
+    /**
+     * Episode Namespace Note
+     */
+    episode_namespace_note?: string | null;
+    /**
+     * Error Message
+     */
+    error_message?: string | null;
+    /**
+     * Final Path
+     */
+    final_path?: string | null;
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Identity Prompt Json
+     */
+    identity_prompt_json?: string | null;
+    /**
+     * Is Ambiguous Movie
+     */
+    is_ambiguous_movie?: boolean;
+    /**
+     * Review Reason
+     */
+    review_reason?: string | null;
+    /**
+     * Staging Path
+     */
+    staging_path?: string | null;
+    /**
+     * State
+     */
+    state: string;
+    /**
+     * Subtitle Status
+     */
+    subtitle_status?: string | null;
+    /**
+     * Subtitles Downloaded
+     */
+    subtitles_downloaded?: number;
+    /**
+     * Subtitles Failed
+     */
+    subtitles_failed?: number;
+    /**
+     * Subtitles Total
+     */
+    subtitles_total?: number;
+    /**
+     * Titles
+     */
+    titles?: Array<TitleResponse>;
+    /**
+     * Tmdb Degraded Reason
+     */
+    tmdb_degraded_reason?: string | null;
+    /**
+     * Tmdb Id
+     */
+    tmdb_id?: number | null;
+    /**
+     * Tmdb Name
+     */
+    tmdb_name?: string | null;
+    /**
+     * Tmdb Year
+     */
+    tmdb_year?: number | null;
+    /**
+     * Tvdb Divergence Json
+     */
+    tvdb_divergence_json?: string | null;
+    /**
+     * Volume Label
+     */
+    volume_label: string;
 };
 
 /**
@@ -163,6 +1693,234 @@ export type JobResponse = {
 };
 
 /**
+ * JobState
+ *
+ * States in the disc processing lifecycle.
+ */
+export type JobState = 'idle' | 'identifying' | 'backing_up' | 'review_needed' | 'ripping' | 'matching' | 'organizing' | 'completed' | 'failed';
+
+/**
+ * LocalModelsResponse
+ *
+ * Model ids available on a local AI server.
+ *
+ * Never signals failure with a status code: an unreachable server is the
+ * NORMAL case while a user is still setting things up, and a 5xx would make
+ * the wizard render an error banner instead of quietly falling back to a
+ * free-text model field.
+ */
+export type LocalModelsResponse = {
+    /**
+     * Error
+     */
+    error?: string | null;
+    /**
+     * Models
+     */
+    models?: Array<string>;
+};
+
+/**
+ * ManualSubtitleCommitFileIn
+ */
+export type ManualSubtitleCommitFileIn = {
+    /**
+     * Content
+     */
+    content: string;
+    /**
+     * Episode
+     */
+    episode: number;
+    /**
+     * Filename
+     */
+    filename: string;
+    /**
+     * Season
+     */
+    season: number;
+};
+
+/**
+ * ManualSubtitleCommitOutcome
+ */
+export type ManualSubtitleCommitOutcome = {
+    /**
+     * Episode
+     */
+    episode: number;
+    /**
+     * Filename
+     */
+    filename: string;
+    /**
+     * Reason
+     */
+    reason?: string | null;
+    /**
+     * Season
+     */
+    season: number;
+    /**
+     * Status
+     */
+    status: 'imported' | 'skipped' | 'error';
+};
+
+/**
+ * ManualSubtitleCommitRequest
+ */
+export type ManualSubtitleCommitRequest = {
+    /**
+     * Files
+     */
+    files: Array<ManualSubtitleCommitFileIn>;
+};
+
+/**
+ * ManualSubtitleCommitResponse
+ */
+export type ManualSubtitleCommitResponse = {
+    /**
+     * Outcomes
+     */
+    outcomes: Array<ManualSubtitleCommitOutcome>;
+};
+
+/**
+ * ManualSubtitleFileIn
+ *
+ * One file in a manual-subtitle preview request, as read client-side.
+ */
+export type ManualSubtitleFileIn = {
+    /**
+     * Content
+     */
+    content: string;
+    /**
+     * Filename
+     */
+    filename: string;
+};
+
+/**
+ * ManualSubtitlePreviewRequest
+ */
+export type ManualSubtitlePreviewRequest = {
+    /**
+     * Files
+     */
+    files: Array<ManualSubtitleFileIn>;
+};
+
+/**
+ * ManualSubtitlePreviewResponse
+ */
+export type ManualSubtitlePreviewResponse = {
+    /**
+     * Results
+     */
+    results: Array<ManualSubtitlePreviewResult>;
+};
+
+/**
+ * ManualSubtitlePreviewResult
+ */
+export type ManualSubtitlePreviewResult = {
+    /**
+     * Episode
+     */
+    episode?: number | null;
+    /**
+     * Filename
+     */
+    filename: string;
+    /**
+     * Season
+     */
+    season?: number | null;
+    /**
+     * Status
+     */
+    status: 'ready' | 'already_covered' | 'unparseable' | 'invalid_content' | 'duplicate';
+    /**
+     * Warning
+     */
+    warning?: string | null;
+};
+
+/**
+ * MatchRequest
+ */
+export type MatchRequest = {
+    /**
+     * Season
+     */
+    season: number;
+    /**
+     * Show Name
+     */
+    show_name: string;
+    /**
+     * Video Path
+     */
+    video_path: string;
+};
+
+/**
+ * NetworkInfoResponse
+ *
+ * Network reachability info for the dashboard's LAN access panel.
+ */
+export type NetworkInfoResponse = {
+    /**
+     * Active Lan Bound
+     */
+    active_lan_bound: boolean;
+    /**
+     * Lan Access Enabled
+     */
+    lan_access_enabled: boolean;
+    /**
+     * Lan Ip
+     */
+    lan_ip: string | null;
+    /**
+     * Lan Url
+     */
+    lan_url: string | null;
+    /**
+     * Port
+     */
+    port: number;
+};
+
+/**
+ * OpenSubtitlesValidationRequest
+ *
+ * Request model for the OpenSubtitles credential test (#723).
+ *
+ * Every field is optional and blank means "use the saved value", field by
+ * field, so a user can retest after changing only the password without
+ * retyping the key. Secrets are accepted but never returned or logged.
+ */
+export type OpenSubtitlesValidationRequest = {
+    /**
+     * Api Key
+     */
+    api_key?: string | null;
+    /**
+     * Password
+     */
+    password?: string | null;
+    /**
+     * Username
+     */
+    username?: string | null;
+};
+
+/**
  * OrderingOption
  *
  * One selectable output ordering for a show (#200).
@@ -190,6 +1948,50 @@ export type OrderingOption = {
      * Tmdb Type
      */
     tmdb_type: number;
+};
+
+/**
+ * PathCheckResponse
+ *
+ * Whether a configured folder will actually work, and why not if it won't.
+ */
+export type PathCheckResponse = {
+    /**
+     * Exists
+     */
+    exists: boolean;
+    /**
+     * Free Bytes
+     */
+    free_bytes?: number | null;
+    /**
+     * Is Network
+     */
+    is_network: boolean;
+    /**
+     * Normalized
+     */
+    normalized: string;
+    /**
+     * Ok
+     */
+    ok: boolean;
+    /**
+     * Reason
+     */
+    reason?: string | null;
+    /**
+     * Unreachable
+     */
+    unreachable?: boolean;
+    /**
+     * Will Create
+     */
+    will_create?: boolean;
+    /**
+     * Writable
+     */
+    writable: boolean;
 };
 
 /**
@@ -224,6 +2026,106 @@ export type PriorRipResponse = {
      * Outcome
      */
     outcome: string;
+};
+
+/**
+ * ReIdentifyRequest
+ *
+ * Request model for re-identifying a disc with corrected metadata.
+ */
+export type ReIdentifyRequest = {
+    /**
+     * All Seasons
+     */
+    all_seasons?: boolean;
+    /**
+     * Content Type
+     */
+    content_type: string;
+    /**
+     * Season
+     */
+    season?: number | null;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Tmdb Id
+     */
+    tmdb_id?: number | null;
+};
+
+/**
+ * ReassignRequest
+ *
+ * Request model for manual episode reassignment.
+ */
+export type ReassignRequest = {
+    /**
+     * Edition
+     */
+    edition?: string | null;
+    /**
+     * Episode Code
+     */
+    episode_code: string;
+    /**
+     * Source
+     */
+    source?: string;
+};
+
+/**
+ * ReleaseGroupAssignRequest
+ *
+ * Request model for assigning a job to a release group.
+ */
+export type ReleaseGroupAssignRequest = {
+    /**
+     * Release Group Id
+     */
+    release_group_id?: string | null;
+};
+
+/**
+ * ReleaseGroupRequest
+ *
+ * Request model for creating a release group.
+ */
+export type ReleaseGroupRequest = {
+    /**
+     * Job Ids
+     */
+    job_ids: Array<number>;
+};
+
+/**
+ * RematchConflictRequest
+ *
+ * Request model for re-matching all titles claiming one episode.
+ */
+export type RematchConflictRequest = {
+    /**
+     * Episode Code
+     */
+    episode_code: string;
+};
+
+/**
+ * RematchRequest
+ *
+ * Request model for re-matching titles.
+ */
+export type RematchRequest = {
+    /**
+     * Deep
+     */
+    deep?: boolean;
+    /**
+     * Source Preference
+     */
+    source_preference?: 'discdb' | 'engram' | null;
 };
 
 /**
@@ -601,6 +2503,214 @@ export type SeasonRosterResponse = {
 };
 
 /**
+ * SetNameRequest
+ *
+ * Request model for setting a user-provided name on an unlabeled disc.
+ */
+export type SetNameRequest = {
+    /**
+     * All Seasons
+     */
+    all_seasons?: boolean;
+    /**
+     * Content Type
+     */
+    content_type: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Season
+     */
+    season?: number | null;
+};
+
+/**
+ * ShowOrderingRequest
+ *
+ * Set a show's output ordering preference (#200).
+ */
+export type ShowOrderingRequest = {
+    /**
+     * Ordering
+     */
+    ordering: string;
+};
+
+/**
+ * SimulateDiscRequest
+ *
+ * Request model for simulating a disc insertion.
+ */
+export type SimulateDiscRequest = {
+    /**
+     * Content Type
+     */
+    content_type?: string;
+    /**
+     * Detected Season
+     */
+    detected_season?: number | null;
+    /**
+     * Detected Title
+     */
+    detected_title?: string | null;
+    /**
+     * Drive Id
+     */
+    drive_id?: string;
+    /**
+     * Force Review Needed
+     */
+    force_review_needed?: boolean;
+    /**
+     * Identity Pending
+     */
+    identity_pending?: string | null;
+    /**
+     * Review Reason
+     */
+    review_reason?: string | null;
+    /**
+     * Rip Speed Multiplier
+     */
+    rip_speed_multiplier?: number;
+    /**
+     * Simulate Backup
+     */
+    simulate_backup?: boolean;
+    /**
+     * Simulate Ripping
+     */
+    simulate_ripping?: boolean;
+    /**
+     * Titles
+     */
+    titles?: Array<{
+        [key: string]: unknown;
+    }> | null;
+    /**
+     * Volume Label
+     */
+    volume_label?: string;
+};
+
+/**
+ * SkipTitleRequest
+ *
+ * Request model for skipping a single stuck title.
+ */
+export type SkipTitleRequest = {
+    /**
+     * Target
+     */
+    target?: 'review' | 'fail';
+};
+
+/**
+ * SkipVersionRequest
+ */
+export type SkipVersionRequest = {
+    /**
+     * Version
+     */
+    version: string;
+};
+
+/**
+ * StagingImportRequest
+ *
+ * Request model for importing pre-ripped MKV files from a staging directory.
+ */
+export type StagingImportRequest = {
+    /**
+     * Content Type
+     */
+    content_type?: string;
+    /**
+     * Detected Season
+     */
+    detected_season?: number | null;
+    /**
+     * Detected Title
+     */
+    detected_title?: string | null;
+    /**
+     * Staging Path
+     */
+    staging_path: string;
+    /**
+     * Volume Label
+     */
+    volume_label?: string;
+};
+
+/**
+ * StatsResponse
+ *
+ * Response model for job analytics.
+ */
+export type StatsResponse = {
+    /**
+     * Avg Processing Seconds
+     */
+    avg_processing_seconds?: number | null;
+    /**
+     * Common Errors
+     */
+    common_errors?: Array<{
+        [key: string]: unknown;
+    }>;
+    /**
+     * Completed Jobs
+     */
+    completed_jobs?: number;
+    /**
+     * Daily Throughput
+     */
+    daily_throughput?: Array<number>;
+    /**
+     * Failed Jobs
+     */
+    failed_jobs?: number;
+    /**
+     * Movie Count
+     */
+    movie_count?: number;
+    /**
+     * Recent Jobs
+     */
+    recent_jobs?: Array<HistoryJobResponse>;
+    /**
+     * Total Jobs
+     */
+    total_jobs?: number;
+    /**
+     * Total Titles Ripped
+     */
+    total_titles_ripped?: number;
+    /**
+     * Tv Count
+     */
+    tv_count?: number;
+};
+
+/**
+ * SubtitleRequest
+ */
+export type SubtitleRequest = {
+    /**
+     * Season
+     */
+    season: number;
+    /**
+     * Show Name
+     */
+    show_name: string;
+};
+
+/**
  * TitleResponse
  *
  * Response model for a disc title with match results.
@@ -727,6 +2837,72 @@ export type TitleResponse = {
 };
 
 /**
+ * TmdbValidationRequest
+ *
+ * Request model for TMDB API key validation.
+ */
+export type TmdbValidationRequest = {
+    /**
+     * Api Key
+     */
+    api_key: string;
+};
+
+/**
+ * ToolDetectionResult
+ *
+ * Detection result for a single tool.
+ */
+export type ToolDetectionResult = {
+    /**
+     * Error
+     */
+    error?: string | null;
+    /**
+     * Found
+     */
+    found: boolean;
+    /**
+     * Path
+     */
+    path?: string | null;
+    /**
+     * Version
+     */
+    version?: string | null;
+};
+
+/**
+ * TranscribeRequest
+ */
+export type TranscribeRequest = {
+    /**
+     * Duration
+     */
+    duration?: number;
+    /**
+     * Start Time
+     */
+    start_time?: number | null;
+    /**
+     * Video Path
+     */
+    video_path: string;
+};
+
+/**
+ * UPCLookupRequest
+ *
+ * Request model for UPC product lookup.
+ */
+export type UpcLookupRequest = {
+    /**
+     * Upc Code
+     */
+    upc_code: string;
+};
+
+/**
  * ValidationError
  */
 export type ValidationError = {
@@ -754,6 +2930,973 @@ export type ValidationError = {
     type: string;
 };
 
+/**
+ * ValidationRequest
+ *
+ * Request model for validation endpoints.
+ */
+export type ValidationRequest = {
+    /**
+     * Path
+     */
+    path: string;
+};
+
+/**
+ * ValidationResponse
+ *
+ * Response model for validation endpoints.
+ */
+export type ValidationResponse = {
+    /**
+     * Error
+     */
+    error?: string | null;
+    /**
+     * Path
+     */
+    path?: string | null;
+    /**
+     * Valid
+     */
+    valid: boolean;
+    /**
+     * Version
+     */
+    version?: string | null;
+};
+
+export type RootGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/';
+};
+
+export type RootGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ListLocalModelsApiAiLocalModelsGetData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Provider
+         */
+        provider: string;
+        /**
+         * Base Url
+         */
+        base_url?: string;
+    };
+    url: '/api/ai/local-models';
+};
+
+export type ListLocalModelsApiAiLocalModelsGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListLocalModelsApiAiLocalModelsGetError = ListLocalModelsApiAiLocalModelsGetErrors[keyof ListLocalModelsApiAiLocalModelsGetErrors];
+
+export type ListLocalModelsApiAiLocalModelsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: LocalModelsResponse;
+};
+
+export type ListLocalModelsApiAiLocalModelsGetResponse = ListLocalModelsApiAiLocalModelsGetResponses[keyof ListLocalModelsApiAiLocalModelsGetResponses];
+
+export type GetAsrStatusApiAsrStatusGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/asr-status';
+};
+
+export type GetAsrStatusApiAsrStatusGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type DisableGpuAccelerationApiAsrGpuDisablePostData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/asr/gpu/disable';
+};
+
+export type DisableGpuAccelerationApiAsrGpuDisablePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type EnableGpuAccelerationApiAsrGpuEnablePostData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/asr/gpu/enable';
+};
+
+export type EnableGpuAccelerationApiAsrGpuEnablePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetConfigApiConfigGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/config';
+};
+
+export type GetConfigApiConfigGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConfigResponse;
+};
+
+export type GetConfigApiConfigGetResponse = GetConfigApiConfigGetResponses[keyof GetConfigApiConfigGetResponses];
+
+export type UpdateConfigApiConfigPutData = {
+    body: ConfigUpdate;
+    path?: never;
+    query?: never;
+    url: '/api/config';
+};
+
+export type UpdateConfigApiConfigPutErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateConfigApiConfigPutError = UpdateConfigApiConfigPutErrors[keyof UpdateConfigApiConfigPutErrors];
+
+export type UpdateConfigApiConfigPutResponses = {
+    /**
+     * Response Update Config Api Config Put
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type UpdateConfigApiConfigPutResponse = UpdateConfigApiConfigPutResponses[keyof UpdateConfigApiConfigPutResponses];
+
+export type ExportSettingsApiConfigExportGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Include Secrets
+         */
+        include_secrets?: boolean;
+    };
+    url: '/api/config/export';
+};
+
+export type ExportSettingsApiConfigExportGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ExportSettingsApiConfigExportGetError = ExportSettingsApiConfigExportGetErrors[keyof ExportSettingsApiConfigExportGetErrors];
+
+export type ExportSettingsApiConfigExportGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ApplySettingsImportApiConfigImportApplyPostData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/config/import/apply';
+};
+
+export type ApplySettingsImportApiConfigImportApplyPostResponses = {
+    /**
+     * Response Apply Settings Import Api Config Import Apply Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type ApplySettingsImportApiConfigImportApplyPostResponse = ApplySettingsImportApiConfigImportApplyPostResponses[keyof ApplySettingsImportApiConfigImportApplyPostResponses];
+
+export type PreviewSettingsImportApiConfigImportPreviewPostData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/config/import/preview';
+};
+
+export type PreviewSettingsImportApiConfigImportPreviewPostResponses = {
+    /**
+     * Response Preview Settings Import Api Config Import Preview Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type PreviewSettingsImportApiConfigImportPreviewPostResponse = PreviewSettingsImportApiConfigImportPreviewPostResponses[keyof PreviewSettingsImportApiConfigImportPreviewPostResponses];
+
+export type RemoveTvdbApiKeyApiConfigTvdbApiKeyDeleteData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/config/tvdb-api-key';
+};
+
+export type RemoveTvdbApiKeyApiConfigTvdbApiKeyDeleteResponses = {
+    /**
+     * Response Remove Tvdb Api Key Api Config Tvdb Api Key Delete
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type RemoveTvdbApiKeyApiConfigTvdbApiKeyDeleteResponse = RemoveTvdbApiKeyApiConfigTvdbApiKeyDeleteResponses[keyof RemoveTvdbApiKeyApiConfigTvdbApiKeyDeleteResponses];
+
+export type ListContributionsApiContributionsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/contributions';
+};
+
+export type ListContributionsApiContributionsGetResponses = {
+    /**
+     * Response List Contributions Api Contributions Get
+     *
+     * Successful Response
+     */
+    200: Array<ContributionJobResponse>;
+};
+
+export type ListContributionsApiContributionsGetResponse = ListContributionsApiContributionsGetResponses[keyof ListContributionsApiContributionsGetResponses];
+
+export type CreateReleaseGroupApiContributionsReleaseGroupPostData = {
+    body: ReleaseGroupRequest;
+    path?: never;
+    query?: never;
+    url: '/api/contributions/release-group';
+};
+
+export type CreateReleaseGroupApiContributionsReleaseGroupPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateReleaseGroupApiContributionsReleaseGroupPostError = CreateReleaseGroupApiContributionsReleaseGroupPostErrors[keyof CreateReleaseGroupApiContributionsReleaseGroupPostErrors];
+
+export type CreateReleaseGroupApiContributionsReleaseGroupPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type SubmitReleaseGroupEndpointApiContributionsReleaseGroupReleaseGroupIdSubmitPostData = {
+    body?: never;
+    path: {
+        /**
+         * Release Group Id
+         */
+        release_group_id: string;
+    };
+    query?: never;
+    url: '/api/contributions/release-group/{release_group_id}/submit';
+};
+
+export type SubmitReleaseGroupEndpointApiContributionsReleaseGroupReleaseGroupIdSubmitPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SubmitReleaseGroupEndpointApiContributionsReleaseGroupReleaseGroupIdSubmitPostError = SubmitReleaseGroupEndpointApiContributionsReleaseGroupReleaseGroupIdSubmitPostErrors[keyof SubmitReleaseGroupEndpointApiContributionsReleaseGroupReleaseGroupIdSubmitPostErrors];
+
+export type SubmitReleaseGroupEndpointApiContributionsReleaseGroupReleaseGroupIdSubmitPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ContributionStatsApiContributionsStatsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/contributions/stats';
+};
+
+export type ContributionStatsApiContributionsStatsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ContributionStatsResponse;
+};
+
+export type ContributionStatsApiContributionsStatsGetResponse = ContributionStatsApiContributionsStatsGetResponses[keyof ContributionStatsApiContributionsStatsGetResponses];
+
+export type EnhanceContributionApiContributionsJobIdEnhancePostData = {
+    body: EnhanceRequest;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/contributions/{job_id}/enhance';
+};
+
+export type EnhanceContributionApiContributionsJobIdEnhancePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type EnhanceContributionApiContributionsJobIdEnhancePostError = EnhanceContributionApiContributionsJobIdEnhancePostErrors[keyof EnhanceContributionApiContributionsJobIdEnhancePostErrors];
+
+export type EnhanceContributionApiContributionsJobIdEnhancePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ExportContributionApiContributionsJobIdExportPostData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/contributions/{job_id}/export';
+};
+
+export type ExportContributionApiContributionsJobIdExportPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ExportContributionApiContributionsJobIdExportPostError = ExportContributionApiContributionsJobIdExportPostErrors[keyof ExportContributionApiContributionsJobIdExportPostErrors];
+
+export type ExportContributionApiContributionsJobIdExportPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type FetchCoverApiContributionsJobIdFetchCoverPostData = {
+    body: FetchCoverRequest;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/contributions/{job_id}/fetch-cover';
+};
+
+export type FetchCoverApiContributionsJobIdFetchCoverPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type FetchCoverApiContributionsJobIdFetchCoverPostError = FetchCoverApiContributionsJobIdFetchCoverPostErrors[keyof FetchCoverApiContributionsJobIdFetchCoverPostErrors];
+
+export type FetchCoverApiContributionsJobIdFetchCoverPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type AssignReleaseGroupApiContributionsJobIdReleaseGroupPutData = {
+    body: ReleaseGroupAssignRequest;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/contributions/{job_id}/release-group';
+};
+
+export type AssignReleaseGroupApiContributionsJobIdReleaseGroupPutErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AssignReleaseGroupApiContributionsJobIdReleaseGroupPutError = AssignReleaseGroupApiContributionsJobIdReleaseGroupPutErrors[keyof AssignReleaseGroupApiContributionsJobIdReleaseGroupPutErrors];
+
+export type AssignReleaseGroupApiContributionsJobIdReleaseGroupPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type SkipContributionApiContributionsJobIdSkipPostData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/contributions/{job_id}/skip';
+};
+
+export type SkipContributionApiContributionsJobIdSkipPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SkipContributionApiContributionsJobIdSkipPostError = SkipContributionApiContributionsJobIdSkipPostErrors[keyof SkipContributionApiContributionsJobIdSkipPostErrors];
+
+export type SkipContributionApiContributionsJobIdSkipPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type SubmitContributionApiContributionsJobIdSubmitPostData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/contributions/{job_id}/submit';
+};
+
+export type SubmitContributionApiContributionsJobIdSubmitPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SubmitContributionApiContributionsJobIdSubmitPostError = SubmitContributionApiContributionsJobIdSubmitPostErrors[keyof SubmitContributionApiContributionsJobIdSubmitPostErrors];
+
+export type SubmitContributionApiContributionsJobIdSubmitPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type UpcLookupApiContributionsJobIdUpcLookupPostData = {
+    body: UpcLookupRequest;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/contributions/{job_id}/upc-lookup';
+};
+
+export type UpcLookupApiContributionsJobIdUpcLookupPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpcLookupApiContributionsJobIdUpcLookupPostError = UpcLookupApiContributionsJobIdUpcLookupPostErrors[keyof UpcLookupApiContributionsJobIdUpcLookupPostErrors];
+
+export type UpcLookupApiContributionsJobIdUpcLookupPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type DebugSeedFingerprintApiDebugFingerprintSeedPostData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/debug/fingerprint/seed';
+};
+
+export type DebugSeedFingerprintApiDebugFingerprintSeedPostResponses = {
+    /**
+     * Response Debug Seed Fingerprint Api Debug Fingerprint Seed Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type DebugSeedFingerprintApiDebugFingerprintSeedPostResponse = DebugSeedFingerprintApiDebugFingerprintSeedPostResponses[keyof DebugSeedFingerprintApiDebugFingerprintSeedPostResponses];
+
+export type DebugDrainUploaderApiDebugUploaderDrainPostData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/debug/uploader/drain';
+};
+
+export type DebugDrainUploaderApiDebugUploaderDrainPostResponses = {
+    /**
+     * Response Debug Drain Uploader Api Debug Uploader Drain Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type DebugDrainUploaderApiDebugUploaderDrainPostResponse = DebugDrainUploaderApiDebugUploaderDrainPostResponses[keyof DebugDrainUploaderApiDebugUploaderDrainPostResponses];
+
+export type DetectToolsApiDetectToolsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/detect-tools';
+};
+
+export type DetectToolsApiDetectToolsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: DetectToolsResponse;
+};
+
+export type DetectToolsApiDetectToolsGetResponse = DetectToolsApiDetectToolsGetResponses[keyof DetectToolsApiDetectToolsGetResponses];
+
+export type GetRecentLogsApiDiagnosticsLogsGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Lines
+         */
+        lines?: number;
+    };
+    url: '/api/diagnostics/logs';
+};
+
+export type GetRecentLogsApiDiagnosticsLogsGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetRecentLogsApiDiagnosticsLogsGetError = GetRecentLogsApiDiagnosticsLogsGetErrors[keyof GetRecentLogsApiDiagnosticsLogsGetErrors];
+
+export type GetRecentLogsApiDiagnosticsLogsGetResponses = {
+    /**
+     * Response Get Recent Logs Api Diagnostics Logs Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type GetRecentLogsApiDiagnosticsLogsGetResponse = GetRecentLogsApiDiagnosticsLogsGetResponses[keyof GetRecentLogsApiDiagnosticsLogsGetResponses];
+
+export type GenerateBugReportApiDiagnosticsReportGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Job Id
+         */
+        job_id?: number | null;
+    };
+    url: '/api/diagnostics/report';
+};
+
+export type GenerateBugReportApiDiagnosticsReportGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GenerateBugReportApiDiagnosticsReportGetError = GenerateBugReportApiDiagnosticsReportGetErrors[keyof GenerateBugReportApiDiagnosticsReportGetErrors];
+
+export type GenerateBugReportApiDiagnosticsReportGetResponses = {
+    /**
+     * Response Generate Bug Report Api Diagnostics Report Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type GenerateBugReportApiDiagnosticsReportGetResponse = GenerateBugReportApiDiagnosticsReportGetResponses[keyof GenerateBugReportApiDiagnosticsReportGetResponses];
+
+export type DownloadBugReportBundleApiDiagnosticsReportJobIdBundleGetData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/diagnostics/report/{job_id}/bundle';
+};
+
+export type DownloadBugReportBundleApiDiagnosticsReportJobIdBundleGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DownloadBugReportBundleApiDiagnosticsReportJobIdBundleGetError = DownloadBugReportBundleApiDiagnosticsReportJobIdBundleGetErrors[keyof DownloadBugReportBundleApiDiagnosticsReportJobIdBundleGetErrors];
+
+export type DownloadBugReportBundleApiDiagnosticsReportJobIdBundleGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ListDrivesApiDrivesGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/drives';
+};
+
+export type ListDrivesApiDrivesGetResponses = {
+    /**
+     * Response List Drives Api Drives Get
+     *
+     * Successful Response
+     */
+    200: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type ListDrivesApiDrivesGetResponse = ListDrivesApiDrivesGetResponses[keyof ListDrivesApiDrivesGetResponses];
+
+export type BootstrapAcceptApiFingerprintBootstrapAcceptPostData = {
+    body: BootstrapAcceptRequest;
+    path?: never;
+    query?: never;
+    url: '/api/fingerprint/bootstrap/accept';
+};
+
+export type BootstrapAcceptApiFingerprintBootstrapAcceptPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type BootstrapAcceptApiFingerprintBootstrapAcceptPostError = BootstrapAcceptApiFingerprintBootstrapAcceptPostErrors[keyof BootstrapAcceptApiFingerprintBootstrapAcceptPostErrors];
+
+export type BootstrapAcceptApiFingerprintBootstrapAcceptPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: BootstrapAcceptResponse;
+};
+
+export type BootstrapAcceptApiFingerprintBootstrapAcceptPostResponse = BootstrapAcceptApiFingerprintBootstrapAcceptPostResponses[keyof BootstrapAcceptApiFingerprintBootstrapAcceptPostResponses];
+
+export type BootstrapScanApiFingerprintBootstrapScanPostData = {
+    body: BootstrapScanRequest;
+    path?: never;
+    query?: never;
+    url: '/api/fingerprint/bootstrap/scan';
+};
+
+export type BootstrapScanApiFingerprintBootstrapScanPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type BootstrapScanApiFingerprintBootstrapScanPostError = BootstrapScanApiFingerprintBootstrapScanPostErrors[keyof BootstrapScanApiFingerprintBootstrapScanPostErrors];
+
+export type BootstrapScanApiFingerprintBootstrapScanPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: BootstrapScanResponse;
+};
+
+export type BootstrapScanApiFingerprintBootstrapScanPostResponse = BootstrapScanApiFingerprintBootstrapScanPostResponses[keyof BootstrapScanApiFingerprintBootstrapScanPostResponses];
+
+export type ListFingerprintContributionsApiFingerprintContributionsGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Include Log
+         */
+        include_log?: boolean;
+    };
+    url: '/api/fingerprint/contributions';
+};
+
+export type ListFingerprintContributionsApiFingerprintContributionsGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListFingerprintContributionsApiFingerprintContributionsGetError = ListFingerprintContributionsApiFingerprintContributionsGetErrors[keyof ListFingerprintContributionsApiFingerprintContributionsGetErrors];
+
+export type ListFingerprintContributionsApiFingerprintContributionsGetResponses = {
+    /**
+     * Response List Fingerprint Contributions Api Fingerprint Contributions Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type ListFingerprintContributionsApiFingerprintContributionsGetResponse = ListFingerprintContributionsApiFingerprintContributionsGetResponses[keyof ListFingerprintContributionsApiFingerprintContributionsGetResponses];
+
+export type RotateContributionPseudonymApiFingerprintContributionsRotatePseudonymPostData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/fingerprint/contributions/rotate-pseudonym';
+};
+
+export type RotateContributionPseudonymApiFingerprintContributionsRotatePseudonymPostResponses = {
+    /**
+     * Response Rotate Contribution Pseudonym Api Fingerprint Contributions Rotate Pseudonym Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type RotateContributionPseudonymApiFingerprintContributionsRotatePseudonymPostResponse = RotateContributionPseudonymApiFingerprintContributionsRotatePseudonymPostResponses[keyof RotateContributionPseudonymApiFingerprintContributionsRotatePseudonymPostResponses];
+
+export type ForgetFingerprintContributionApiFingerprintContributionsContribIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Contrib Id
+         */
+        contrib_id: number;
+    };
+    query?: {
+        /**
+         * Force
+         */
+        force?: boolean;
+    };
+    url: '/api/fingerprint/contributions/{contrib_id}';
+};
+
+export type ForgetFingerprintContributionApiFingerprintContributionsContribIdDeleteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ForgetFingerprintContributionApiFingerprintContributionsContribIdDeleteError = ForgetFingerprintContributionApiFingerprintContributionsContribIdDeleteErrors[keyof ForgetFingerprintContributionApiFingerprintContributionsContribIdDeleteErrors];
+
+export type ForgetFingerprintContributionApiFingerprintContributionsContribIdDeleteResponses = {
+    /**
+     * Response Forget Fingerprint Contribution Api Fingerprint Contributions  Contrib Id  Delete
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type ForgetFingerprintContributionApiFingerprintContributionsContribIdDeleteResponse = ForgetFingerprintContributionApiFingerprintContributionsContribIdDeleteResponses[keyof ForgetFingerprintContributionApiFingerprintContributionsContribIdDeleteResponses];
+
+export type ForgetFingerprintOnServerApiFingerprintForgetPostData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/fingerprint/forget';
+};
+
+export type ForgetFingerprintOnServerApiFingerprintForgetPostResponses = {
+    /**
+     * Response Forget Fingerprint On Server Api Fingerprint Forget Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type ForgetFingerprintOnServerApiFingerprintForgetPostResponse = ForgetFingerprintOnServerApiFingerprintForgetPostResponses[keyof ForgetFingerprintOnServerApiFingerprintForgetPostResponses];
+
+export type ImportBrowseApiImportBrowseGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Path
+         */
+        path?: string;
+    };
+    url: '/api/import/browse';
+};
+
+export type ImportBrowseApiImportBrowseGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ImportBrowseApiImportBrowseGetError = ImportBrowseApiImportBrowseGetErrors[keyof ImportBrowseApiImportBrowseGetErrors];
+
+export type ImportBrowseApiImportBrowseGetResponses = {
+    /**
+     * Response Import Browse Api Import Browse Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type ImportBrowseApiImportBrowseGetResponse = ImportBrowseApiImportBrowseGetResponses[keyof ImportBrowseApiImportBrowseGetResponses];
+
+export type ImportPreviewApiImportPreviewPostData = {
+    body: ImportPathRequest;
+    path?: never;
+    query?: never;
+    url: '/api/import/preview';
+};
+
+export type ImportPreviewApiImportPreviewPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ImportPreviewApiImportPreviewPostError = ImportPreviewApiImportPreviewPostErrors[keyof ImportPreviewApiImportPreviewPostErrors];
+
+export type ImportPreviewApiImportPreviewPostResponses = {
+    /**
+     * Response Import Preview Api Import Preview Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type ImportPreviewApiImportPreviewPostResponse = ImportPreviewApiImportPreviewPostResponses[keyof ImportPreviewApiImportPreviewPostResponses];
+
+export type ImportStartApiImportStartPostData = {
+    body: ImportStartRequest;
+    path?: never;
+    query?: never;
+    url: '/api/import/start';
+};
+
+export type ImportStartApiImportStartPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ImportStartApiImportStartPostError = ImportStartApiImportStartPostErrors[keyof ImportStartApiImportStartPostErrors];
+
+export type ImportStartApiImportStartPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ImportStartResponse;
+};
+
+export type ImportStartApiImportStartPostResponse = ImportStartApiImportStartPostResponses[keyof ImportStartApiImportStartPostResponses];
+
 export type ListJobsApiJobsGetData = {
     body?: never;
     path?: never;
@@ -771,6 +3914,154 @@ export type ListJobsApiJobsGetResponses = {
 };
 
 export type ListJobsApiJobsGetResponse = ListJobsApiJobsGetResponses[keyof ListJobsApiJobsGetResponses];
+
+export type ClearCompletedJobsApiJobsCompletedDeleteData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/jobs/completed';
+};
+
+export type ClearCompletedJobsApiJobsCompletedDeleteResponses = {
+    /**
+     * Response Clear Completed Jobs Api Jobs Completed Delete
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type ClearCompletedJobsApiJobsCompletedDeleteResponse = ClearCompletedJobsApiJobsCompletedDeleteResponses[keyof ClearCompletedJobsApiJobsCompletedDeleteResponses];
+
+export type GetJobHistoryApiJobsHistoryGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page
+         */
+        page?: number;
+        /**
+         * Per Page
+         */
+        per_page?: number;
+        /**
+         * Content Type
+         */
+        content_type?: string | null;
+        /**
+         * State
+         */
+        state?: JobState | null;
+        /**
+         * Include All States
+         */
+        include_all_states?: boolean;
+        /**
+         * Q
+         */
+        q?: string | null;
+    };
+    url: '/api/jobs/history';
+};
+
+export type GetJobHistoryApiJobsHistoryGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetJobHistoryApiJobsHistoryGetError = GetJobHistoryApiJobsHistoryGetErrors[keyof GetJobHistoryApiJobsHistoryGetErrors];
+
+export type GetJobHistoryApiJobsHistoryGetResponses = {
+    /**
+     * Response Get Job History Api Jobs History Get
+     *
+     * Successful Response
+     */
+    200: Array<HistoryJobResponse>;
+};
+
+export type GetJobHistoryApiJobsHistoryGetResponse = GetJobHistoryApiJobsHistoryGetResponses[keyof GetJobHistoryApiJobsHistoryGetResponses];
+
+export type GetJobStatsApiJobsStatsGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Content Type
+         */
+        content_type?: string | null;
+        /**
+         * State
+         */
+        state?: JobState | null;
+        /**
+         * Include All States
+         */
+        include_all_states?: boolean;
+        /**
+         * Q
+         */
+        q?: string | null;
+    };
+    url: '/api/jobs/stats';
+};
+
+export type GetJobStatsApiJobsStatsGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetJobStatsApiJobsStatsGetError = GetJobStatsApiJobsStatsGetErrors[keyof GetJobStatsApiJobsStatsGetErrors];
+
+export type GetJobStatsApiJobsStatsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: StatsResponse;
+};
+
+export type GetJobStatsApiJobsStatsGetResponse = GetJobStatsApiJobsStatsGetResponses[keyof GetJobStatsApiJobsStatsGetResponses];
+
+export type DeleteJobApiJobsJobIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}';
+};
+
+export type DeleteJobApiJobsJobIdDeleteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteJobApiJobsJobIdDeleteError = DeleteJobApiJobsJobIdDeleteErrors[keyof DeleteJobApiJobsJobIdDeleteErrors];
+
+export type DeleteJobApiJobsJobIdDeleteResponses = {
+    /**
+     * Response Delete Job Api Jobs  Job Id  Delete
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type DeleteJobApiJobsJobIdDeleteResponse = DeleteJobApiJobsJobIdDeleteResponses[keyof DeleteJobApiJobsJobIdDeleteResponses];
 
 export type GetJobApiJobsJobIdGetData = {
     body?: never;
@@ -802,6 +4093,268 @@ export type GetJobApiJobsJobIdGetResponses = {
 
 export type GetJobApiJobsJobIdGetResponse = GetJobApiJobsJobIdGetResponses[keyof GetJobApiJobsJobIdGetResponses];
 
+export type AdvanceJobApiJobsJobIdAdvancePostData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/advance';
+};
+
+export type AdvanceJobApiJobsJobIdAdvancePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdvanceJobApiJobsJobIdAdvancePostError = AdvanceJobApiJobsJobIdAdvancePostErrors[keyof AdvanceJobApiJobsJobIdAdvancePostErrors];
+
+export type AdvanceJobApiJobsJobIdAdvancePostResponses = {
+    /**
+     * Response Advance Job Api Jobs  Job Id  Advance Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type AdvanceJobApiJobsJobIdAdvancePostResponse = AdvanceJobApiJobsJobIdAdvancePostResponses[keyof AdvanceJobApiJobsJobIdAdvancePostResponses];
+
+export type CancelJobApiJobsJobIdCancelPostData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/cancel';
+};
+
+export type CancelJobApiJobsJobIdCancelPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CancelJobApiJobsJobIdCancelPostError = CancelJobApiJobsJobIdCancelPostErrors[keyof CancelJobApiJobsJobIdCancelPostErrors];
+
+export type CancelJobApiJobsJobIdCancelPostResponses = {
+    /**
+     * Response Cancel Job Api Jobs  Job Id  Cancel Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type CancelJobApiJobsJobIdCancelPostResponse = CancelJobApiJobsJobIdCancelPostResponses[keyof CancelJobApiJobsJobIdCancelPostResponses];
+
+export type GetJobDetailApiJobsJobIdDetailGetData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/detail';
+};
+
+export type GetJobDetailApiJobsJobIdDetailGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetJobDetailApiJobsJobIdDetailGetError = GetJobDetailApiJobsJobIdDetailGetErrors[keyof GetJobDetailApiJobsJobIdDetailGetErrors];
+
+export type GetJobDetailApiJobsJobIdDetailGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: JobDetailResponse;
+};
+
+export type GetJobDetailApiJobsJobIdDetailGetResponse = GetJobDetailApiJobsJobIdDetailGetResponses[keyof GetJobDetailApiJobsJobIdDetailGetResponses];
+
+export type SetDiscEpisodesApiJobsJobIdDiscEpisodesPutData = {
+    body: DiscEpisodesRequest;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/disc-episodes';
+};
+
+export type SetDiscEpisodesApiJobsJobIdDiscEpisodesPutErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SetDiscEpisodesApiJobsJobIdDiscEpisodesPutError = SetDiscEpisodesApiJobsJobIdDiscEpisodesPutErrors[keyof SetDiscEpisodesApiJobsJobIdDiscEpisodesPutErrors];
+
+export type SetDiscEpisodesApiJobsJobIdDiscEpisodesPutResponses = {
+    /**
+     * Response Set Disc Episodes Api Jobs  Job Id  Disc Episodes Put
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type SetDiscEpisodesApiJobsJobIdDiscEpisodesPutResponse = SetDiscEpisodesApiJobsJobIdDiscEpisodesPutResponses[keyof SetDiscEpisodesApiJobsJobIdDiscEpisodesPutResponses];
+
+export type EjectJobDiscApiJobsJobIdEjectPostData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/eject';
+};
+
+export type EjectJobDiscApiJobsJobIdEjectPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type EjectJobDiscApiJobsJobIdEjectPostError = EjectJobDiscApiJobsJobIdEjectPostErrors[keyof EjectJobDiscApiJobsJobIdEjectPostErrors];
+
+export type EjectJobDiscApiJobsJobIdEjectPostResponses = {
+    /**
+     * Response Eject Job Disc Api Jobs  Job Id  Eject Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type EjectJobDiscApiJobsJobIdEjectPostResponse = EjectJobDiscApiJobsJobIdEjectPostResponses[keyof EjectJobDiscApiJobsJobIdEjectPostResponses];
+
+export type SetJobEpisodeNamespaceApiJobsJobIdEpisodeNamespacePostData = {
+    body: EpisodeNamespaceRequest;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/episode-namespace';
+};
+
+export type SetJobEpisodeNamespaceApiJobsJobIdEpisodeNamespacePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SetJobEpisodeNamespaceApiJobsJobIdEpisodeNamespacePostError = SetJobEpisodeNamespaceApiJobsJobIdEpisodeNamespacePostErrors[keyof SetJobEpisodeNamespaceApiJobsJobIdEpisodeNamespacePostErrors];
+
+export type SetJobEpisodeNamespaceApiJobsJobIdEpisodeNamespacePostResponses = {
+    /**
+     * Response Set Job Episode Namespace Api Jobs  Job Id  Episode Namespace Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type SetJobEpisodeNamespaceApiJobsJobIdEpisodeNamespacePostResponse = SetJobEpisodeNamespaceApiJobsJobIdEpisodeNamespacePostResponses[keyof SetJobEpisodeNamespaceApiJobsJobIdEpisodeNamespacePostResponses];
+
+export type FlagDiscdbApiJobsJobIdFlagDiscdbPostData = {
+    body: FlagDiscDbRequest;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/flag-discdb';
+};
+
+export type FlagDiscdbApiJobsJobIdFlagDiscdbPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type FlagDiscdbApiJobsJobIdFlagDiscdbPostError = FlagDiscdbApiJobsJobIdFlagDiscdbPostErrors[keyof FlagDiscdbApiJobsJobIdFlagDiscdbPostErrors];
+
+export type FlagDiscdbApiJobsJobIdFlagDiscdbPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type OpenJobStagingApiJobsJobIdOpenStagingPostData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/open-staging';
+};
+
+export type OpenJobStagingApiJobsJobIdOpenStagingPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type OpenJobStagingApiJobsJobIdOpenStagingPostError = OpenJobStagingApiJobsJobIdOpenStagingPostErrors[keyof OpenJobStagingApiJobsJobIdOpenStagingPostErrors];
+
+export type OpenJobStagingApiJobsJobIdOpenStagingPostResponses = {
+    /**
+     * Response Open Job Staging Api Jobs  Job Id  Open Staging Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type OpenJobStagingApiJobsJobIdOpenStagingPostResponse = OpenJobStagingApiJobsJobIdOpenStagingPostResponses[keyof OpenJobStagingApiJobsJobIdOpenStagingPostResponses];
+
 export type GetJobPosterApiJobsJobIdPosterGetData = {
     body?: never;
     path: {
@@ -831,6 +4384,232 @@ export type GetJobPosterApiJobsJobIdPosterGetResponses = {
 };
 
 export type GetJobPosterApiJobsJobIdPosterGetResponse = GetJobPosterApiJobsJobIdPosterGetResponses[keyof GetJobPosterApiJobsJobIdPosterGetResponses];
+
+export type ProcessMatchedTitlesApiJobsJobIdProcessMatchedPostData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/process-matched';
+};
+
+export type ProcessMatchedTitlesApiJobsJobIdProcessMatchedPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ProcessMatchedTitlesApiJobsJobIdProcessMatchedPostError = ProcessMatchedTitlesApiJobsJobIdProcessMatchedPostErrors[keyof ProcessMatchedTitlesApiJobsJobIdProcessMatchedPostErrors];
+
+export type ProcessMatchedTitlesApiJobsJobIdProcessMatchedPostResponses = {
+    /**
+     * Response Process Matched Titles Api Jobs  Job Id  Process Matched Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type ProcessMatchedTitlesApiJobsJobIdProcessMatchedPostResponse = ProcessMatchedTitlesApiJobsJobIdProcessMatchedPostResponses[keyof ProcessMatchedTitlesApiJobsJobIdProcessMatchedPostResponses];
+
+export type ReIdentifyJobApiJobsJobIdReIdentifyPostData = {
+    body: ReIdentifyRequest;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/re-identify';
+};
+
+export type ReIdentifyJobApiJobsJobIdReIdentifyPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ReIdentifyJobApiJobsJobIdReIdentifyPostError = ReIdentifyJobApiJobsJobIdReIdentifyPostErrors[keyof ReIdentifyJobApiJobsJobIdReIdentifyPostErrors];
+
+export type ReIdentifyJobApiJobsJobIdReIdentifyPostResponses = {
+    /**
+     * Response Re Identify Job Api Jobs  Job Id  Re Identify Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type ReIdentifyJobApiJobsJobIdReIdentifyPostResponse = ReIdentifyJobApiJobsJobIdReIdentifyPostResponses[keyof ReIdentifyJobApiJobsJobIdReIdentifyPostResponses];
+
+export type GetJobRecoveryApiJobsJobIdRecoveryGetData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/recovery';
+};
+
+export type GetJobRecoveryApiJobsJobIdRecoveryGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetJobRecoveryApiJobsJobIdRecoveryGetError = GetJobRecoveryApiJobsJobIdRecoveryGetErrors[keyof GetJobRecoveryApiJobsJobIdRecoveryGetErrors];
+
+export type GetJobRecoveryApiJobsJobIdRecoveryGetResponses = {
+    /**
+     * Response Get Job Recovery Api Jobs  Job Id  Recovery Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type GetJobRecoveryApiJobsJobIdRecoveryGetResponse = GetJobRecoveryApiJobsJobIdRecoveryGetResponses[keyof GetJobRecoveryApiJobsJobIdRecoveryGetResponses];
+
+export type RematchJobApiJobsJobIdRematchPostData = {
+    body: RematchRequest;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/rematch';
+};
+
+export type RematchJobApiJobsJobIdRematchPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RematchJobApiJobsJobIdRematchPostError = RematchJobApiJobsJobIdRematchPostErrors[keyof RematchJobApiJobsJobIdRematchPostErrors];
+
+export type RematchJobApiJobsJobIdRematchPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type RematchConflictApiJobsJobIdRematchConflictPostData = {
+    body: RematchConflictRequest;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/rematch-conflict';
+};
+
+export type RematchConflictApiJobsJobIdRematchConflictPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RematchConflictApiJobsJobIdRematchConflictPostError = RematchConflictApiJobsJobIdRematchConflictPostErrors[keyof RematchConflictApiJobsJobIdRematchConflictPostErrors];
+
+export type RematchConflictApiJobsJobIdRematchConflictPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type RetryJobFromStagingApiJobsJobIdRetryFromStagingPostData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/retry-from-staging';
+};
+
+export type RetryJobFromStagingApiJobsJobIdRetryFromStagingPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RetryJobFromStagingApiJobsJobIdRetryFromStagingPostError = RetryJobFromStagingApiJobsJobIdRetryFromStagingPostErrors[keyof RetryJobFromStagingApiJobsJobIdRetryFromStagingPostErrors];
+
+export type RetryJobFromStagingApiJobsJobIdRetryFromStagingPostResponses = {
+    /**
+     * Response Retry Job From Staging Api Jobs  Job Id  Retry From Staging Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type RetryJobFromStagingApiJobsJobIdRetryFromStagingPostResponse = RetryJobFromStagingApiJobsJobIdRetryFromStagingPostResponses[keyof RetryJobFromStagingApiJobsJobIdRetryFromStagingPostResponses];
+
+export type RetrySubtitleDownloadApiJobsJobIdRetrySubtitlesPostData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/retry-subtitles';
+};
+
+export type RetrySubtitleDownloadApiJobsJobIdRetrySubtitlesPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RetrySubtitleDownloadApiJobsJobIdRetrySubtitlesPostError = RetrySubtitleDownloadApiJobsJobIdRetrySubtitlesPostErrors[keyof RetrySubtitleDownloadApiJobsJobIdRetrySubtitlesPostErrors];
+
+export type RetrySubtitleDownloadApiJobsJobIdRetrySubtitlesPostResponses = {
+    /**
+     * Response Retry Subtitle Download Api Jobs  Job Id  Retry Subtitles Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type RetrySubtitleDownloadApiJobsJobIdRetrySubtitlesPostResponse = RetrySubtitleDownloadApiJobsJobIdRetrySubtitlesPostResponses[keyof RetrySubtitleDownloadApiJobsJobIdRetrySubtitlesPostResponses];
 
 export type SubmitReviewApiJobsJobIdReviewPostData = {
     body: ReviewRequest;
@@ -930,6 +4709,40 @@ export type SubmitReviewBatchApiJobsJobIdReviewBatchPostResponses = {
 
 export type SubmitReviewBatchApiJobsJobIdReviewBatchPostResponse = SubmitReviewBatchApiJobsJobIdReviewBatchPostResponses[keyof SubmitReviewBatchApiJobsJobIdReviewBatchPostResponses];
 
+export type FileMovieAsExtrasApiJobsJobIdReviewFileAsExtrasPostData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/review/file-as-extras';
+};
+
+export type FileMovieAsExtrasApiJobsJobIdReviewFileAsExtrasPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type FileMovieAsExtrasApiJobsJobIdReviewFileAsExtrasPostError = FileMovieAsExtrasApiJobsJobIdReviewFileAsExtrasPostErrors[keyof FileMovieAsExtrasApiJobsJobIdReviewFileAsExtrasPostErrors];
+
+export type FileMovieAsExtrasApiJobsJobIdReviewFileAsExtrasPostResponses = {
+    /**
+     * Response File Movie As Extras Api Jobs  Job Id  Review File As Extras Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type FileMovieAsExtrasApiJobsJobIdReviewFileAsExtrasPostResponse = FileMovieAsExtrasApiJobsJobIdReviewFileAsExtrasPostResponses[keyof FileMovieAsExtrasApiJobsJobIdReviewFileAsExtrasPostResponses];
+
 export type GetSeasonRosterApiJobsJobIdSeasonRosterGetData = {
     body?: never;
     path: {
@@ -967,6 +4780,40 @@ export type GetSeasonRosterApiJobsJobIdSeasonRosterGetResponses = {
 
 export type GetSeasonRosterApiJobsJobIdSeasonRosterGetResponse = GetSeasonRosterApiJobsJobIdSeasonRosterGetResponses[keyof GetSeasonRosterApiJobsJobIdSeasonRosterGetResponses];
 
+export type SetJobNameApiJobsJobIdSetNamePostData = {
+    body: SetNameRequest;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/set-name';
+};
+
+export type SetJobNameApiJobsJobIdSetNamePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SetJobNameApiJobsJobIdSetNamePostError = SetJobNameApiJobsJobIdSetNamePostErrors[keyof SetJobNameApiJobsJobIdSetNamePostErrors];
+
+export type SetJobNameApiJobsJobIdSetNamePostResponses = {
+    /**
+     * Response Set Job Name Api Jobs  Job Id  Set Name Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type SetJobNameApiJobsJobIdSetNamePostResponse = SetJobNameApiJobsJobIdSetNamePostResponses[keyof SetJobNameApiJobsJobIdSetNamePostResponses];
+
 export type StartJobApiJobsJobIdStartPostData = {
     body?: never;
     path: {
@@ -1001,6 +4848,66 @@ export type StartJobApiJobsJobIdStartPostResponses = {
 
 export type StartJobApiJobsJobIdStartPostResponse = StartJobApiJobsJobIdStartPostResponses[keyof StartJobApiJobsJobIdStartPostResponses];
 
+export type CommitManualSubtitlesApiJobsJobIdSubtitlesCommitPostData = {
+    body: ManualSubtitleCommitRequest;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/subtitles/commit';
+};
+
+export type CommitManualSubtitlesApiJobsJobIdSubtitlesCommitPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CommitManualSubtitlesApiJobsJobIdSubtitlesCommitPostError = CommitManualSubtitlesApiJobsJobIdSubtitlesCommitPostErrors[keyof CommitManualSubtitlesApiJobsJobIdSubtitlesCommitPostErrors];
+
+export type CommitManualSubtitlesApiJobsJobIdSubtitlesCommitPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ManualSubtitleCommitResponse;
+};
+
+export type CommitManualSubtitlesApiJobsJobIdSubtitlesCommitPostResponse = CommitManualSubtitlesApiJobsJobIdSubtitlesCommitPostResponses[keyof CommitManualSubtitlesApiJobsJobIdSubtitlesCommitPostResponses];
+
+export type PreviewManualSubtitlesApiJobsJobIdSubtitlesPreviewPostData = {
+    body: ManualSubtitlePreviewRequest;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/subtitles/preview';
+};
+
+export type PreviewManualSubtitlesApiJobsJobIdSubtitlesPreviewPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PreviewManualSubtitlesApiJobsJobIdSubtitlesPreviewPostError = PreviewManualSubtitlesApiJobsJobIdSubtitlesPreviewPostErrors[keyof PreviewManualSubtitlesApiJobsJobIdSubtitlesPreviewPostErrors];
+
+export type PreviewManualSubtitlesApiJobsJobIdSubtitlesPreviewPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ManualSubtitlePreviewResponse;
+};
+
+export type PreviewManualSubtitlesApiJobsJobIdSubtitlesPreviewPostResponse = PreviewManualSubtitlesApiJobsJobIdSubtitlesPreviewPostResponses[keyof PreviewManualSubtitlesApiJobsJobIdSubtitlesPreviewPostResponses];
+
 export type GetJobTitlesApiJobsJobIdTitlesGetData = {
     body?: never;
     path: {
@@ -1032,3 +4939,1560 @@ export type GetJobTitlesApiJobsJobIdTitlesGetResponses = {
 };
 
 export type GetJobTitlesApiJobsJobIdTitlesGetResponse = GetJobTitlesApiJobsJobIdTitlesGetResponses[keyof GetJobTitlesApiJobsJobIdTitlesGetResponses];
+
+export type AmendTitleApiJobsJobIdTitlesTitleIdAmendPostData = {
+    body: AmendRequest;
+    path: {
+        /**
+         * Title Id
+         */
+        title_id: number;
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/titles/{title_id}/amend';
+};
+
+export type AmendTitleApiJobsJobIdTitlesTitleIdAmendPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AmendTitleApiJobsJobIdTitlesTitleIdAmendPostError = AmendTitleApiJobsJobIdTitlesTitleIdAmendPostErrors[keyof AmendTitleApiJobsJobIdTitlesTitleIdAmendPostErrors];
+
+export type AmendTitleApiJobsJobIdTitlesTitleIdAmendPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type LlmMatchStatusApiJobsJobIdTitlesTitleIdLlmMatchGetData = {
+    body?: never;
+    path: {
+        /**
+         * Title Id
+         */
+        title_id: number;
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/titles/{title_id}/llm-match';
+};
+
+export type LlmMatchStatusApiJobsJobIdTitlesTitleIdLlmMatchGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LlmMatchStatusApiJobsJobIdTitlesTitleIdLlmMatchGetError = LlmMatchStatusApiJobsJobIdTitlesTitleIdLlmMatchGetErrors[keyof LlmMatchStatusApiJobsJobIdTitlesTitleIdLlmMatchGetErrors];
+
+export type LlmMatchStatusApiJobsJobIdTitlesTitleIdLlmMatchGetResponses = {
+    /**
+     * Response Llm Match Status Api Jobs  Job Id  Titles  Title Id  Llm Match Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type LlmMatchStatusApiJobsJobIdTitlesTitleIdLlmMatchGetResponse = LlmMatchStatusApiJobsJobIdTitlesTitleIdLlmMatchGetResponses[keyof LlmMatchStatusApiJobsJobIdTitlesTitleIdLlmMatchGetResponses];
+
+export type LlmMatchTitleApiJobsJobIdTitlesTitleIdLlmMatchPostData = {
+    body?: never;
+    path: {
+        /**
+         * Title Id
+         */
+        title_id: number;
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: {
+        /**
+         * Force
+         */
+        force?: boolean;
+        /**
+         * Background
+         */
+        background?: boolean;
+        /**
+         * Season
+         */
+        season?: number | null;
+    };
+    url: '/api/jobs/{job_id}/titles/{title_id}/llm-match';
+};
+
+export type LlmMatchTitleApiJobsJobIdTitlesTitleIdLlmMatchPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LlmMatchTitleApiJobsJobIdTitlesTitleIdLlmMatchPostError = LlmMatchTitleApiJobsJobIdTitlesTitleIdLlmMatchPostErrors[keyof LlmMatchTitleApiJobsJobIdTitlesTitleIdLlmMatchPostErrors];
+
+export type LlmMatchTitleApiJobsJobIdTitlesTitleIdLlmMatchPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type StreamTitleMediaApiJobsJobIdTitlesTitleIdMediaGetData = {
+    body?: never;
+    path: {
+        /**
+         * Title Id
+         */
+        title_id: number;
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/titles/{title_id}/media';
+};
+
+export type StreamTitleMediaApiJobsJobIdTitlesTitleIdMediaGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type StreamTitleMediaApiJobsJobIdTitlesTitleIdMediaGetError = StreamTitleMediaApiJobsJobIdTitlesTitleIdMediaGetErrors[keyof StreamTitleMediaApiJobsJobIdTitlesTitleIdMediaGetErrors];
+
+export type StreamTitleMediaApiJobsJobIdTitlesTitleIdMediaGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type TitlePlaylistApiJobsJobIdTitlesTitleIdPlaylistM3uGetData = {
+    body?: never;
+    path: {
+        /**
+         * Title Id
+         */
+        title_id: number;
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/titles/{title_id}/playlist.m3u';
+};
+
+export type TitlePlaylistApiJobsJobIdTitlesTitleIdPlaylistM3uGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type TitlePlaylistApiJobsJobIdTitlesTitleIdPlaylistM3uGetError = TitlePlaylistApiJobsJobIdTitlesTitleIdPlaylistM3uGetErrors[keyof TitlePlaylistApiJobsJobIdTitlesTitleIdPlaylistM3uGetErrors];
+
+export type TitlePlaylistApiJobsJobIdTitlesTitleIdPlaylistM3uGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ReassignEpisodeApiJobsJobIdTitlesTitleIdReassignPostData = {
+    body: ReassignRequest;
+    path: {
+        /**
+         * Title Id
+         */
+        title_id: number;
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/titles/{title_id}/reassign';
+};
+
+export type ReassignEpisodeApiJobsJobIdTitlesTitleIdReassignPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ReassignEpisodeApiJobsJobIdTitlesTitleIdReassignPostError = ReassignEpisodeApiJobsJobIdTitlesTitleIdReassignPostErrors[keyof ReassignEpisodeApiJobsJobIdTitlesTitleIdReassignPostErrors];
+
+export type ReassignEpisodeApiJobsJobIdTitlesTitleIdReassignPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type RematchTitleApiJobsJobIdTitlesTitleIdRematchPostData = {
+    body: RematchRequest;
+    path: {
+        /**
+         * Title Id
+         */
+        title_id: number;
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/titles/{title_id}/rematch';
+};
+
+export type RematchTitleApiJobsJobIdTitlesTitleIdRematchPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RematchTitleApiJobsJobIdTitlesTitleIdRematchPostError = RematchTitleApiJobsJobIdTitlesTitleIdRematchPostErrors[keyof RematchTitleApiJobsJobIdTitlesTitleIdRematchPostErrors];
+
+export type RematchTitleApiJobsJobIdTitlesTitleIdRematchPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ReripTitleApiJobsJobIdTitlesTitleIdReripPostData = {
+    body?: never;
+    path: {
+        /**
+         * Title Id
+         */
+        title_id: number;
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/titles/{title_id}/rerip';
+};
+
+export type ReripTitleApiJobsJobIdTitlesTitleIdReripPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ReripTitleApiJobsJobIdTitlesTitleIdReripPostError = ReripTitleApiJobsJobIdTitlesTitleIdReripPostErrors[keyof ReripTitleApiJobsJobIdTitlesTitleIdReripPostErrors];
+
+export type ReripTitleApiJobsJobIdTitlesTitleIdReripPostResponses = {
+    /**
+     * Response Rerip Title Api Jobs  Job Id  Titles  Title Id  Rerip Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type ReripTitleApiJobsJobIdTitlesTitleIdReripPostResponse = ReripTitleApiJobsJobIdTitlesTitleIdReripPostResponses[keyof ReripTitleApiJobsJobIdTitlesTitleIdReripPostResponses];
+
+export type SkipTitleApiJobsJobIdTitlesTitleIdSkipPostData = {
+    /**
+     * Req
+     */
+    body?: SkipTitleRequest | null;
+    path: {
+        /**
+         * Title Id
+         */
+        title_id: number;
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/titles/{title_id}/skip';
+};
+
+export type SkipTitleApiJobsJobIdTitlesTitleIdSkipPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SkipTitleApiJobsJobIdTitlesTitleIdSkipPostError = SkipTitleApiJobsJobIdTitlesTitleIdSkipPostErrors[keyof SkipTitleApiJobsJobIdTitlesTitleIdSkipPostErrors];
+
+export type SkipTitleApiJobsJobIdTitlesTitleIdSkipPostResponses = {
+    /**
+     * Response Skip Title Api Jobs  Job Id  Titles  Title Id  Skip Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type SkipTitleApiJobsJobIdTitlesTitleIdSkipPostResponse = SkipTitleApiJobsJobIdTitlesTitleIdSkipPostResponses[keyof SkipTitleApiJobsJobIdTitlesTitleIdSkipPostResponses];
+
+export type SkipRipTitleApiJobsJobIdTitlesTitleIdSkipRipPostData = {
+    body?: never;
+    path: {
+        /**
+         * Title Id
+         */
+        title_id: number;
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/titles/{title_id}/skip-rip';
+};
+
+export type SkipRipTitleApiJobsJobIdTitlesTitleIdSkipRipPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SkipRipTitleApiJobsJobIdTitlesTitleIdSkipRipPostError = SkipRipTitleApiJobsJobIdTitlesTitleIdSkipRipPostErrors[keyof SkipRipTitleApiJobsJobIdTitlesTitleIdSkipRipPostErrors];
+
+export type SkipRipTitleApiJobsJobIdTitlesTitleIdSkipRipPostResponses = {
+    /**
+     * Response Skip Rip Title Api Jobs  Job Id  Titles  Title Id  Skip Rip Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type SkipRipTitleApiJobsJobIdTitlesTitleIdSkipRipPostResponse = SkipRipTitleApiJobsJobIdTitlesTitleIdSkipRipPostResponses[keyof SkipRipTitleApiJobsJobIdTitlesTitleIdSkipRipPostResponses];
+
+export type StopRipTitleApiJobsJobIdTitlesTitleIdStopRipPostData = {
+    body?: never;
+    path: {
+        /**
+         * Title Id
+         */
+        title_id: number;
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/titles/{title_id}/stop-rip';
+};
+
+export type StopRipTitleApiJobsJobIdTitlesTitleIdStopRipPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type StopRipTitleApiJobsJobIdTitlesTitleIdStopRipPostError = StopRipTitleApiJobsJobIdTitlesTitleIdStopRipPostErrors[keyof StopRipTitleApiJobsJobIdTitlesTitleIdStopRipPostErrors];
+
+export type StopRipTitleApiJobsJobIdTitlesTitleIdStopRipPostResponses = {
+    /**
+     * Response Stop Rip Title Api Jobs  Job Id  Titles  Title Id  Stop Rip Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type StopRipTitleApiJobsJobIdTitlesTitleIdStopRipPostResponse = StopRipTitleApiJobsJobIdTitlesTitleIdStopRipPostResponses[keyof StopRipTitleApiJobsJobIdTitlesTitleIdStopRipPostResponses];
+
+export type UnskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPostData = {
+    body?: never;
+    path: {
+        /**
+         * Title Id
+         */
+        title_id: number;
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/titles/{title_id}/unskip-rip';
+};
+
+export type UnskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UnskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPostError = UnskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPostErrors[keyof UnskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPostErrors];
+
+export type UnskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPostResponses = {
+    /**
+     * Response Unskip Rip Title Api Jobs  Job Id  Titles  Title Id  Unskip Rip Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type UnskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPostResponse = UnskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPostResponses[keyof UnskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPostResponses];
+
+export type ArmManualIdentityApiManualArmPostData = {
+    body: ArmManualRequest;
+    path?: never;
+    query?: never;
+    url: '/api/manual/arm';
+};
+
+export type ArmManualIdentityApiManualArmPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ArmManualIdentityApiManualArmPostError = ArmManualIdentityApiManualArmPostErrors[keyof ArmManualIdentityApiManualArmPostErrors];
+
+export type ArmManualIdentityApiManualArmPostResponses = {
+    /**
+     * Response Arm Manual Identity Api Manual Arm Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type ArmManualIdentityApiManualArmPostResponse = ArmManualIdentityApiManualArmPostResponses[keyof ArmManualIdentityApiManualArmPostResponses];
+
+export type ListArmedDrivesApiManualArmedGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/manual/armed';
+};
+
+export type ListArmedDrivesApiManualArmedGetResponses = {
+    /**
+     * Response List Armed Drives Api Manual Armed Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type ListArmedDrivesApiManualArmedGetResponse = ListArmedDrivesApiManualArmedGetResponses[keyof ListArmedDrivesApiManualArmedGetResponses];
+
+export type DisarmManualIdentityApiManualDisarmPostData = {
+    body: DisarmManualRequest;
+    path?: never;
+    query?: never;
+    url: '/api/manual/disarm';
+};
+
+export type DisarmManualIdentityApiManualDisarmPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DisarmManualIdentityApiManualDisarmPostError = DisarmManualIdentityApiManualDisarmPostErrors[keyof DisarmManualIdentityApiManualDisarmPostErrors];
+
+export type DisarmManualIdentityApiManualDisarmPostResponses = {
+    /**
+     * Response Disarm Manual Identity Api Manual Disarm Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type DisarmManualIdentityApiManualDisarmPostResponse = DisarmManualIdentityApiManualDisarmPostResponses[keyof DisarmManualIdentityApiManualDisarmPostResponses];
+
+export type GetNetworkInfoApiNetworkInfoGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/network/info';
+};
+
+export type GetNetworkInfoApiNetworkInfoGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: NetworkInfoResponse;
+};
+
+export type GetNetworkInfoApiNetworkInfoGetResponse = GetNetworkInfoApiNetworkInfoGetResponses[keyof GetNetworkInfoApiNetworkInfoGetResponses];
+
+export type GetParkedDiscsApiParkedDiscsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/parked-discs';
+};
+
+export type GetParkedDiscsApiParkedDiscsGetResponses = {
+    /**
+     * Response Get Parked Discs Api Parked Discs Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type GetParkedDiscsApiParkedDiscsGetResponse = GetParkedDiscsApiParkedDiscsGetResponses[keyof GetParkedDiscsApiParkedDiscsGetResponses];
+
+export type RestartBackendApiRestartPostData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/restart';
+};
+
+export type RestartBackendApiRestartPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type RestartStatusApiRestartStatusGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/restart/status';
+};
+
+export type RestartStatusApiRestartStatusGetResponses = {
+    /**
+     * Response Restart Status Api Restart Status Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type RestartStatusApiRestartStatusGetResponse = RestartStatusApiRestartStatusGetResponses[keyof RestartStatusApiRestartStatusGetResponses];
+
+export type GetShowOrderingApiShowsTmdbIdOrderingGetData = {
+    body?: never;
+    path: {
+        /**
+         * Tmdb Id
+         */
+        tmdb_id: number;
+    };
+    query?: never;
+    url: '/api/shows/{tmdb_id}/ordering';
+};
+
+export type GetShowOrderingApiShowsTmdbIdOrderingGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetShowOrderingApiShowsTmdbIdOrderingGetError = GetShowOrderingApiShowsTmdbIdOrderingGetErrors[keyof GetShowOrderingApiShowsTmdbIdOrderingGetErrors];
+
+export type GetShowOrderingApiShowsTmdbIdOrderingGetResponses = {
+    /**
+     * Response Get Show Ordering Api Shows  Tmdb Id  Ordering Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type GetShowOrderingApiShowsTmdbIdOrderingGetResponse = GetShowOrderingApiShowsTmdbIdOrderingGetResponses[keyof GetShowOrderingApiShowsTmdbIdOrderingGetResponses];
+
+export type SetShowOrderingApiShowsTmdbIdOrderingPutData = {
+    body: ShowOrderingRequest;
+    path: {
+        /**
+         * Tmdb Id
+         */
+        tmdb_id: number;
+    };
+    query?: never;
+    url: '/api/shows/{tmdb_id}/ordering';
+};
+
+export type SetShowOrderingApiShowsTmdbIdOrderingPutErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SetShowOrderingApiShowsTmdbIdOrderingPutError = SetShowOrderingApiShowsTmdbIdOrderingPutErrors[keyof SetShowOrderingApiShowsTmdbIdOrderingPutErrors];
+
+export type SetShowOrderingApiShowsTmdbIdOrderingPutResponses = {
+    /**
+     * Response Set Show Ordering Api Shows  Tmdb Id  Ordering Put
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type SetShowOrderingApiShowsTmdbIdOrderingPutResponse = SetShowOrderingApiShowsTmdbIdOrderingPutResponses[keyof SetShowOrderingApiShowsTmdbIdOrderingPutResponses];
+
+export type DismissTvdbSuggestionApiShowsTmdbIdTvdbSuggestionDismissPostData = {
+    body?: never;
+    path: {
+        /**
+         * Tmdb Id
+         */
+        tmdb_id: number;
+    };
+    query?: never;
+    url: '/api/shows/{tmdb_id}/tvdb-suggestion/dismiss';
+};
+
+export type DismissTvdbSuggestionApiShowsTmdbIdTvdbSuggestionDismissPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DismissTvdbSuggestionApiShowsTmdbIdTvdbSuggestionDismissPostError = DismissTvdbSuggestionApiShowsTmdbIdTvdbSuggestionDismissPostErrors[keyof DismissTvdbSuggestionApiShowsTmdbIdTvdbSuggestionDismissPostErrors];
+
+export type DismissTvdbSuggestionApiShowsTmdbIdTvdbSuggestionDismissPostResponses = {
+    /**
+     * Response Dismiss Tvdb Suggestion Api Shows  Tmdb Id  Tvdb Suggestion Dismiss Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type DismissTvdbSuggestionApiShowsTmdbIdTvdbSuggestionDismissPostResponse = DismissTvdbSuggestionApiShowsTmdbIdTvdbSuggestionDismissPostResponses[keyof DismissTvdbSuggestionApiShowsTmdbIdTvdbSuggestionDismissPostResponses];
+
+export type SimulateAdvanceJobApiSimulateAdvanceJobJobIdPostData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/simulate/advance-job/{job_id}';
+};
+
+export type SimulateAdvanceJobApiSimulateAdvanceJobJobIdPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SimulateAdvanceJobApiSimulateAdvanceJobJobIdPostError = SimulateAdvanceJobApiSimulateAdvanceJobJobIdPostErrors[keyof SimulateAdvanceJobApiSimulateAdvanceJobJobIdPostErrors];
+
+export type SimulateAdvanceJobApiSimulateAdvanceJobJobIdPostResponses = {
+    /**
+     * Response Simulate Advance Job Api Simulate Advance Job  Job Id  Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type SimulateAdvanceJobApiSimulateAdvanceJobJobIdPostResponse = SimulateAdvanceJobApiSimulateAdvanceJobJobIdPostResponses[keyof SimulateAdvanceJobApiSimulateAdvanceJobJobIdPostResponses];
+
+export type SimulateFailJobApiSimulateFailJobJobIdPostData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: {
+        /**
+         * Reason
+         */
+        reason?: string;
+    };
+    url: '/api/simulate/fail-job/{job_id}';
+};
+
+export type SimulateFailJobApiSimulateFailJobJobIdPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SimulateFailJobApiSimulateFailJobJobIdPostError = SimulateFailJobApiSimulateFailJobJobIdPostErrors[keyof SimulateFailJobApiSimulateFailJobJobIdPostErrors];
+
+export type SimulateFailJobApiSimulateFailJobJobIdPostResponses = {
+    /**
+     * Response Simulate Fail Job Api Simulate Fail Job  Job Id  Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type SimulateFailJobApiSimulateFailJobJobIdPostResponse = SimulateFailJobApiSimulateFailJobJobIdPostResponses[keyof SimulateFailJobApiSimulateFailJobJobIdPostResponses];
+
+export type SimulateInsertDiscApiSimulateInsertDiscPostData = {
+    body: SimulateDiscRequest;
+    path?: never;
+    query?: never;
+    url: '/api/simulate/insert-disc';
+};
+
+export type SimulateInsertDiscApiSimulateInsertDiscPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SimulateInsertDiscApiSimulateInsertDiscPostError = SimulateInsertDiscApiSimulateInsertDiscPostErrors[keyof SimulateInsertDiscApiSimulateInsertDiscPostErrors];
+
+export type SimulateInsertDiscApiSimulateInsertDiscPostResponses = {
+    /**
+     * Response Simulate Insert Disc Api Simulate Insert Disc Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type SimulateInsertDiscApiSimulateInsertDiscPostResponse = SimulateInsertDiscApiSimulateInsertDiscPostResponses[keyof SimulateInsertDiscApiSimulateInsertDiscPostResponses];
+
+export type SimulateInsertDiscFromStagingApiSimulateInsertDiscFromStagingPostData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Staging Path
+         */
+        staging_path: string;
+        /**
+         * Volume Label
+         */
+        volume_label?: string;
+        /**
+         * Content Type
+         */
+        content_type?: string;
+        /**
+         * Detected Title
+         */
+        detected_title?: string | null;
+        /**
+         * Detected Season
+         */
+        detected_season?: number;
+        /**
+         * Rip Speed Multiplier
+         */
+        rip_speed_multiplier?: number;
+    };
+    url: '/api/simulate/insert-disc-from-staging';
+};
+
+export type SimulateInsertDiscFromStagingApiSimulateInsertDiscFromStagingPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SimulateInsertDiscFromStagingApiSimulateInsertDiscFromStagingPostError = SimulateInsertDiscFromStagingApiSimulateInsertDiscFromStagingPostErrors[keyof SimulateInsertDiscFromStagingApiSimulateInsertDiscFromStagingPostErrors];
+
+export type SimulateInsertDiscFromStagingApiSimulateInsertDiscFromStagingPostResponses = {
+    /**
+     * Response Simulate Insert Disc From Staging Api Simulate Insert Disc From Staging Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type SimulateInsertDiscFromStagingApiSimulateInsertDiscFromStagingPostResponse = SimulateInsertDiscFromStagingApiSimulateInsertDiscFromStagingPostResponses[keyof SimulateInsertDiscFromStagingApiSimulateInsertDiscFromStagingPostResponses];
+
+export type SimulateRemoveDiscApiSimulateRemoveDiscPostData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Drive Id
+         */
+        drive_id?: string;
+    };
+    url: '/api/simulate/remove-disc';
+};
+
+export type SimulateRemoveDiscApiSimulateRemoveDiscPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SimulateRemoveDiscApiSimulateRemoveDiscPostError = SimulateRemoveDiscApiSimulateRemoveDiscPostErrors[keyof SimulateRemoveDiscApiSimulateRemoveDiscPostErrors];
+
+export type SimulateRemoveDiscApiSimulateRemoveDiscPostResponses = {
+    /**
+     * Response Simulate Remove Disc Api Simulate Remove Disc Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type SimulateRemoveDiscApiSimulateRemoveDiscPostResponse = SimulateRemoveDiscApiSimulateRemoveDiscPostResponses[keyof SimulateRemoveDiscApiSimulateRemoveDiscPostResponses];
+
+export type ResetAllJobsApiSimulateResetAllJobsDeleteData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/simulate/reset-all-jobs';
+};
+
+export type ResetAllJobsApiSimulateResetAllJobsDeleteResponses = {
+    /**
+     * Response Reset All Jobs Api Simulate Reset All Jobs Delete
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type ResetAllJobsApiSimulateResetAllJobsDeleteResponse = ResetAllJobsApiSimulateResetAllJobsDeleteResponses[keyof ResetAllJobsApiSimulateResetAllJobsDeleteResponses];
+
+export type SimulateSeedIncompleteRipApiSimulateSeedIncompleteRipPostData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Volume Label
+         */
+        volume_label?: string;
+    };
+    url: '/api/simulate/seed-incomplete-rip';
+};
+
+export type SimulateSeedIncompleteRipApiSimulateSeedIncompleteRipPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SimulateSeedIncompleteRipApiSimulateSeedIncompleteRipPostError = SimulateSeedIncompleteRipApiSimulateSeedIncompleteRipPostErrors[keyof SimulateSeedIncompleteRipApiSimulateSeedIncompleteRipPostErrors];
+
+export type SimulateSeedIncompleteRipApiSimulateSeedIncompleteRipPostResponses = {
+    /**
+     * Response Simulate Seed Incomplete Rip Api Simulate Seed Incomplete Rip Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type SimulateSeedIncompleteRipApiSimulateSeedIncompleteRipPostResponse = SimulateSeedIncompleteRipApiSimulateSeedIncompleteRipPostResponses[keyof SimulateSeedIncompleteRipApiSimulateSeedIncompleteRipPostResponses];
+
+export type SimulateStepJobApiSimulateStepJobJobIdPostData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/simulate/step-job/{job_id}';
+};
+
+export type SimulateStepJobApiSimulateStepJobJobIdPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SimulateStepJobApiSimulateStepJobJobIdPostError = SimulateStepJobApiSimulateStepJobJobIdPostErrors[keyof SimulateStepJobApiSimulateStepJobJobIdPostErrors];
+
+export type SimulateStepJobApiSimulateStepJobJobIdPostResponses = {
+    /**
+     * Response Simulate Step Job Api Simulate Step Job  Job Id  Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type SimulateStepJobApiSimulateStepJobJobIdPostResponse = SimulateStepJobApiSimulateStepJobJobIdPostResponses[keyof SimulateStepJobApiSimulateStepJobJobIdPostResponses];
+
+export type TriggerRealScanApiSimulateTriggerRealScanPostData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Drive Id
+         */
+        drive_id?: string;
+    };
+    url: '/api/simulate/trigger-real-scan';
+};
+
+export type TriggerRealScanApiSimulateTriggerRealScanPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type TriggerRealScanApiSimulateTriggerRealScanPostError = TriggerRealScanApiSimulateTriggerRealScanPostErrors[keyof TriggerRealScanApiSimulateTriggerRealScanPostErrors];
+
+export type TriggerRealScanApiSimulateTriggerRealScanPostResponses = {
+    /**
+     * Response Trigger Real Scan Api Simulate Trigger Real Scan Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type TriggerRealScanApiSimulateTriggerRealScanPostResponse = TriggerRealScanApiSimulateTriggerRealScanPostResponses[keyof TriggerRealScanApiSimulateTriggerRealScanPostResponses];
+
+export type ImportFromStagingApiStagingImportPostData = {
+    body: StagingImportRequest;
+    path?: never;
+    query?: never;
+    url: '/api/staging/import';
+};
+
+export type ImportFromStagingApiStagingImportPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ImportFromStagingApiStagingImportPostError = ImportFromStagingApiStagingImportPostErrors[keyof ImportFromStagingApiStagingImportPostErrors];
+
+export type ImportFromStagingApiStagingImportPostResponses = {
+    /**
+     * Response Import From Staging Api Staging Import Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type ImportFromStagingApiStagingImportPostResponse = ImportFromStagingApiStagingImportPostResponses[keyof ImportFromStagingApiStagingImportPostResponses];
+
+export type CleanupJobStagingApiStagingJobJobIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/staging/job/{job_id}';
+};
+
+export type CleanupJobStagingApiStagingJobJobIdDeleteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CleanupJobStagingApiStagingJobJobIdDeleteError = CleanupJobStagingApiStagingJobJobIdDeleteErrors[keyof CleanupJobStagingApiStagingJobJobIdDeleteErrors];
+
+export type CleanupJobStagingApiStagingJobJobIdDeleteResponses = {
+    /**
+     * Response Cleanup Job Staging Api Staging Job  Job Id  Delete
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type CleanupJobStagingApiStagingJobJobIdDeleteResponse = CleanupJobStagingApiStagingJobJobIdDeleteResponses[keyof CleanupJobStagingApiStagingJobJobIdDeleteResponses];
+
+export type CleanupOrphanedStagingApiStagingOrphanedDeleteData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/staging/orphaned';
+};
+
+export type CleanupOrphanedStagingApiStagingOrphanedDeleteResponses = {
+    /**
+     * Response Cleanup Orphaned Staging Api Staging Orphaned Delete
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type CleanupOrphanedStagingApiStagingOrphanedDeleteResponse = CleanupOrphanedStagingApiStagingOrphanedDeleteResponses[keyof CleanupOrphanedStagingApiStagingOrphanedDeleteResponses];
+
+export type GetOrphanedStagingApiStagingOrphanedGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/staging/orphaned';
+};
+
+export type GetOrphanedStagingApiStagingOrphanedGetResponses = {
+    /**
+     * Response Get Orphaned Staging Api Staging Orphaned Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type GetOrphanedStagingApiStagingOrphanedGetResponse = GetOrphanedStagingApiStagingOrphanedGetResponses[keyof GetOrphanedStagingApiStagingOrphanedGetResponses];
+
+export type GetStagingSizeApiStagingSizeGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/staging/size';
+};
+
+export type GetStagingSizeApiStagingSizeGetResponses = {
+    /**
+     * Response Get Staging Size Api Staging Size Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type GetStagingSizeApiStagingSizeGetResponse = GetStagingSizeApiStagingSizeGetResponses[keyof GetStagingSizeApiStagingSizeGetResponses];
+
+export type TestMatchApiTestMatchPostData = {
+    body: MatchRequest;
+    path?: never;
+    query?: never;
+    url: '/api/test/match';
+};
+
+export type TestMatchApiTestMatchPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type TestMatchApiTestMatchPostError = TestMatchApiTestMatchPostErrors[keyof TestMatchApiTestMatchPostErrors];
+
+export type TestMatchApiTestMatchPostResponses = {
+    /**
+     * Response Test Match Api Test Match Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type TestMatchApiTestMatchPostResponse = TestMatchApiTestMatchPostResponses[keyof TestMatchApiTestMatchPostResponses];
+
+export type TestSubtitlesApiTestSubtitlesPostData = {
+    body: SubtitleRequest;
+    path?: never;
+    query?: never;
+    url: '/api/test/subtitles';
+};
+
+export type TestSubtitlesApiTestSubtitlesPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type TestSubtitlesApiTestSubtitlesPostError = TestSubtitlesApiTestSubtitlesPostErrors[keyof TestSubtitlesApiTestSubtitlesPostErrors];
+
+export type TestSubtitlesApiTestSubtitlesPostResponses = {
+    /**
+     * Response Test Subtitles Api Test Subtitles Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type TestSubtitlesApiTestSubtitlesPostResponse = TestSubtitlesApiTestSubtitlesPostResponses[keyof TestSubtitlesApiTestSubtitlesPostResponses];
+
+export type TestTranscribeApiTestTranscribePostData = {
+    body: TranscribeRequest;
+    path?: never;
+    query?: never;
+    url: '/api/test/transcribe';
+};
+
+export type TestTranscribeApiTestTranscribePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type TestTranscribeApiTestTranscribePostError = TestTranscribeApiTestTranscribePostErrors[keyof TestTranscribeApiTestTranscribePostErrors];
+
+export type TestTranscribeApiTestTranscribePostResponses = {
+    /**
+     * Response Test Transcribe Api Test Transcribe Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type TestTranscribeApiTestTranscribePostResponse = TestTranscribeApiTestTranscribePostResponses[keyof TestTranscribeApiTestTranscribePostResponses];
+
+export type TmdbSearchApiTmdbSearchGetData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Query
+         */
+        query: string;
+    };
+    url: '/api/tmdb/search';
+};
+
+export type TmdbSearchApiTmdbSearchGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type TmdbSearchApiTmdbSearchGetError = TmdbSearchApiTmdbSearchGetErrors[keyof TmdbSearchApiTmdbSearchGetErrors];
+
+export type TmdbSearchApiTmdbSearchGetResponses = {
+    /**
+     * Response Tmdb Search Api Tmdb Search Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type TmdbSearchApiTmdbSearchGetResponse = TmdbSearchApiTmdbSearchGetResponses[keyof TmdbSearchApiTmdbSearchGetResponses];
+
+export type TmdbShowSeasonsApiTmdbTvTmdbIdSeasonsGetData = {
+    body?: never;
+    path: {
+        /**
+         * Tmdb Id
+         */
+        tmdb_id: number;
+    };
+    query?: never;
+    url: '/api/tmdb/tv/{tmdb_id}/seasons';
+};
+
+export type TmdbShowSeasonsApiTmdbTvTmdbIdSeasonsGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type TmdbShowSeasonsApiTmdbTvTmdbIdSeasonsGetError = TmdbShowSeasonsApiTmdbTvTmdbIdSeasonsGetErrors[keyof TmdbShowSeasonsApiTmdbTvTmdbIdSeasonsGetErrors];
+
+export type TmdbShowSeasonsApiTmdbTvTmdbIdSeasonsGetResponses = {
+    /**
+     * Response Tmdb Show Seasons Api Tmdb Tv  Tmdb Id  Seasons Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type TmdbShowSeasonsApiTmdbTvTmdbIdSeasonsGetResponse = TmdbShowSeasonsApiTmdbTvTmdbIdSeasonsGetResponses[keyof TmdbShowSeasonsApiTmdbTvTmdbIdSeasonsGetResponses];
+
+export type RestartForUpdateApiUpdatesRestartPostData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/updates/restart';
+};
+
+export type RestartForUpdateApiUpdatesRestartPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type SkipUpdateVersionApiUpdatesSkipPostData = {
+    body: SkipVersionRequest;
+    path?: never;
+    query?: never;
+    url: '/api/updates/skip';
+};
+
+export type SkipUpdateVersionApiUpdatesSkipPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SkipUpdateVersionApiUpdatesSkipPostError = SkipUpdateVersionApiUpdatesSkipPostErrors[keyof SkipUpdateVersionApiUpdatesSkipPostErrors];
+
+export type SkipUpdateVersionApiUpdatesSkipPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetUpdateStatusApiUpdatesStatusGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/updates/status';
+};
+
+export type GetUpdateStatusApiUpdatesStatusGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ValidateAiApiValidateAiPostData = {
+    body: AiValidationRequest;
+    path?: never;
+    query?: never;
+    url: '/api/validate/ai';
+};
+
+export type ValidateAiApiValidateAiPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ValidateAiApiValidateAiPostError = ValidateAiApiValidateAiPostErrors[keyof ValidateAiApiValidateAiPostErrors];
+
+export type ValidateAiApiValidateAiPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ValidationResponse;
+};
+
+export type ValidateAiApiValidateAiPostResponse = ValidateAiApiValidateAiPostResponses[keyof ValidateAiApiValidateAiPostResponses];
+
+export type ValidateDiscordTemplateEndpointApiValidateDiscordTemplatePostData = {
+    body: DiscordTemplateValidationRequest;
+    path?: never;
+    query?: never;
+    url: '/api/validate/discord-template';
+};
+
+export type ValidateDiscordTemplateEndpointApiValidateDiscordTemplatePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ValidateDiscordTemplateEndpointApiValidateDiscordTemplatePostError = ValidateDiscordTemplateEndpointApiValidateDiscordTemplatePostErrors[keyof ValidateDiscordTemplateEndpointApiValidateDiscordTemplatePostErrors];
+
+export type ValidateDiscordTemplateEndpointApiValidateDiscordTemplatePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ValidationResponse;
+};
+
+export type ValidateDiscordTemplateEndpointApiValidateDiscordTemplatePostResponse = ValidateDiscordTemplateEndpointApiValidateDiscordTemplatePostResponses[keyof ValidateDiscordTemplateEndpointApiValidateDiscordTemplatePostResponses];
+
+export type TestDiscordWebhookApiValidateDiscordWebhookPostData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/validate/discord-webhook';
+};
+
+export type TestDiscordWebhookApiValidateDiscordWebhookPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ValidationResponse;
+};
+
+export type TestDiscordWebhookApiValidateDiscordWebhookPostResponse = TestDiscordWebhookApiValidateDiscordWebhookPostResponses[keyof TestDiscordWebhookApiValidateDiscordWebhookPostResponses];
+
+export type ValidateFfmpegApiValidateFfmpegPostData = {
+    body: ValidationRequest;
+    path?: never;
+    query?: never;
+    url: '/api/validate/ffmpeg';
+};
+
+export type ValidateFfmpegApiValidateFfmpegPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ValidateFfmpegApiValidateFfmpegPostError = ValidateFfmpegApiValidateFfmpegPostErrors[keyof ValidateFfmpegApiValidateFfmpegPostErrors];
+
+export type ValidateFfmpegApiValidateFfmpegPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ValidationResponse;
+};
+
+export type ValidateFfmpegApiValidateFfmpegPostResponse = ValidateFfmpegApiValidateFfmpegPostResponses[keyof ValidateFfmpegApiValidateFfmpegPostResponses];
+
+export type ValidateFpcalcApiValidateFpcalcPostData = {
+    body: ValidationRequest;
+    path?: never;
+    query?: never;
+    url: '/api/validate/fpcalc';
+};
+
+export type ValidateFpcalcApiValidateFpcalcPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ValidateFpcalcApiValidateFpcalcPostError = ValidateFpcalcApiValidateFpcalcPostErrors[keyof ValidateFpcalcApiValidateFpcalcPostErrors];
+
+export type ValidateFpcalcApiValidateFpcalcPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ValidationResponse;
+};
+
+export type ValidateFpcalcApiValidateFpcalcPostResponse = ValidateFpcalcApiValidateFpcalcPostResponses[keyof ValidateFpcalcApiValidateFpcalcPostResponses];
+
+export type ValidateMakemkvApiValidateMakemkvPostData = {
+    body: ValidationRequest;
+    path?: never;
+    query?: never;
+    url: '/api/validate/makemkv';
+};
+
+export type ValidateMakemkvApiValidateMakemkvPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ValidateMakemkvApiValidateMakemkvPostError = ValidateMakemkvApiValidateMakemkvPostErrors[keyof ValidateMakemkvApiValidateMakemkvPostErrors];
+
+export type ValidateMakemkvApiValidateMakemkvPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ValidationResponse;
+};
+
+export type ValidateMakemkvApiValidateMakemkvPostResponse = ValidateMakemkvApiValidateMakemkvPostResponses[keyof ValidateMakemkvApiValidateMakemkvPostResponses];
+
+export type ValidateOpensubtitlesApiValidateOpensubtitlesPostData = {
+    body: OpenSubtitlesValidationRequest;
+    path?: never;
+    query?: never;
+    url: '/api/validate/opensubtitles';
+};
+
+export type ValidateOpensubtitlesApiValidateOpensubtitlesPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ValidateOpensubtitlesApiValidateOpensubtitlesPostError = ValidateOpensubtitlesApiValidateOpensubtitlesPostErrors[keyof ValidateOpensubtitlesApiValidateOpensubtitlesPostErrors];
+
+export type ValidateOpensubtitlesApiValidateOpensubtitlesPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ValidationResponse;
+};
+
+export type ValidateOpensubtitlesApiValidateOpensubtitlesPostResponse = ValidateOpensubtitlesApiValidateOpensubtitlesPostResponses[keyof ValidateOpensubtitlesApiValidateOpensubtitlesPostResponses];
+
+export type ValidatePathApiValidatePathPostData = {
+    body: ValidationRequest;
+    path?: never;
+    query?: never;
+    url: '/api/validate/path';
+};
+
+export type ValidatePathApiValidatePathPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ValidatePathApiValidatePathPostError = ValidatePathApiValidatePathPostErrors[keyof ValidatePathApiValidatePathPostErrors];
+
+export type ValidatePathApiValidatePathPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: PathCheckResponse;
+};
+
+export type ValidatePathApiValidatePathPostResponse = ValidatePathApiValidatePathPostResponses[keyof ValidatePathApiValidatePathPostResponses];
+
+export type ValidateTmdbApiValidateTmdbPostData = {
+    body: TmdbValidationRequest;
+    path?: never;
+    query?: never;
+    url: '/api/validate/tmdb';
+};
+
+export type ValidateTmdbApiValidateTmdbPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ValidateTmdbApiValidateTmdbPostError = ValidateTmdbApiValidateTmdbPostErrors[keyof ValidateTmdbApiValidateTmdbPostErrors];
+
+export type ValidateTmdbApiValidateTmdbPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ValidationResponse;
+};
+
+export type ValidateTmdbApiValidateTmdbPostResponse = ValidateTmdbApiValidateTmdbPostResponses[keyof ValidateTmdbApiValidateTmdbPostResponses];
+
+export type HealthCheckHealthGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/health';
+};
+
+export type HealthCheckHealthGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};

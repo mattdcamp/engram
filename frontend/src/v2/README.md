@@ -43,10 +43,12 @@ covers everything; then v2 moves to `/` and the old screens are deleted.
 
 ## Regenerating the API client
 
-After changing an endpoint v2 uses, or to use a new one (add it to the
-`include` list in `frontend/openapi-ts.config.ts`):
+The client covers every backend endpoint. After changing any endpoint:
 
 ```sh
 cd frontend
 npm run api:generate   # exports the schema from the backend, then generates
 ```
+
+Screens don't import from `api/generated/` directly: give the query or mutation
+a readable name in `api/queries.ts` (or a sibling file) and use that.
