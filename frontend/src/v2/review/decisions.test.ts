@@ -26,7 +26,7 @@ const plan = (tracks: ReviewTrack[], extra: Partial<ReviewPlan> = {}): ReviewPla
     groups: [],
     tracks,
     blockers: [],
-    primary_action: { code: 'file_episodes', label: '', enabled: true, title_id: null, requires_confirmation: false },
+    primary_action: { code: 'file_episodes', label: '', enabled: true, title_id: null, requires_confirmation: false, keeps_extras: 0, deletes_rips: 0, },
     ...extra,
 });
 
@@ -95,7 +95,7 @@ describe('movie', () => {
         ],
         {
             content_type: 'movie',
-            primary_action: { code: 'file_movie', label: '', enabled: true, title_id: 10, requires_confirmation: false },
+            primary_action: { code: 'file_movie', label: '', enabled: true, title_id: 10, requires_confirmation: false, keeps_extras: 0, deletes_rips: 0, },
         },
     );
 

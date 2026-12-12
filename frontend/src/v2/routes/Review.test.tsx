@@ -55,7 +55,7 @@ const moviePlan: ReviewPlan = {
     blockers: [{ code: 'runtime_mismatch', text: 'Feature is 118 min; Blade Runner 2049 runs 164 min on TMDB.', count: 0 }],
     primary_action: {
         code: 'file_movie', label: 'File #0 as the movie, skip 3 others', enabled: true, title_id: 100,
-        requires_confirmation: true,
+        requires_confirmation: true, keeps_extras: 0, deletes_rips: 0,
     },
 };
 
@@ -80,7 +80,7 @@ const tvPlan: ReviewPlan = {
         track(3, { group: 'extras', suggested_action: 'extra', reason: { code: 'extra', text: 'Short: an extra', evidence: {} } }),
     ],
     blockers: [{ code: 'needs_choice', text: '1 track needs an episode', count: 1 }],
-    primary_action: { code: 'choose', label: 'Choose 1 more', enabled: false, title_id: null, requires_confirmation: false },
+    primary_action: { code: 'choose', label: 'Choose 1 more', enabled: false, title_id: null, requires_confirmation: false, keeps_extras: 0, deletes_rips: 0, },
 };
 
 const roster = {

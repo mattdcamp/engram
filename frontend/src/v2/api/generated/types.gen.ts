@@ -2005,6 +2005,58 @@ export type PosterResponse = {
 };
 
 /**
+ * PreviewChapter
+ */
+export type PreviewChapter = {
+    /**
+     * Index
+     */
+    index: number;
+    /**
+     * Start Seconds
+     */
+    start_seconds: number;
+    /**
+     * Title
+     */
+    title?: string | null;
+};
+
+/**
+ * PreviewInfoResponse
+ */
+export type PreviewInfoResponse = {
+    /**
+     * Can Preview
+     */
+    can_preview: boolean;
+    /**
+     * Chapters
+     */
+    chapters: Array<PreviewChapter>;
+    /**
+     * Duration Seconds
+     */
+    duration_seconds: number;
+    /**
+     * Height
+     */
+    height: number | null;
+    /**
+     * Reason
+     */
+    reason?: string | null;
+    /**
+     * Version
+     */
+    version: string;
+    /**
+     * Width
+     */
+    width: number | null;
+};
+
+/**
  * PriorRipResponse
  *
  * The same track on an earlier job of the same disc, and what became of it.
@@ -2142,12 +2194,16 @@ export type ReviewBatchRequest = {
 
 /**
  * ReviewBlockerResponse
+ *
+ * What stops (or, for runtime_mismatch, rip_failed and season_unknown,
+ * qualifies) the primary action. ``count`` is the tracks concerned, 0 when
+ * job-wide; for season_unknown it is the tracks still needing an episode.
  */
 export type ReviewBlockerResponse = {
     /**
      * Code
      */
-    code: 'identity_unresolved' | 'runtime_mismatch' | 'episode_conflict' | 'in_progress' | 'needs_choice';
+    code: 'identity_unresolved' | 'runtime_mismatch' | 'episode_conflict' | 'library_conflict' | 'rip_failed' | 'season_unknown' | 'in_progress' | 'needs_choice';
     /**
      * Count
      */
@@ -2184,6 +2240,8 @@ export type ReviewDecision = {
 
 /**
  * ReviewGroupResponse
+ *
+ * A section of the review page, with its tracks in disc order.
  */
 export type ReviewGroupResponse = {
     /**
@@ -2251,38 +2309,68 @@ export type ReviewPlanResponse = {
 
 /**
  * ReviewPrimaryActionResponse
+ *
+ * The one button that moves the disc on.
  */
 export type ReviewPrimaryActionResponse = {
     /**
      * Code
      */
-    code: 'none' | 'start_rip' | 'identify' | 'file_movie' | 'choose' | 'fix_conflicts' | 'file_episodes';
+    code: 'none' | 'start_rip' | 'identify' | 'file_movie' | 'resolve_conflict' | 'file_as_extras' | 'choose' | 'choose_season' | 'fix_conflicts' | 'file_episodes';
+    /**
+     * Deletes Rips
+     *
+     * file_movie: other rips deleted from staging when the feature is filed.
+     */
+    deletes_rips: number;
     /**
      * Enabled
      */
     enabled: boolean;
+    /**
+     * Keeps Extras
+     *
+     * file_movie: held extras kept and filed into Extras/ with the feature. file_as_extras: tracks filed as extras. Otherwise 0.
+     */
+    keeps_extras: number;
     /**
      * Label
      */
     label: string;
     /**
      * Requires Confirmation
+     *
+     * A warning (runtime mismatch) the reviewer confirms with a second tap.
      */
     requires_confirmation: boolean;
     /**
      * Title Id
+     *
+     * The track the action files or resolves (file_movie, resolve_conflict).
      */
     title_id: number | null;
 };
 
 /**
  * ReviewReasonResponse
+ *
+ * Why a track is where it is.
+ *
+ * ``evidence`` keys by ``code``: ``library_conflict``: ``existing_path`` (str or
+ * null), ``conflict_resolution`` (the title's recorded choice or null),
+ * ``message``. ``rip_failed``: ``error`` (the rip failure code),
+ * ``rerip_attempts`` (int), ``rerip_possible`` (the manual Re-rip would be
+ * accepted), ``auto_rerip`` (reinserting the disc re-rips it).
+ * ``held_extra``: ``minutes``, ``policy`` ("ask"). ``organize_failed``:
+ * ``message``, ``previous`` (the code it replaced). ``episode_conflict``:
+ * ``also_indices``, ``shared_episodes``. A TV reason carrying a backend
+ * review notice adds ``notice`` (e.g. "multi_episode_detected").
  */
 export type ReviewReasonResponse = {
     /**
      * Code
      */
-    code: 'stopped' | 'duplicate' | 'alternate_version' | 'too_short' | 'user_skipped' | 'play_all' | 'extra_runtime' | 'not_feature' | 'extra' | 'likely_original' | 'longest' | 'selected' | 'feature_candidate' | 'matched' | 'low_confidence' | 'unmatched' | 'episode_conflict' | 'waiting_to_rip' | 'in_progress' | 'failed' | 'discarded' | 'filed';
+    code: 'stopped' | 'duplicate' | 'alternate_version' | 'too_short' | 'user_skipped' | 'play_all' | 'extra_runtime' | 'not_feature' | 'extra' | 'likely_original' | 'longest' | 'selected' | 'feature_candidate' | 'matched' | 'low_confidence' | 'unmatched' | 'episode_conflict' | 'organize_failed' | 'held_extra' | 'library_conflict' | 'rip_failed' | 'waiting_to_rip' | 'in_progress' | 'failed' | 'discarded' | 'unselected' | 'filed';
     /**
      * Evidence
      */
@@ -2321,6 +2409,8 @@ export type ReviewRequest = {
 
 /**
  * ReviewTrackResponse
+ *
+ * One track: its group, why it is there, and what the reviewer should do.
  */
 export type ReviewTrackResponse = {
     /**
@@ -2351,7 +2441,7 @@ export type ReviewTrackResponse = {
     /**
      * Suggested Action
      */
-    suggested_action: 'feature' | 'keep' | 'assign' | 'extra' | 'discard' | 'wait' | 'none';
+    suggested_action: 'feature' | 'keep' | 'assign' | 'extra' | 'discard' | 'wait' | 'resolve' | 'rerip' | 'none';
     /**
      * Title Id
      */
@@ -5178,6 +5268,136 @@ export type TitlePlaylistApiJobsJobIdTitlesTitleIdPlaylistM3uGetResponses = {
      */
     200: unknown;
 };
+
+export type GetTrackPreviewFrameApiJobsJobIdTitlesTitleIdPreviewFrameGetData = {
+    body?: never;
+    path: {
+        /**
+         * Title Id
+         */
+        title_id: number;
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: {
+        /**
+         * T
+         *
+         * Seconds into the track (snapped to 2 s)
+         */
+        t?: number;
+        /**
+         * W
+         *
+         * Width in pixels (snapped to 160..1280)
+         */
+        w?: number;
+        /**
+         * V
+         *
+         * The info's version (cache-buster)
+         */
+        v?: string | null;
+    };
+    url: '/api/jobs/{job_id}/titles/{title_id}/preview/frame';
+};
+
+export type GetTrackPreviewFrameApiJobsJobIdTitlesTitleIdPreviewFrameGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetTrackPreviewFrameApiJobsJobIdTitlesTitleIdPreviewFrameGetError = GetTrackPreviewFrameApiJobsJobIdTitlesTitleIdPreviewFrameGetErrors[keyof GetTrackPreviewFrameApiJobsJobIdTitlesTitleIdPreviewFrameGetErrors];
+
+export type GetTrackPreviewFrameApiJobsJobIdTitlesTitleIdPreviewFrameGetResponses = {
+    /**
+     * One JPEG still
+     */
+    200: unknown;
+};
+
+export type GetTrackPreviewInfoApiJobsJobIdTitlesTitleIdPreviewInfoGetData = {
+    body?: never;
+    path: {
+        /**
+         * Title Id
+         */
+        title_id: number;
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/titles/{title_id}/preview/info';
+};
+
+export type GetTrackPreviewInfoApiJobsJobIdTitlesTitleIdPreviewInfoGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetTrackPreviewInfoApiJobsJobIdTitlesTitleIdPreviewInfoGetError = GetTrackPreviewInfoApiJobsJobIdTitlesTitleIdPreviewInfoGetErrors[keyof GetTrackPreviewInfoApiJobsJobIdTitlesTitleIdPreviewInfoGetErrors];
+
+export type GetTrackPreviewInfoApiJobsJobIdTitlesTitleIdPreviewInfoGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: PreviewInfoResponse;
+};
+
+export type GetTrackPreviewInfoApiJobsJobIdTitlesTitleIdPreviewInfoGetResponse = GetTrackPreviewInfoApiJobsJobIdTitlesTitleIdPreviewInfoGetResponses[keyof GetTrackPreviewInfoApiJobsJobIdTitlesTitleIdPreviewInfoGetResponses];
+
+export type GetTrackPreviewStreamApiJobsJobIdTitlesTitleIdPreviewStreamGetData = {
+    body?: never;
+    path: {
+        /**
+         * Title Id
+         */
+        title_id: number;
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: {
+        /**
+         * Start
+         *
+         * Seconds into the track to start from
+         */
+        start?: number;
+    };
+    url: '/api/jobs/{job_id}/titles/{title_id}/preview/stream';
+};
+
+export type GetTrackPreviewStreamApiJobsJobIdTitlesTitleIdPreviewStreamGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Too many previews playing
+     */
+    429: unknown;
+};
+
+export type GetTrackPreviewStreamApiJobsJobIdTitlesTitleIdPreviewStreamGetError = GetTrackPreviewStreamApiJobsJobIdTitlesTitleIdPreviewStreamGetErrors[keyof GetTrackPreviewStreamApiJobsJobIdTitlesTitleIdPreviewStreamGetErrors];
+
+export type GetTrackPreviewStreamApiJobsJobIdTitlesTitleIdPreviewStreamGetResponses = {
+    /**
+     * Fragmented MP4, H.264 480p + AAC stereo
+     */
+    200: Blob | File;
+};
+
+export type GetTrackPreviewStreamApiJobsJobIdTitlesTitleIdPreviewStreamGetResponse = GetTrackPreviewStreamApiJobsJobIdTitlesTitleIdPreviewStreamGetResponses[keyof GetTrackPreviewStreamApiJobsJobIdTitlesTitleIdPreviewStreamGetResponses];
 
 export type ReassignEpisodeApiJobsJobIdTitlesTitleIdReassignPostData = {
     body: ReassignRequest;
