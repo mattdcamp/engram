@@ -9,12 +9,7 @@ import importlib
 
 import pytest
 
-from app.core.movie_runtime import (
-    LONGER_TOLERANCE_MIN,
-    SHORTER_TOLERANCE_MIN,
-    runtime_mismatch,
-    runtime_warning_text,
-)
+from app.core.movie_runtime import runtime_mismatch, runtime_warning_text
 from app.models import DiscJob, JobState
 from app.services.job_manager import MOVIE_ALWAYS_REVIEW_REASON, MOVIE_RUNTIME_REVIEW_REASON
 from tests.unit.conftest import _unit_session_factory
@@ -44,10 +39,21 @@ class TestRuntimeMismatch:
         "feature_min,runtime,expected",
         [
             (130, 130, None),
-            (130 - SHORTER_TOLERANCE_MIN, 130, None),
-            (130 - SHORTER_TOLERANCE_MIN - 1, 130, -(SHORTER_TOLERANCE_MIN + 1)),
-            (130 + LONGER_TOLERANCE_MIN, 130, None),
-            (130 + LONGER_TOLERANCE_MIN + 1, 130, LONGER_TOLERANCE_MIN + 1),
+            # 130 min: 5% is 6.5 min, so 6 either way passes and 7 warns.
+            (124, 130, None),
+            (123, 130, -7),
+            (136, 130, None),
+            (137, 130, 7),
+            # 90 min: 5% is 4.5 min, so the 5-minute floor applies.
+            (85, 90, None),
+            (84, 90, -6),
+            (95, 90, None),
+            (96, 90, 6),
+            # 180 min: 5% is 9 min.
+            (189, 180, None),
+            (190, 180, 10),
+            (171, 180, None),
+            (170, 180, -10),
         ],
     )
     def test_window(self, feature_min, runtime, expected):

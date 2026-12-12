@@ -4,21 +4,25 @@ A feature far from the movie's runtime usually means the wrong movie was
 chosen: the Deathly Hallows Part 1 disc (146 min) identified as Part 2
 (130 min on TMDB). Used by the ``warn_movie_runtime_mismatch`` setting.
 
-The window is lopsided on purpose. TMDB lists the theatrical runtime, so a
-feature well under it is suspect, while extended and director's cuts run
-longer. A feature more than ``LONGER_TOLERANCE_MIN`` over still warns: the
-review lets you confirm an extended cut in one click, and a sequel or a
-neighbouring part of a series is often 10-20 minutes apart.
+The feature may differ from TMDB's runtime by 5 minutes or by 5% of that
+runtime, whichever is more, in either direction: 5 min for a 90-minute movie,
+6 for one of 130, 9 for one of 180. TMDB rounds and sometimes counts the
+credits differently, which that covers; a neighbouring part of a series or a
+sequel is usually 10-20 minutes apart, and an extended cut is longer still.
+The review lets you confirm an extended cut in one click.
 """
 
 from __future__ import annotations
 
-# Minutes the feature may run under TMDB's runtime before it warns. Disc
-# features rarely run more than a few minutes under the theatrical runtime;
-# TMDB rounds and sometimes counts the credits differently.
-SHORTER_TOLERANCE_MIN = 8
-# Minutes the feature may run over TMDB's runtime before it warns.
-LONGER_TOLERANCE_MIN = 12
+# The feature is within tolerance when it differs by at most this many minutes...
+TOLERANCE_MIN = 5
+# ...or by at most this share of TMDB's runtime, whichever allows more.
+TOLERANCE_RATIO = 0.05
+
+
+def runtime_tolerance_min(tmdb_runtime_min: int) -> float:
+    """Minutes the feature may run over or under ``tmdb_runtime_min`` without a warning."""
+    return max(TOLERANCE_MIN, TOLERANCE_RATIO * tmdb_runtime_min)
 
 
 def runtime_mismatch(feature_seconds: int | None, tmdb_runtime_min: int | None) -> int | None:
@@ -30,7 +34,7 @@ def runtime_mismatch(feature_seconds: int | None, tmdb_runtime_min: int | None) 
         return None
     feature_min = round(feature_seconds / 60)
     diff = feature_min - tmdb_runtime_min
-    if -SHORTER_TOLERANCE_MIN <= diff <= LONGER_TOLERANCE_MIN:
+    if abs(diff) <= runtime_tolerance_min(tmdb_runtime_min):
         return None
     return diff
 

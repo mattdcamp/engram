@@ -2390,8 +2390,8 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                                 <span className="checkbox-text">
                                     <strong>Check a movie's length before filing it</strong>
                                     <span className="checkbox-hint">
-                                        Hold a movie for review when its feature runs more than 8 minutes under or 12
-                                        minutes over the chosen movie's runtime on TMDB, and say so on the review page.
+                                        Hold a movie for review when its feature differs from the chosen movie's runtime
+                                        on TMDB by more than 5 minutes or 5%, whichever is more, and say so on the review page.
                                         Catches a disc filed as the wrong movie, such as Part 1 identified as Part 2.
                                         An extended cut is confirmed with the usual Select.
                                     </span>

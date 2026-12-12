@@ -70,7 +70,7 @@ export function ReviewSection() {
             <ToggleSetting
                 field="warn_movie_runtime_mismatch"
                 label="Check a movie’s length before filing it"
-                help="Hold a movie for review when its feature runs more than 8 minutes under or 12 minutes over the chosen movie’s runtime on TMDB. Catches a disc filed as the wrong movie, such as Part 1 identified as Part 2."
+                help="Hold a movie for review when its feature differs from the chosen movie’s runtime on TMDB by more than 5 minutes or 5%, whichever is more. Catches a disc filed as the wrong movie, such as Part 1 identified as Part 2."
             />
             <ToggleSetting
                 field="movie_dialogue_check"
