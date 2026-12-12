@@ -381,3 +381,42 @@ class TestEndpoint:
         assert await _samples(job.id) == []
         async with _unit_session_factory() as db:
             assert (await db.execute(select(DiscJob))).first() is None
+
+
+MOUNTSTATS = """\
+device overlay mounted on / with fstype overlay
+device 10.8.11.5:/mnt/belle/media mounted on /data with fstype nfs4 statvers=1.1
+\topts:\trw,vers=4.2
+\tbytes:\t65567622 8355056480 0 0 41387636 8357777408 10106 4641
+device 10.8.11.5:/mnt/belle/media mounted on /data/library with fstype nfs4 statvers=1.1
+\tbytes:\t65567622 8355056480 0 0 41387636 8357777408 10106 4641
+device nas:/backups mounted on /backup with fstype nfs statvers=1.1
+\tbytes:\t1 2 0 0 100 200 0 0
+device tmpfs mounted on /tmp with fstype tmpfs
+"""
+
+
+class TestNfsTraffic:
+    def test_sums_what_went_over_the_wire_once_per_export(self):
+        assert rs.nfs_server_bytes(MOUNTSTATS) == (41387636 + 100, 8357777408 + 200)
+
+    def test_no_nfs_mounts_is_zero(self):
+        assert rs.nfs_server_bytes("device tmpfs mounted on /tmp with fstype tmpfs\n") == (0, 0)
+
+    def test_a_container_counts_host_mounted_nfs_as_network(self, tmp_path, monkeypatch):
+        stats = tmp_path / "mountstats"
+        stats.write_text(MOUNTSTATS, encoding="utf-8")
+        monkeypatch.setattr(rs, "MOUNTSTATS_PATH", str(stats))
+        monkeypatch.setattr(rs, "_in_container", lambda: False)
+        outside = rs.read_counters().net
+        monkeypatch.setattr(rs, "_in_container", lambda: True)
+        inside = rs.read_counters().net
+        assert outside is not None and inside is not None
+        # Interface counters only grow between the two readings.
+        assert inside[0] - outside[0] >= 41387636 + 100
+        assert inside[1] - outside[1] >= 8357777408 + 200
+
+    def test_unreadable_mountstats_keeps_the_interface_figures(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(rs, "MOUNTSTATS_PATH", str(tmp_path / "missing"))
+        monkeypatch.setattr(rs, "_in_container", lambda: True)
+        assert rs.read_counters().net is not None

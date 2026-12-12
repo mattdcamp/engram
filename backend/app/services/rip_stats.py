@@ -154,7 +154,56 @@ def read_counters() -> Counters:
         reading.net = (rx, tx)
     except Exception:
         logger.debug("rip stats: network counters unavailable", exc_info=True)
+    if reading.net is not None and _in_container():
+        # In a container, a volume the host mounted over NFS (a Kubernetes or
+        # Docker NFS volume) is carried by the host's kernel, not this network
+        # namespace, so the interfaces above never see it. For a rip staged on
+        # a NAS that traffic IS the network use, so it is added here.
+        try:
+            with open(MOUNTSTATS_PATH, encoding="utf-8", errors="replace") as handle:
+                nfs_rx, nfs_tx = nfs_server_bytes(handle.read())
+            reading.net = (reading.net[0] + nfs_rx, reading.net[1] + nfs_tx)
+        except Exception:
+            logger.debug("rip stats: NFS counters unavailable", exc_info=True)
     return reading
+
+
+MOUNTSTATS_PATH = "/proc/self/mountstats"
+
+
+def _in_container() -> bool:
+    """Whether this process has its own network namespace beside host-mounted volumes.
+
+    With host networking the NFS traffic is already on the interfaces and would
+    be counted twice; that setup is rare and only overstates the network line.
+    """
+    return bool(os.environ.get("KUBERNETES_SERVICE_HOST")) or os.path.exists("/.dockerenv")
+
+
+def nfs_server_bytes(mountstats: str) -> tuple[int, int]:
+    """Bytes (read from, written to) NFS servers, summed over every NFS mount.
+
+    Parses ``/proc/self/mountstats``. Each NFS mount has a ``bytes:`` line of
+    eight counters; the fifth and sixth are what went over the wire
+    (``serverreadbytes``, ``serverwritebytes``). The same export mounted twice
+    shares one set of counters, so each device is counted once.
+    """
+    read = written = 0
+    seen: set[str] = set()
+    device: str | None = None
+    for line in mountstats.splitlines():
+        text = line.strip()
+        if text.startswith("device "):
+            parts = text.split()
+            is_nfs = "fstype" in parts and parts[parts.index("fstype") + 1].startswith("nfs")
+            device = parts[1] if is_nfs and len(parts) > 1 else None
+        elif text.startswith("bytes:") and device is not None and device not in seen:
+            fields = text.split()[1:]
+            if len(fields) >= 6:
+                seen.add(device)
+                read += int(fields[4])
+                written += int(fields[5])
+    return read, written
 
 
 def optical_device_name(drive_id: str | None) -> str | None:
