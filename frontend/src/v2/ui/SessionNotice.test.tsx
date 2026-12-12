@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { approveDisc } from '../api/queries';
 import { CommandPalette } from '../commands/CommandPalette';
 import { LiveContext } from '../live/liveConnection';
-import { DOWN_GRACE_MS, interpretHealth, RECHECK_MS } from '../live/reach';
+import { claimSignInReload, DOWN_GRACE_MS, interpretHealth, RECHECK_MS, RELOAD_GAP_MS } from '../live/reach';
 import { SessionNotice } from './SessionNotice';
 
 /** What `/health` does next: answer like this, or throw (a network error). */
@@ -40,11 +40,16 @@ function renderNotice(connected: boolean) {
 
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
+const reload = vi.fn();
+
 beforeEach(() => {
     vi.useFakeTimers();
     health = { status: 200 };
     apiFails = false;
     stubFetch();
+    reload.mockClear();
+    sessionStorage.clear();
+    vi.stubGlobal('location', { ...window.location, reload });
 });
 afterEach(() => {
     vi.useRealTimers();
@@ -80,8 +85,26 @@ describe('SessionNotice', () => {
         await wait(1000);
         const alert = screen.getByRole('alert');
         expect(alert).toHaveTextContent('Signed out');
-        expect(alert).toHaveTextContent('Reload to sign in again.');
-        expect(screen.getByRole('button', { name: 'Reload' })).toBeEnabled();
+        expect(alert).toHaveTextContent('Reloading to sign in.');
+        expect(reload).toHaveBeenCalledOnce();
+    });
+
+    it('does not reload again when it just did: it leaves the Reload button', async () => {
+        // The page reloaded for a lost sign-in a moment ago and is still signed out.
+        expect(claimSignInReload()).toBe(true);
+        health = { type: 'opaqueredirect', status: 0 };
+        renderNotice(false);
+        await wait(DOWN_GRACE_MS + 2 * RECHECK_MS);
+        expect(reload).not.toHaveBeenCalled();
+        expect(screen.getByRole('alert')).toHaveTextContent('Reload to sign in again.');
+        fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+        expect(reload).toHaveBeenCalledOnce();
+    });
+
+    it('reloads for a lost sign-in at most once a minute per tab', () => {
+        expect(claimSignInReload(1_000_000)).toBe(true);
+        expect(claimSignInReload(1_000_000 + RELOAD_GAP_MS - 1)).toBe(false);
+        expect(claimSignInReload(1_000_000 + RELOAD_GAP_MS)).toBe(true);
     });
 
     it("says it can't reach Engram when /health throws, and clears once both are back", async () => {
@@ -90,6 +113,9 @@ describe('SessionNotice', () => {
         await wait(DOWN_GRACE_MS);
         expect(screen.getByRole('alert')).toHaveTextContent("Can't reach Engram");
         expect(screen.getByRole('alert')).toHaveTextContent('Retrying.');
+        // An unreachable server never reloads the page: it would only go blank.
+        await wait(5 * RECHECK_MS);
+        expect(reload).not.toHaveBeenCalled();
 
         // The server answers again, but the live connection is still down: keep the notice.
         health = { status: 200 };
@@ -110,14 +136,10 @@ describe('SessionNotice', () => {
         expect(screen.getByRole('alert')).toHaveTextContent('Signed out');
     });
 
-    it('reloads the page from the Reload button, never on its own', async () => {
-        const reload = vi.fn();
-        vi.stubGlobal('location', { ...window.location, reload });
+    it('reloads once on its own for a 401 too, however long it stays signed out', async () => {
         health = { status: 401 };
         renderNotice(false);
         await wait(DOWN_GRACE_MS + 5 * RECHECK_MS);
-        expect(reload).not.toHaveBeenCalled();
-        fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
         expect(reload).toHaveBeenCalledOnce();
     });
 });
