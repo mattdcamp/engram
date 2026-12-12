@@ -91,6 +91,19 @@ function stubServer(plans: Record<number, ReviewPlan> = { 1: moviePlan, 2: tvPla
         const json = (data: unknown) =>
             new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } });
         const id = Number(/^\/api\/jobs\/(\d+)/.exec(path)?.[1]);
+        if (path.endsWith('/review/destinations')) {
+            const decisions = (body as { decisions: { title_id: number; episode_code?: string }[] }).decisions;
+            return json({
+                destinations: decisions.map((d) => ({
+                    title_id: d.title_id,
+                    path: `/library/${d.episode_code ?? 'movie'}.mkv`,
+                    relative_path: d.episode_code ? `Firefly/Season 01/Firefly - ${d.episode_code}.mkv` : 'Blade Runner (1982)/Blade Runner (1982).mkv',
+                    is_folder: false,
+                    exists: d.episode_code === 'S01E01',
+                    problem: null,
+                })),
+            });
+        }
         if (request.method === 'POST') {
             jobs[id] = { ...jobs[id], state: 'completed' };
             return json({ status: 'reviewed' });
@@ -122,7 +135,8 @@ async function renderQueue(at = '/v2/review') {
 
 const card = (id: number) => document.querySelector<HTMLElement>(`[data-card="${id}"]`)!;
 const progress = () => document.querySelector<HTMLElement>('[data-progress]')!;
-const posts = () => requests.filter((r) => r.method === 'POST');
+// Asking where tracks would go changes nothing, so it is not one of the things a test counts as done.
+const posts = () => requests.filter((r) => r.method === 'POST' && !r.path.endsWith('/review/destinations'));
 
 describe('the review queue', () => {
     it('lists every disc waiting, with the first one open', async () => {
@@ -134,6 +148,21 @@ describe('the review queue', () => {
         expect(within(card(2)).getByRole('button', { name: /Firefly/ })).toHaveAttribute('aria-expanded', 'false');
         expect(await within(card(2)).findByText('1 track needs an episode')).toBeInTheDocument();
         expect(card(2).querySelector('[data-panel]')).toBeNull();
+    });
+
+    it('shows where the movie would be filed', async () => {
+        stubServer();
+        await renderQueue('/v2/review/1');
+        expect(await within(card(1)).findByText('Blade Runner (1982)/Blade Runner (1982).mkv')).toBeInTheDocument();
+    });
+
+    it('shows where each episode would be filed, and says when a file is already there', async () => {
+        stubServer();
+        await renderQueue('/v2/review/2');
+        const first = await within(card(2)).findByText('Firefly/Season 01/Firefly - S01E01.mkv');
+        expect(first.closest('[data-destination]')).toHaveTextContent('a file is already there');
+        const sent = requests.filter((r) => r.path === '/api/jobs/2/review/destinations').pop();
+        expect((sent?.body as { decisions: unknown[] }).decisions).toContainEqual({ title_id: 101, episode_code: 'S01E01' });
     });
 
     it('filing a disc collapses it in place and opens the next, without leaving the queue', async () => {

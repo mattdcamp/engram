@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { ReviewTrack } from '../api/queries';
+import type { Destination, ReviewTrack } from '../api/queries';
 import { CommandButton } from '../commands/CommandButton';
 import type { Command } from '../commands/types';
 import { clock } from '../format';
@@ -63,6 +63,7 @@ export function TrackRow({
     selection,
     actions = [],
     previewJobId,
+    destination,
 }: {
     track: ReviewTrack;
     /** "S01E03 · The Train Job" for a track already matched, when it isn't being decided here. */
@@ -74,6 +75,8 @@ export function TrackRow({
     actions?: Command[];
     /** The disc's job, when this track has a ripped file that can be looked at and played. */
     previewJobId?: number;
+    /** Where the choice as it stands would file this track. */
+    destination?: Destination;
 }) {
     const [previewing, setPreviewing] = useState(false);
     return (
@@ -106,6 +109,21 @@ export function TrackRow({
                 </p>
                 {control.kind === 'episode' && control.conflict && (
                     <p className="mt-0.5 text-sm text-bad">Another track has this episode too.</p>
+                )}
+                {destination?.relative_path && (
+                    <p className="mt-1 text-xs text-faint" data-destination>
+                        Goes to{' '}
+                        <span className="font-mono break-all text-muted">
+                            {destination.relative_path}
+                            {destination.is_folder ? '/' : ''}
+                        </span>
+                        {destination.exists && <span className="font-medium text-warn"> · a file is already there</span>}
+                    </p>
+                )}
+                {destination && !destination.relative_path && destination.problem && (
+                    <p className="mt-1 text-xs break-words text-warn" data-destination>
+                        {destination.problem}
+                    </p>
                 )}
             </div>
             <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-80 sm:shrink-0">

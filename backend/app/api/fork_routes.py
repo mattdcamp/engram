@@ -7,6 +7,7 @@ endpoint is a thin read over the pipeline's own records; the rules live in
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import asdict
 from typing import Annotated, Any
 
@@ -26,6 +27,7 @@ from app.core.review_plan import (
 )
 from app.database import get_session
 from app.models.disc_job import DiscJob, DiscTitle
+from app.services.destination_preview import Decision, preview_destinations
 
 router = APIRouter(prefix="/api", tags=["v2"])
 
@@ -147,3 +149,60 @@ async def get_review_plan(
         tmdb_configured=bool(config.tmdb_api_key),
     )
     return ReviewPlanResponse.model_validate(asdict(plan))
+
+
+class DestinationDecision(BaseModel):
+    title_id: int
+    episode_code: str | None = Field(
+        default=None,
+        max_length=40,
+        description=(
+            "TV: an episode code, ``extra`` or ``skip``. "
+            "Movie: leave out for the feature, or ``extra`` / ``skip``."
+        ),
+    )
+    edition: str | None = Field(default=None, max_length=80)
+
+
+class DestinationsRequest(BaseModel):
+    decisions: list[DestinationDecision] = Field(max_length=500)
+
+
+class DestinationResponse(BaseModel):
+    title_id: int
+    path: str | None = Field(description="The full library path; null when the track is not filed.")
+    relative_path: str | None = Field(description="The same path from the library folder down.")
+    is_folder: bool = Field(
+        description="The path is the folder the file goes into (a movie's Extras)."
+    )
+    exists: bool = Field(description="Another file already holds this place in the library.")
+    problem: str | None = Field(description="Why no path could be worked out, in words.")
+
+
+class DestinationsResponse(BaseModel):
+    destinations: list[DestinationResponse]
+
+
+@router.post("/jobs/{job_id}/review/destinations", response_model=DestinationsResponse)
+async def preview_review_destinations(
+    request: DestinationsRequest,
+    job: Annotated[DiscJob, Depends(get_job_or_404)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> DestinationsResponse:
+    """Where the given review decisions would file each track. Moves nothing.
+
+    The paths come from the organizer's own naming, so they are the ones filing
+    would use; ``exists`` says a file is already in that place.
+    """
+    from app.api.history_edit_routes import _job_info, _roots
+
+    titles = list(
+        (await session.execute(select(DiscTitle).where(DiscTitle.job_id == job.id))).scalars().all()
+    )
+    info = _job_info(job, titles)
+    sources = {t.id or 0: t.output_filename for t in titles}
+    decisions = [Decision(d.title_id, d.episode_code, d.edition) for d in request.decisions]
+    roots = await _roots()
+    # Off the event loop: an {episode_title} format asks TMDB (cached) for the roster.
+    found = await asyncio.to_thread(preview_destinations, info, sources, decisions, roots)
+    return DestinationsResponse(destinations=[DestinationResponse(**asdict(d)) for d in found])
