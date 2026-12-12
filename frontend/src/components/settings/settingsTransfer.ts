@@ -122,6 +122,7 @@ const LABELS: Record<string, string> = {
     import_watch_path: 'Import watch folder',
     extras_policy: 'Extras handling',
     always_review: 'Always review',
+    warn_movie_runtime_mismatch: "Check a movie's length before filing it",
     skip_duplicate_titles: 'Skip duplicate titles',
     disc_episode_entry: 'Type in the episodes printed on a disc',
     skip_alternate_versions: 'Rip only the original version of a film',

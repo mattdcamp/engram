@@ -158,6 +158,12 @@ class AppConfig(SQLModel, table=True):
     # confirming each disc by hand beats discovering a mis-file after the move.
     always_review: bool = Field(default=False, sa_column_kwargs={"server_default": text("0")})
 
+    # Hold a movie for review, with a warning, when its feature runs far from the
+    # chosen TMDB movie's runtime (a Part 1 disc identified as Part 2, say).
+    warn_movie_runtime_mismatch: bool = Field(
+        default=False, sa_column_kwargs={"server_default": text("0")}
+    )
+
     # Skip, before the rip, a Blu-ray title that is a second listing of another
     # title's video (the bare clip a playlist plays). Off: every listing is ripped.
     skip_duplicate_titles: bool = Field(

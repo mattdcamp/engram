@@ -170,6 +170,14 @@ MOVIE_ALWAYS_REVIEW_REASON = (
     "Manual review is on for every disc. Confirm the feature below, then select it to organize."
 )
 
+# Review reason for a movie held because its feature runs far from the chosen
+# movie's TMDB runtime (warn_movie_runtime_mismatch). The specific lengths are in
+# job.runtime_warning, which the review page shows on its own.
+MOVIE_RUNTIME_REVIEW_REASON = (
+    "The feature's length doesn't match the chosen movie. Check the movie is right, "
+    "then select the feature to organize."
+)
+
 # Job-level failure wording that carries no diagnostic value on its own. A
 # force-advance may replace one of these with the specific reason it knows
 # (see _stamp_generic_failure_reason); anything else is left alone. "Cancelled
@@ -4836,7 +4844,13 @@ class JobManager:
                 if sent_to_review:
                     return
 
-            if await self._hold_movie_for_always_review(job, job_id, ripped_titles, session):
+            runtime_warning = await self._movie_runtime_warning(job, ripped_titles)
+            if job.runtime_warning != runtime_warning:
+                job.runtime_warning = runtime_warning
+                session.add(job)
+            if await self._hold_movie_for_always_review(
+                job, job_id, ripped_titles, session, runtime_warning=runtime_warning
+            ):
                 return
 
             # Single title flow (Standard Movie). Commit ORGANIZING and
@@ -5220,14 +5234,64 @@ class JobManager:
         await ws_manager.broadcast_job_update(job_id, JobState.REVIEW_NEEDED.value, error=reason)
         return True
 
+    async def _movie_runtime_warning(
+        self, job: DiscJob, ripped_titles: list[DiscTitle]
+    ) -> str | None:
+        """Warn when the feature runs far from the chosen movie's TMDB runtime.
+
+        Only with ``warn_movie_runtime_mismatch`` on. Catches a wrong identity
+        before it is filed, e.g. the Deathly Hallows Part 1 disc (146 min)
+        identified as Part 2 (130 min). Best effort: no TMDB id, no key or a failed
+        lookup means no warning. See ``app.core.movie_runtime`` for the window.
+        """
+        from app.core.movie_runtime import runtime_warning_text
+        from app.matcher.tmdb_client import fetch_movie_runtime
+        from app.services.config_service import get_config
+
+        config = await get_config()
+        if not getattr(config, "warn_movie_runtime_mismatch", False):
+            return None
+        if not job.tmdb_id or not config.tmdb_api_key:
+            return None
+        # The same pick _finalize_ripped_movie organizes: the selected title, else
+        # the first.
+        feature = next((t for t in ripped_titles if t.is_selected), None)
+        if feature is None and ripped_titles:
+            feature = ripped_titles[0]
+        if feature is None:
+            return None
+        try:
+            runtime = await asyncio.to_thread(
+                fetch_movie_runtime, str(job.tmdb_id), config.tmdb_api_key
+            )
+        except Exception as e:  # best-effort; a lookup failure only skips the warning
+            logger.warning(
+                f"Job {sanitize_log_value(job.id)}: runtime lookup for the runtime check "
+                f"failed: {e}",
+                exc_info=True,
+            )
+            return None
+        warning = runtime_warning_text(
+            feature.duration_seconds, runtime, job.tmdb_name or job.detected_title
+        )
+        if warning:
+            logger.info(f"Job {sanitize_log_value(job.id)}: {warning}")
+        return warning
+
     async def _hold_movie_for_always_review(
         self,
         job: DiscJob,
         job_id: int,
         ripped_titles: list[DiscTitle],
         session,
+        *,
+        runtime_warning: str | None = None,
     ) -> bool:
         """Park a settled movie disc in review when ``always_review`` is on (#937).
+
+        Also parks it, whatever ``always_review`` says, when ``runtime_warning`` is
+        set: the feature runs far from the chosen movie's runtime, so a wrong
+        identity is caught before the file moves.
 
         The TV twin of this gate lives in ``check_job_completion``, which a movie
         never reaches: disc rips, post-rip identity answers and imports all end in
@@ -5243,7 +5307,7 @@ class JobManager:
         """
         from app.services.config_service import get_config
 
-        if not (await get_config()).always_review:
+        if not (runtime_warning or (await get_config()).always_review):
             return False
         feature = next((t for t in ripped_titles if t.is_selected), None)
         if feature is None and ripped_titles:
@@ -5280,7 +5344,7 @@ class JobManager:
             dt.match_details = _merge_match_details(dt.match_details, marker)
             session.add(dt)
 
-        reason = MOVIE_ALWAYS_REVIEW_REASON
+        reason = MOVIE_RUNTIME_REVIEW_REASON if runtime_warning else MOVIE_ALWAYS_REVIEW_REASON
         succeeded = await state_machine.transition_to_review(
             job, session, reason=reason, broadcast=False
         )
@@ -5304,10 +5368,14 @@ class JobManager:
                 job_id, dt.id, dt.state.value, is_extra=True, match_details=dt.match_details
             )
         await ws_manager.broadcast_job_update(
-            job_id, JobState.REVIEW_NEEDED.value, review_reason=reason
+            job_id,
+            JobState.REVIEW_NEEDED.value,
+            review_reason=reason,
+            runtime_warning=runtime_warning or "",
         )
         logger.info(
-            f"Job {sanitize_log_value(job_id)}: always_review enabled, holding movie "
+            f"Job {sanitize_log_value(job_id)}: "
+            f"{'runtime mismatch' if runtime_warning else 'always_review enabled'}, holding movie "
             f"(feature title {feature.title_index}, {len(held)} extra(s) held)"
         )
         return True

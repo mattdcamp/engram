@@ -237,6 +237,11 @@ class DiscJob(SQLModel, table=True):
     # on the job card so degraded heuristic-only results name their cause (#243).
     # None when TMDB participated normally.
     tmdb_degraded_reason: str | None = None
+    # Set when a movie's feature runs far from the chosen TMDB movie's runtime
+    # (warn_movie_runtime_mismatch), e.g. "Feature is 146 min; X runs 130 min on
+    # TMDB." Shown on the review page; recomputed at each movie finalize and
+    # cleared by a re-identify. None = no warning.
+    runtime_warning: str | None = None
     # Which episode numbering this job's matched_episode codes, references and
     # filenames use (TheTVDB spec 2026-10-08). "tmdb" is the canonical default;
     # "tvdb" means TheTVDB official order. server_default so rows that predate

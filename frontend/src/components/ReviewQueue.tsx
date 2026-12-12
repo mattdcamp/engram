@@ -1106,6 +1106,11 @@ function ReviewQueue() {
                     style={{ maxWidth: sv.reviewMovieMaxWidth }}
                 >
                     {error && <SvNotice tone="error">› ERROR: {error}</SvNotice>}
+                    {job.runtime_warning && (
+                        <SvNotice tone="error" testid="runtime-warning-notice">
+                            › {job.runtime_warning}
+                        </SvNotice>
+                    )}
                     <SvNotice tone="warn">
                         {(() => {
                             const notice = movieReviewNotice(titles);

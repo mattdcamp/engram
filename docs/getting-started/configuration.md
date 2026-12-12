@@ -403,6 +403,27 @@ With [Track details](#display-preferences) on, the versions are marked **LIKELY
 ORIGINAL** and **ALT VERSION** on the dashboard and the movie review page, whether or
 not the setting is on.
 
+#### Movie length check
+
+| Field | Description | Default |
+|-------|-------------|---------|
+| `warn_movie_runtime_mismatch` | Hold a movie for review when its feature's length is far from the chosen movie's runtime | `false` |
+
+A movie disc identified as the wrong film is easy to miss: the Deathly Hallows Part 1
+disc picked as Part 2 files a 146-minute feature under Part 2's name. With **Check a
+movie's length before filing it** on (Settings, under Naming & extras), Engram compares
+the feature it is about to file with the chosen movie's runtime on TMDB. When the
+feature runs more than 8 minutes under or more than 12 minutes over, the disc is held
+in the Review Queue, whether or not **Review every disc before organizing** is on, and
+the movie review page says, for example, "Feature is 146 min; Harry Potter and the
+Deathly Hallows: Part 2 runs 130 min on TMDB."
+
+The window is lopsided because TMDB lists the theatrical runtime: a feature well under
+it is suspect, while extended cuts run longer. An extended cut more than 12 minutes
+over is still held, and **Select** files it as usual; a wrong movie is fixed with
+**Wrong title?**, and the check runs again for the new identity. No warning is given
+when the movie has no TMDB id or runtime, or the lookup fails.
+
 ### Import Watch Folder
 
 Engram can auto-ingest pre-ripped MKV files dropped into a watched folder. See the

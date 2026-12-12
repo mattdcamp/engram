@@ -195,6 +195,7 @@ interface ConfigData {
     extrasPolicy: string;
     makemkvMinTitleLength: number;
     alwaysReview: boolean;
+    warnMovieRuntimeMismatch: boolean;
     skipDuplicateTitles: boolean;
     discEpisodeEntry: boolean;
     skipAlternateVersions: boolean;
@@ -302,6 +303,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
         extrasPolicy: 'keep',
         makemkvMinTitleLength: 120,
         alwaysReview: false,
+        warnMovieRuntimeMismatch: false,
         skipDuplicateTitles: false,
         discEpisodeEntry: false,
         skipAlternateVersions: false,
@@ -525,6 +527,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                     extrasPolicy: data.extras_policy || 'keep',
                     makemkvMinTitleLength: data.makemkv_min_title_length ?? 120,
                     alwaysReview: data.always_review ?? false,
+                    warnMovieRuntimeMismatch: data.warn_movie_runtime_mismatch ?? false,
                     skipDuplicateTitles: data.skip_duplicate_titles ?? false,
                     discEpisodeEntry: data.disc_episode_entry ?? false,
                     skipAlternateVersions: data.skip_alternate_versions ?? false,
@@ -826,6 +829,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                     extras_policy: config.extrasPolicy,
                     makemkv_min_title_length: config.makemkvMinTitleLength,
                     always_review: config.alwaysReview,
+                    warn_movie_runtime_mismatch: config.warnMovieRuntimeMismatch,
                     skip_duplicate_titles: config.skipDuplicateTitles,
                     disc_episode_entry: config.discEpisodeEntry,
                     skip_alternate_versions: config.skipAlternateVersions,
@@ -2346,6 +2350,25 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                                         the match was. The matcher still runs and pre-fills its best guess — you
                                         get the last word before anything moves into the library. Worth turning
                                         on for shows the matcher struggles with.
+                                    </span>
+                                </span>
+                            </label>
+                        </div>
+
+                        <div className="form-group checkbox-group">
+                            <label className="checkbox-label checkbox-plain">
+                                <input
+                                    type="checkbox"
+                                    checked={config.warnMovieRuntimeMismatch}
+                                    onChange={(e) => handleInputChange('warnMovieRuntimeMismatch', e.target.checked)}
+                                />
+                                <span className="checkbox-text">
+                                    <strong>Check a movie's length before filing it</strong>
+                                    <span className="checkbox-hint">
+                                        Hold a movie for review when its feature runs more than 8 minutes under or 12
+                                        minutes over the chosen movie's runtime on TMDB, and say so on the review page.
+                                        Catches a disc filed as the wrong movie, such as Part 1 identified as Part 2.
+                                        An extended cut is confirmed with the usual Select.
                                     </span>
                                 </span>
                             </label>

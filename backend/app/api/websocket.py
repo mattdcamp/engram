@@ -103,6 +103,7 @@ class ConnectionManager:
         conflict_status: str | None = None,
         tmdb_degraded_reason: str | None = None,
         identity_prompt_json: str | None = None,
+        runtime_warning: str | None = None,
     ) -> None:
         """Broadcast a job status update.
 
@@ -157,6 +158,9 @@ class ConnectionManager:
         # "" forwarded deliberately: clears a resolved prompt on the frontend merge.
         if identity_prompt_json is not None:
             data["identity_prompt_json"] = identity_prompt_json
+        # "" forwarded deliberately: clears a warning the last finalize dropped.
+        if runtime_warning is not None:
+            data["runtime_warning"] = runtime_warning
         await self.broadcast(data)
 
     async def broadcast_drive_event(
