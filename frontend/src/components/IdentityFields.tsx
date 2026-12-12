@@ -58,6 +58,9 @@ export default function IdentityFields({
     const [isSearching, setIsSearching] = useState(false);
     const titleInputRef = useRef<HTMLInputElement>(null);
     const searchTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    // The in-flight search; a newer query aborts it so a slow earlier response
+    // can never overwrite the results for what the user typed last.
+    const searchAbortRef = useRef<AbortController | null>(null);
 
     // Flag TV shows that have no season the form names, so a same-name show
     // (a one-season miniseries for a "Season 3" disc) isn't picked by mistake.
@@ -79,24 +82,35 @@ export default function IdentityFields({
 
     useEffect(() => () => {
         if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+        searchAbortRef.current?.abort();
     }, []);
 
     const doSearch = useCallback(async (query: string) => {
+        searchAbortRef.current?.abort();
+        searchAbortRef.current = null;
         if (!query.trim()) {
             setSearchResults([]);
+            setIsSearching(false);
             return;
         }
+        const controller = new AbortController();
+        searchAbortRef.current = controller;
         setIsSearching(true);
         try {
-            const resp = await fetch(`/api/tmdb/search?query=${encodeURIComponent(query)}`);
+            const resp = await fetch(`/api/tmdb/search?query=${encodeURIComponent(query)}`, {
+                signal: controller.signal,
+            });
             if (resp.ok) {
                 const data = await resp.json();
-                setSearchResults(data.results || []);
+                if (!controller.signal.aborted) setSearchResults(data.results || []);
             }
         } catch {
-            // Silently fail — search is optional
+            // Aborted by a newer query, or failed — search is optional
         } finally {
-            setIsSearching(false);
+            if (searchAbortRef.current === controller) {
+                searchAbortRef.current = null;
+                setIsSearching(false);
+            }
         }
     }, []);
 
@@ -115,6 +129,10 @@ export default function IdentityFields({
             tmdbId: result.tmdb_id,
             selectedYear: result.year || undefined,
         });
+        if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+        searchAbortRef.current?.abort();
+        searchAbortRef.current = null;
+        setIsSearching(false);
         setSearchResults([]);
         setSearchQuery('');
         onSearchQueryChange?.('');

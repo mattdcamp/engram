@@ -79,4 +79,42 @@ describe('IdentityFields', () => {
       ),
     );
   });
+  it('aborts a stale search so a slow earlier reply cannot overwrite newer results', async () => {
+    const result = (tmdb_id: number, name: string) => ({
+      tmdb_id, name, type: 'movie', year: '2021', poster_path: null, popularity: 1,
+    });
+    let releaseSlow: () => void = () => {};
+    const signals: AbortSignal[] = [];
+    globalThis.fetch = vi.fn((url: string, init?: RequestInit) => {
+      signals.push(init!.signal!);
+      const reply = (results: unknown[]) => ({ ok: true, json: async () => ({ results }) });
+      if (url.endsWith('query=du')) {
+        // The first query answers late, after the user has typed more.
+        return new Promise((resolve) => {
+          releaseSlow = () => resolve(reply([result(1, 'Stale Result')]));
+        });
+      }
+      return Promise.resolve(reply([result(438631, 'Dune')]));
+    }) as never;
+
+    render(
+      <IdentityFields
+        value={{ title: '', contentType: 'movie', season: '1', tmdbId: undefined }}
+        onChange={vi.fn()}
+      />,
+    );
+
+    const search = screen.getByPlaceholderText(/search/i);
+    fireEvent.change(search, { target: { value: 'du' } });
+    await vi.advanceTimersByTimeAsync(600);
+    fireEvent.change(search, { target: { value: 'dune' } });
+    await vi.advanceTimersByTimeAsync(600);
+    expect(await screen.findByText('Dune')).toBeInTheDocument();
+
+    expect(signals[0].aborted).toBe(true);
+    releaseSlow();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(screen.queryByText('Stale Result')).not.toBeInTheDocument();
+    expect(screen.getByText('Dune')).toBeInTheDocument();
+  });
 });
