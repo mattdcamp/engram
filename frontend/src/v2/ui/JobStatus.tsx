@@ -1,6 +1,7 @@
 import type { Job } from '../api/queries';
 import { timeLeft } from '../format';
 import { STATE_LABELS, WORKING } from './jobStates';
+import { ProgressBar } from './ProgressBar';
 
 /**
  * Where a disc stands, live: what Engram is doing with it, how far along and
@@ -37,11 +38,8 @@ export function JobStatus({ job }: { job: Job }) {
                 {facts.length > 0 && <span className="font-normal text-muted tabular-nums"> · {facts.join(' · ')}</span>}
             </p>
             {working && (
-                <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-raised" aria-hidden>
-                    <div
-                        className="h-full rounded-full bg-accent transition-[width] duration-700"
-                        style={{ width: `${Math.min(100, Math.max(2, progress))}%` }}
-                    />
+                <div className="mt-1.5">
+                    <ProgressBar value={job.progress_percent} label={STATE_LABELS[job.state] ?? job.state} />
                 </div>
             )}
             {working && job.looks_stuck && (

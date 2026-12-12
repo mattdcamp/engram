@@ -26,9 +26,23 @@ describe('JobStatus', () => {
         expect(container).toHaveTextContent('No progress for 10 min. It may be stuck.');
     });
 
+    it('draws the bar at the known figure straight away', () => {
+        const { getByRole } = render(<JobStatus job={job({ progress_percent: 52.4 })} />);
+        const bar = getByRole('progressbar');
+        expect(bar).toHaveAttribute('aria-valuenow', '52');
+        expect((bar.firstElementChild as HTMLElement).style.width).toBe('52.4%');
+    });
+
+    it('shows a barber pole, not an empty bar, while there is no figure', () => {
+        const { getByRole } = render(<JobStatus job={job({ state: 'matching', progress_percent: 0 })} />);
+        const bar = getByRole('progressbar');
+        expect(bar).not.toHaveAttribute('aria-valuenow');
+        expect(bar.querySelector('[data-indeterminate]')).not.toBeNull();
+    });
+
     it('shows no progress bar once filed', () => {
-        const { container } = render(<JobStatus job={job({ state: 'completed', progress_percent: 100 })} />);
+        const { container, queryByRole } = render(<JobStatus job={job({ state: 'completed', progress_percent: 100 })} />);
         expect(container).toHaveTextContent('Filed');
-        expect(container.querySelector('[aria-hidden]')).toBeNull();
+        expect(queryByRole('progressbar')).toBeNull();
     });
 });

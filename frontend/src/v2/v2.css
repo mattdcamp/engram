@@ -28,3 +28,26 @@
 body {
     @apply bg-canvas text-ink antialiased;
 }
+
+/* Progress with no figure yet: diagonal stripes sliding sideways. */
+.barber-pole {
+    background-image: repeating-linear-gradient(
+        -45deg,
+        var(--color-accent) 0 8px,
+        color-mix(in srgb, var(--color-accent) 35%, transparent) 8px 16px
+    );
+    background-size: 22.63px 100%;
+    animation: barber-pole 0.9s linear infinite;
+}
+
+@keyframes barber-pole {
+    to {
+        background-position: 22.63px 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .barber-pole {
+        animation: none;
+    }
+}
