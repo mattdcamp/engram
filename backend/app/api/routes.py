@@ -3343,6 +3343,10 @@ class SimulateDiscRequest(BaseModel):
     titles: list[dict] | None = None
     simulate_ripping: bool = True
     rip_speed_multiplier: int = 10
+    rip_seconds_per_title: float | None = None
+    """Make each simulated track take this long to rip (DEBUG only), so the
+    rip statistics graph has time to draw. Overrides ``rip_speed_multiplier``'s
+    pace when set."""
     force_review_needed: bool = False
     review_reason: str | None = None
     simulate_backup: bool = False
@@ -3470,6 +3474,10 @@ async def reset_all_jobs(session: AsyncSession = Depends(get_session)) -> dict:
     # into whichever E2E test runs next.
     cancelled = await job_manager.drain_active_tasks()
 
+    from app.services.rip_stats import delete_samples, rip_stats
+
+    rip_stats.forget()
+    await delete_samples(session)
     await session.execute(delete(DiscTitle))
     result = await session.execute(delete(DiscJob))
     await session.commit()

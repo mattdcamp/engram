@@ -11,6 +11,7 @@ from app.models.disc_job import (
 )
 from app.models.fingerprint import DiscContribution, FingerprintContribution
 from app.models.history_edit import HistoryEdit
+from app.models.rip_sample import RipSample
 from app.models.show_ordering import ShowOrderingPreference
 from app.models.ui_preference import UiPreference
 
@@ -25,6 +26,7 @@ __all__ = [
     "DiscContribution",
     "FingerprintContribution",
     "HistoryEdit",
+    "RipSample",
     "ShowOrderingPreference",
     "UiPreference",
 ]

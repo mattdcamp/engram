@@ -12,6 +12,7 @@ import {
 import { errorText, jobsKey, rosterQuery } from '../api/queries';
 import { CommandButton } from '../commands/CommandButton';
 import { DiscNote } from '../ui/DiscNote';
+import { RipGraph } from '../ui/RipGraph';
 import { useCommands } from '../commands/useCommands';
 import { clock, plural } from '../format';
 import { IdentityEdit, TrackEdit } from './EditForms';
@@ -323,6 +324,10 @@ export function HistoryDetail() {
                         ))}
                     </ul>
                 )}
+            </Section>
+
+            <Section title="Rip speeds">
+                <RipGraph jobId={detail.id} finished />
             </Section>
 
             {detail.edits.length > 0 && (

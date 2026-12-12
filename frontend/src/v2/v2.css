@@ -20,6 +20,13 @@
     --color-good: light-dark(#17703d, #63c98e);
     --color-warn: light-dark(#8a4f00, #f0b44c);
     --color-bad: light-dark(#b02e2e, #f27a7a);
+    /* Chart series (rip statistics). Three hues, validated together (all
+       pairs, both themes) for colour-vision separation and 3:1 against the
+       surface with the dataviz palette validator. Disk read and write share
+       one hue and differ by dash, so no fourth hue is needed. */
+    --color-chart-rip: light-dark(#5048d6, #8580f2);
+    --color-chart-disk: light-dark(#00a383, #00a888);
+    --color-chart-net: light-dark(#e2601f, #e76624);
 
     /* Nothing a person reads is smaller than 13px. */
     --text-xs: 0.8125rem;

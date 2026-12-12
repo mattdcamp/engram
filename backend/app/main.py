@@ -19,6 +19,7 @@ from app.api.fork_routes import router as v2_router
 from app.api.history_edit_routes import router as history_edit_router
 from app.api.preferences_routes import router as preferences_router
 from app.api.preview_routes import router as preview_router
+from app.api.stats_routes import router as stats_router
 from app.api.storage_routes import router as storage_router
 from app.api.validation import router as validation_router
 from app.config import settings
@@ -206,6 +207,7 @@ app.add_middleware(
 # Include API routes
 app.include_router(api_router)
 app.include_router(v2_router)
+app.include_router(stats_router)
 app.include_router(preview_router)
 app.include_router(preferences_router)
 app.include_router(storage_router)

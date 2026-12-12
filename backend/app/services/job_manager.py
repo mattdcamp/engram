@@ -75,6 +75,7 @@ from app.services.matching_coordinator import (
     STRICT_SCAN_POINTS,
     MatchingCoordinator,
 )
+from app.services.rip_stats import rip_stats
 from app.services.ripping_helpers import (
     SpeedCalculator,
     expected_native_index,
@@ -4321,6 +4322,25 @@ class JobManager:
                             pct = min((total_done / wanted_bytes) * 100, 100.0)
                             speed_calc.set_total(wanted_bytes)
                             speed_calc.update(total_done)
+                            # Rip statistics: a dict write, guarded so it can
+                            # never cost this tick its progress update.
+                            try:
+                                rip_stats.note_rip(
+                                    job_id,
+                                    total_done,
+                                    pct,
+                                    title_id=active_title_id,
+                                    title_index=next(
+                                        (
+                                            t.title_index
+                                            for t in sorted_titles
+                                            if t.id == active_title_id
+                                        ),
+                                        None,
+                                    ),
+                                )
+                            except Exception:
+                                pass
 
                             try:
                                 async with async_session() as prog_session:

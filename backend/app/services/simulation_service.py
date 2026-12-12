@@ -95,6 +95,7 @@ class SimulationService:
         simulate_ripping = params.get("simulate_ripping", False)
         simulate_backup = params.get("simulate_backup", False)
         rip_speed_multiplier = params.get("rip_speed_multiplier", 10)
+        rip_seconds_per_title = params.get("rip_seconds_per_title")
         title_params = params.get("titles", [])
         identity_pending = params.get("identity_pending")
 
@@ -268,6 +269,7 @@ class SimulationService:
                             rip_speed_multiplier,
                             content_type,
                             identity_pending=identity_pending,
+                            rip_seconds_per_title=rip_seconds_per_title,
                         ),
                     )
                 )
@@ -614,9 +616,12 @@ class SimulationService:
         content_type: ContentType,
         *,
         identity_pending: str | None = None,
+        rip_seconds_per_title: float | None = None,
     ) -> None:
         """Simulate the ripping process with realistic progress updates."""
         import random
+
+        from app.services.rip_stats import rip_stats
 
         # Blocking prompt kinds — titles park in QUEUED until user answers.
         blocking = identity_pending in BLOCKING_KINDS
@@ -690,10 +695,33 @@ class SimulationService:
                         actual_size_bytes=0,
                     )
 
+                title_start_bytes = cumulative_bytes
+                if rip_seconds_per_title:
+                    # A slow simulated rip, one step a second, for watching the graph.
+                    steps = max(1, round(rip_seconds_per_title))
+                    step_size = title_bytes / steps
                 for step in range(steps):
-                    await asyncio.sleep(0.1 / speed_multiplier)
-                    cumulative_bytes += step_size
+                    if rip_seconds_per_title:
+                        # SIMULATION: an uneven pace, so the speed graph has shape.
+                        await asyncio.sleep(rip_seconds_per_title / steps)
+                        step_bytes = step_size * random.uniform(0.6, 1.4)
+                    else:
+                        await asyncio.sleep(0.1 / speed_multiplier)
+                        step_bytes = step_size
+                    cumulative_bytes = min(
+                        cumulative_bytes + step_bytes, title_start_bytes + title_bytes
+                    )
                     pct = min((cumulative_bytes / total_bytes) * 100, 100)
+                    # Rip statistics, marked simulated: the sampler invents the
+                    # drive, disk and network figures around this synthetic pace.
+                    rip_stats.note_rip(
+                        job_id,
+                        cumulative_bytes,
+                        pct,
+                        title_id=title.id,
+                        title_index=title.title_index,
+                        simulated=True,
+                    )
 
                     speed_val = random.uniform(3.0, 8.0)
                     remaining = total_bytes - cumulative_bytes
@@ -731,6 +759,7 @@ class SimulationService:
 
                 if ejected_mid_rip:
                     break
+                cumulative_bytes = title_start_bytes + title_bytes
 
                 title_db = await session.get(DiscTitle, title.id)
                 if title_db:

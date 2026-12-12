@@ -9,6 +9,7 @@ import { useCommands } from '../commands/useCommands';
 import { jobName, plural } from '../format';
 import { JobStatus } from '../ui/JobStatus';
 import { Poster } from '../ui/Poster';
+import { RipGraph } from '../ui/RipGraph';
 import { ConfirmDialog } from './ConfirmDialog';
 import { bytes, isPhysical, nothingRippedYet, phaseOf, promptKind, promptLabel, rerippable, shortDate, type Phase } from './discPhase';
 import { TrackList } from './TrackList';
@@ -129,6 +130,12 @@ export function DiscCard({ job, summary }: { job: Job; summary?: DiscSummary }) 
             <div className="mt-2">
                 <DiscNote jobId={job.id} note={job.note} />
             </div>
+
+            {(job.state === 'ripping' || job.state === 'organizing') && (
+                <div className="mt-2">
+                    <RipGraph jobId={job.id} finished={false} compact />
+                </div>
+            )}
 
             <div className="mt-2 flex flex-col gap-2 empty:hidden">
                 {repeat && (

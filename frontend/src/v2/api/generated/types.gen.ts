@@ -3411,6 +3411,128 @@ export type ReviewTrackResponse = {
 };
 
 /**
+ * RipPhaseSpan
+ *
+ * A stretch of one phase: ``rip`` or ``organize`` (filing into the library).
+ */
+export type RipPhaseSpan = {
+    /**
+     * End S
+     */
+    end_s: number;
+    /**
+     * Phase
+     */
+    phase: string;
+    /**
+     * Start S
+     */
+    start_s: number;
+};
+
+/**
+ * RipStatsResponse
+ *
+ * A rip's measurements as columns: index ``i`` of every array is one sample.
+ *
+ * Rates are bytes per second; a None is a moment (or a whole series) that
+ * could not be measured on this host. ``live`` is true while the job can
+ * still add samples.
+ */
+export type RipStatsResponse = {
+    /**
+     * Elapsed S
+     */
+    elapsed_s: Array<number>;
+    /**
+     * Interval S
+     */
+    interval_s: number;
+    /**
+     * Job Id
+     */
+    job_id: number;
+    /**
+     * Live
+     */
+    live: boolean;
+    /**
+     * Net Rx Bps
+     */
+    net_rx_bps: Array<number | null>;
+    /**
+     * Net Tx Bps
+     */
+    net_tx_bps: Array<number | null>;
+    /**
+     * Phases
+     */
+    phases: Array<RipPhaseSpan>;
+    /**
+     * Progress
+     */
+    progress: Array<number | null>;
+    /**
+     * Read Bps
+     */
+    read_bps: Array<number | null>;
+    /**
+     * Rip Bps
+     */
+    rip_bps: Array<number | null>;
+    summary: RipStatsSummary;
+    /**
+     * Tracks
+     */
+    tracks: Array<RipTrackSpan>;
+    /**
+     * Write Bps
+     */
+    write_bps: Array<number | null>;
+};
+
+/**
+ * RipStatsSummary
+ *
+ * The whole run at a glance.
+ */
+export type RipStatsSummary = {
+    /**
+     * Duration S
+     */
+    duration_s: number;
+    net_rx_bps: SeriesSummary;
+    net_tx_bps: SeriesSummary;
+    read_bps: SeriesSummary;
+    rip_bps: SeriesSummary;
+    write_bps: SeriesSummary;
+};
+
+/**
+ * RipTrackSpan
+ *
+ * Where one track's rip starts and ends on the time axis.
+ */
+export type RipTrackSpan = {
+    /**
+     * End S
+     */
+    end_s: number;
+    /**
+     * Start S
+     */
+    start_s: number;
+    /**
+     * Title Id
+     */
+    title_id: number;
+    /**
+     * Title Index
+     */
+    title_index: number | null;
+};
+
+/**
  * RosterClaim
  *
  * Another disc's job that filed an episode a roster lists.
@@ -3547,6 +3669,22 @@ export type SeasonRosterResponse = {
 };
 
 /**
+ * SeriesSummary
+ *
+ * Average and peak of one series in bytes per second (None: never measured).
+ */
+export type SeriesSummary = {
+    /**
+     * Average
+     */
+    average: number | null;
+    /**
+     * Peak
+     */
+    peak: number | null;
+};
+
+/**
  * SetNameRequest
  *
  * Request model for setting a user-provided name on an unlabeled disc.
@@ -3616,6 +3754,10 @@ export type SimulateDiscRequest = {
      * Review Reason
      */
     review_reason?: string | null;
+    /**
+     * Rip Seconds Per Title
+     */
+    rip_seconds_per_title?: number | null;
     /**
      * Rip Speed Multiplier
      */
@@ -6474,6 +6616,36 @@ export type StartJobApiJobsJobIdStartPostResponses = {
 };
 
 export type StartJobApiJobsJobIdStartPostResponse = StartJobApiJobsJobIdStartPostResponses[keyof StartJobApiJobsJobIdStartPostResponses];
+
+export type GetRipStatsApiJobsJobIdStatsGetData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/stats';
+};
+
+export type GetRipStatsApiJobsJobIdStatsGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetRipStatsApiJobsJobIdStatsGetError = GetRipStatsApiJobsJobIdStatsGetErrors[keyof GetRipStatsApiJobsJobIdStatsGetErrors];
+
+export type GetRipStatsApiJobsJobIdStatsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: RipStatsResponse;
+};
+
+export type GetRipStatsApiJobsJobIdStatsGetResponse = GetRipStatsApiJobsJobIdStatsGetResponses[keyof GetRipStatsApiJobsJobIdStatsGetResponses];
 
 export type CommitManualSubtitlesApiJobsJobIdSubtitlesCommitPostData = {
     body: ManualSubtitleCommitRequest;

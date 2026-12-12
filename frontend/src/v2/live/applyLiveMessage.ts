@@ -7,12 +7,17 @@
  * showing it updates at once with no request. Anything the message can't
  * patch, such as a new job or derived data like a review plan, is
  * invalidated and refetched by whichever screen is showing it.
+ *
+ * `rip_sample` (a disc's latest speeds) is appended to that disc's cached rip
+ * statistics; `rip_stats_reset` (the server thinned a long rip's samples)
+ * refetches them.
  */
 import type { QueryClient } from '@tanstack/react-query';
 import { deliverLLMMatchResult } from '../../api/client';
 import type { WebSocketMessage } from '../../types';
 import { armedDrivesKey, discSummariesKey, drivesKey, parkedDiscsKey, storageKey, type ArmedIdentity } from '../api/dashboard';
 import { jobKey, jobsKey, reviewPlanKey, titlesKey, type Job, type Title } from '../api/queries';
+import { appendRipSample, ripStatsKey, type RipSampleMessage, type RipStats } from '../api/stats';
 
 /** `job_update` fields that only report progress: nothing derived changes. */
 const PROGRESS_ONLY = new Set(['progress_percent', 'current_speed', 'eta_seconds', 'current_title']);
@@ -87,7 +92,27 @@ function patchTitle(
     }
 }
 
+/** Messages only v2 reads (the shared `WebSocketMessage` type predates them). */
+type StatsMessage = RipSampleMessage | { type: 'rip_stats_reset'; job_id: number };
+
+function applyStatsMessage(queryClient: QueryClient, message: StatsMessage): void {
+    if (message.type === 'rip_stats_reset') {
+        void queryClient.invalidateQueries({ queryKey: ripStatsKey(message.job_id) });
+        return;
+    }
+    // Only a disc whose figures are cached is patched; one not fetched yet
+    // gets everything, this sample included, when it is.
+    queryClient.setQueryData<RipStats>(ripStatsKey(message.job_id), (stats) =>
+        stats ? appendRipSample(stats, message) : stats,
+    );
+}
+
 export function applyLiveMessage(queryClient: QueryClient, message: WebSocketMessage): void {
+    const kind = (message as { type: string }).type;
+    if (kind === 'rip_sample' || kind === 'rip_stats_reset') {
+        applyStatsMessage(queryClient, message as unknown as StatsMessage);
+        return;
+    }
     switch (message.type) {
         case 'job_update': {
             const { type, job_id: jobId, ...fields } = message;
