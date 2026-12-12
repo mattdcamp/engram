@@ -3649,6 +3649,66 @@ export type SpaceWarningResponse = {
 };
 
 /**
+ * SpotCheck
+ */
+export type SpotCheck = {
+    /**
+     * Completed At
+     */
+    completed_at?: string | null;
+    /**
+     * Disc Title
+     */
+    disc_title: string;
+    /**
+     * Job Id
+     */
+    job_id: number;
+    /**
+     * Match Confidence
+     */
+    match_confidence: number;
+    /**
+     * Match Source
+     */
+    match_source?: string | null;
+    /**
+     * Matched Episode
+     */
+    matched_episode: string;
+    /**
+     * Organized To
+     */
+    organized_to?: string | null;
+    /**
+     * Title Id
+     */
+    title_id: number;
+    /**
+     * Title Index
+     */
+    title_index: number;
+};
+
+/**
+ * SpotChecksResponse
+ */
+export type SpotChecksResponse = {
+    /**
+     * Below
+     *
+     * Matches under this confidence are listed.
+     */
+    below: number;
+    /**
+     * Tracks
+     *
+     * Newest disc first.
+     */
+    tracks: Array<SpotCheck>;
+};
+
+/**
  * StagingImportRequest
  *
  * Request model for importing pre-ripped MKV files from a staging directory.
@@ -5115,6 +5175,36 @@ export type RemoveManyFromHistoryApiHistoryRemovePostResponses = {
 };
 
 export type RemoveManyFromHistoryApiHistoryRemovePostResponse = RemoveManyFromHistoryApiHistoryRemovePostResponses[keyof RemoveManyFromHistoryApiHistoryRemovePostResponses];
+
+export type GetSpotChecksApiHistorySpotChecksGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/history/spot-checks';
+};
+
+export type GetSpotChecksApiHistorySpotChecksGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetSpotChecksApiHistorySpotChecksGetError = GetSpotChecksApiHistorySpotChecksGetErrors[keyof GetSpotChecksApiHistorySpotChecksGetErrors];
+
+export type GetSpotChecksApiHistorySpotChecksGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: SpotChecksResponse;
+};
+
+export type GetSpotChecksApiHistorySpotChecksGetResponse = GetSpotChecksApiHistorySpotChecksGetResponses[keyof GetSpotChecksApiHistorySpotChecksGetResponses];
 
 export type RemoveFromHistoryApiHistoryJobIdDeleteData = {
     body?: never;

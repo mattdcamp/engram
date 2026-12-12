@@ -26,6 +26,9 @@ let observers: { callback: IntersectionObserverCallback; element: Element | null
 /** What the fake server says is missing from the library; a test may fill it. */
 let drift: { checked: number; truncated: boolean; missing: unknown[] } = { checked: 0, truncated: false, missing: [] };
 
+/** What the fake server says was filed on a weak match; a test may fill it. */
+let spotChecks: { below: number; tracks: unknown[] } = { below: 0.75, tracks: [] };
+
 function stubServer(total: number) {
     vi.stubGlobal('fetch', async (request: Request) => {
         const url = new URL(request.url);
@@ -43,6 +46,7 @@ function stubServer(total: number) {
             return json({ removed: (body as { job_ids: number[] }).job_ids, refused: [] });
         }
         if (url.pathname === '/api/history/drift') return json(drift);
+        if (url.pathname === '/api/history/spot-checks') return json(spotChecks);
         if (url.pathname.endsWith('/poster')) return json({ poster_url: null });
         return json([]);
     });
@@ -75,6 +79,7 @@ beforeEach(() => {
 afterEach(() => {
     vi.unstubAllGlobals();
     drift = { checked: 0, truncated: false, missing: [] };
+    spotChecks = { below: 0.75, tracks: [] };
     requests.length = 0;
 });
 
@@ -129,6 +134,20 @@ describe('History list', () => {
         expect(within(list).getByRole('link', { name: 'Firefly · S01E02' })).toHaveAttribute('href', '/v2/history/3');
         expect(within(list).getByRole('link', { name: 'Blade Runner · extra' })).toHaveAttribute('href', '/v2/history/2');
         expect(list).toHaveTextContent('/library/tv/Firefly/S01E02.mkv');
+    });
+
+    it('lists the episodes filed on a weak match, each opening its disc', async () => {
+        spotChecks = {
+            below: 0.75,
+            tracks: [{ job_id: 3, title_id: 31, title_index: 2, disc_title: 'Firefly', matched_episode: 'S01E04', match_confidence: 0.52 }],
+        };
+        stubServer(3);
+        await renderHistory();
+        const note = await screen.findByText('1 episode was filed on a weak match');
+        const list = note.closest('[data-spot-checks]') as HTMLElement;
+        expect(within(list).getByRole('link', { name: 'Firefly · S01E04' })).toHaveAttribute('href', '/v2/history/3');
+        expect(list).toHaveTextContent('track 3, 52% sure');
+        expect(list).toHaveTextContent('under 75% sure');
     });
 
     it('searches and filters on the server', async () => {
