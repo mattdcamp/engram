@@ -1,13 +1,19 @@
-import type { ReviewTrack, RosterEpisode } from '../api/queries';
+import { useState } from 'react';
+import type { ReviewTrack } from '../api/queries';
+import { CommandButton } from '../commands/CommandButton';
+import type { Command } from '../commands/types';
 import { clock } from '../format';
+import { TrackPreview } from '../ui/TrackPreview';
 import type { Code } from './decisions';
+import { EpisodePicker } from './EpisodePicker';
+import type { EpisodeOption } from './episodeOptions';
 
 const ACTION_LABELS: Record<ReviewTrack['suggested_action'], string> = {
     feature: 'File as the movie',
     keep: 'Keep',
     assign: 'Needs an episode',
     extra: 'Extra',
-    discard: 'Skip',
+    discard: 'Discard',
     wait: 'Working',
     resolve: 'Already in the library',
     rerip: 'Rip failed',
@@ -18,6 +24,8 @@ const ACTION_TONES: Partial<Record<ReviewTrack['suggested_action'], string>> = {
     feature: 'bg-accent text-on-accent',
     keep: 'bg-good/15 text-good',
     assign: 'bg-warn/15 text-warn',
+    resolve: 'bg-warn/15 text-warn',
+    rerip: 'bg-bad/15 text-bad',
     wait: 'bg-raised text-muted',
 };
 
@@ -28,7 +36,7 @@ export type TrackControl =
     | {
           kind: 'episode';
           code: Code | null;
-          roster: RosterEpisode[] | null;
+          options: EpisodeOption[];
           conflict: boolean;
           onChange: (code: Code) => void;
       };
@@ -37,60 +45,53 @@ function Pill({ action }: { action: ReviewTrack['suggested_action'] }) {
     const label = ACTION_LABELS[action];
     if (!label) return null;
     return (
-        <span
-            className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${ACTION_TONES[action] ?? 'text-faint'}`}
-        >
+        <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${ACTION_TONES[action] ?? 'text-faint'}`}>
             {label}
         </span>
     );
 }
 
-function EpisodePicker({ track, control }: { track: ReviewTrack; control: Extract<TrackControl, { kind: 'episode' }> }) {
-    const guess = track.suggested_action === 'assign' ? track.matched_episode?.toUpperCase() : undefined;
-    const episodes = control.roster ?? [];
-    const value = control.code ?? '';
-    // Keep the current code selectable even when the roster can't be loaded.
-    const known = new Set(episodes.map((e) => e.episode_code.toUpperCase()));
-    const extraCodes = [value, guess].filter(
-        (c): c is string => !!c && c !== 'extra' && c !== 'skip' && !known.has(c.toUpperCase()),
-    );
+/**
+ * One track of a disc: what it is, why Engram put it where it did, and the
+ * control to decide it. The picker sits beside the facts on a wide screen and
+ * below them on a narrow one, at full width either way.
+ */
+export function TrackRow({
+    track,
+    episode,
+    control,
+    selection,
+    actions = [],
+    previewJobId,
+}: {
+    track: ReviewTrack;
+    /** "S01E03 · The Train Job" for a track already matched, when it isn't being decided here. */
+    episode?: string | null;
+    control: TrackControl;
+    /** Present when the track can be ticked for a bulk action. */
+    selection?: { selected: boolean; onToggle: () => void };
+    /** Things to do with just this track (re-rip, replace, keep both). */
+    actions?: Command[];
+    /** The disc's job, when this track has a ripped file that can be looked at and played. */
+    previewJobId?: number;
+}) {
+    const [previewing, setPreviewing] = useState(false);
     return (
-        <select
-            aria-label={`Track #${track.title_index}`}
-            value={value}
-            onChange={(e) => control.onChange(e.target.value)}
-            className={`max-w-44 shrink-0 rounded-lg bg-raised px-2.5 py-1.5 text-sm ring-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                control.conflict ? 'text-bad ring-bad' : value ? 'text-ink ring-line' : 'text-warn ring-warn/50'
-            }`}
+        <li
+            className={`flex flex-wrap items-start gap-x-3 gap-y-2 px-4 py-3 ${selection?.selected ? 'bg-accent/5' : ''}`}
+            data-track={track.title_index}
         >
-            {!value && <option value="">Choose…</option>}
-            {[...new Set(extraCodes)].map((code) => (
-                <option key={code} value={code}>
-                    {code}
-                    {code.toUpperCase() === guess ? ' · best guess' : ''}
-                </option>
-            ))}
-            {episodes.map((e) => (
-                <option key={e.episode_code} value={e.episode_code}>
-                    {e.episode_code} · {e.name}
-                    {e.episode_code.toUpperCase() === guess ? ' · best guess' : ''}
-                </option>
-            ))}
-            <option value="extra">Extra</option>
-            <option value="skip">Skip</option>
-        </select>
-    );
-}
-
-export function TrackRow({ track, control }: { track: ReviewTrack; control: TrackControl }) {
-    const episode =
-        control.kind !== 'episode' && track.matched_episode && track.matched_episode !== 'extra'
-            ? track.matched_episode
-            : null;
-    return (
-        <li className="flex items-center gap-4 px-4 py-3" data-track={track.title_index}>
-            <span className="w-8 shrink-0 text-sm text-faint tabular-nums">#{track.title_index}</span>
-            <div className="min-w-0 flex-1">
+            {selection && (
+                <input
+                    type="checkbox"
+                    checked={selection.selected}
+                    onChange={selection.onToggle}
+                    aria-label={`Select track #${track.title_index}`}
+                    className="mt-1 size-4 shrink-0 accent-(--color-accent)"
+                />
+            )}
+            <span className="w-8 shrink-0 pt-0.5 text-sm text-faint tabular-nums">#{track.title_index}</span>
+            <div className="min-w-0 flex-1 basis-48">
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                     <span className="font-medium tabular-nums">{clock(track.duration_seconds)}</span>
                     {track.video_resolution && (
@@ -98,26 +99,58 @@ export function TrackRow({ track, control }: { track: ReviewTrack; control: Trac
                             {track.video_resolution}
                         </span>
                     )}
-                    {episode && <span className="font-medium text-accent">{episode}</span>}
+                    {episode && <span className="font-medium break-words text-accent">{episode}</span>}
                 </p>
-                <p className="mt-0.5 text-sm text-muted" data-reason={track.reason.code}>
+                <p className="mt-0.5 text-sm break-words text-muted" data-reason={track.reason.code}>
                     {track.reason.text}
                 </p>
+                {control.kind === 'episode' && control.conflict && (
+                    <p className="mt-0.5 text-sm text-bad">Another track has this episode too.</p>
+                )}
             </div>
-            {control.kind === 'episode' && <EpisodePicker track={track} control={control} />}
-            {control.kind === 'movie' &&
-                (control.chosen ? (
-                    <Pill action="feature" />
-                ) : (
+            <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-80 sm:shrink-0">
+                {control.kind === 'episode' && (
+                    <EpisodePicker
+                        label={`Track #${track.title_index}`}
+                        options={control.options}
+                        code={control.code}
+                        conflict={control.conflict}
+                        onChange={control.onChange}
+                    />
+                )}
+                {control.kind === 'movie' &&
+                    (control.chosen ? (
+                        <Pill action="feature" />
+                    ) : (
+                        <button
+                            type="button"
+                            onClick={control.onChoose}
+                            className="rounded-full px-3 py-1 text-xs font-medium text-accent ring-1 ring-accent/40 hover:bg-accent/10 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                        >
+                            Use this cut
+                        </button>
+                    ))}
+                {control.kind === 'none' && <Pill action={track.suggested_action} />}
+                {actions.map((command) => (
+                    <CommandButton key={command.id} command={command} look="quiet" className="!py-1 !text-xs" />
+                ))}
+                {previewJobId != null && (
                     <button
                         type="button"
-                        onClick={control.onChoose}
-                        className="shrink-0 rounded-full px-3 py-1 text-xs font-medium text-accent ring-1 ring-accent/40 hover:bg-accent/10"
+                        aria-expanded={previewing}
+                        onClick={() => setPreviewing(!previewing)}
+                        className="rounded-full px-3 py-1 text-xs font-medium text-muted ring-1 ring-line hover:text-ink focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                     >
-                        Use this cut
+                        {previewing ? 'Close' : 'Look at it'}
+                        <span className="sr-only"> track #{track.title_index}</span>
                     </button>
-                ))}
-            {control.kind === 'none' && <Pill action={track.suggested_action} />}
+                )}
+            </div>
+            {previewing && previewJobId != null && (
+                <div className="w-full pt-1">
+                    <TrackPreview jobId={previewJobId} titleId={track.title_id} durationSeconds={track.duration_seconds} />
+                </div>
+            )}
         </li>
     );
 }

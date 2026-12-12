@@ -1,0 +1,523 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState, type ReactNode } from 'react';
+import {
+    aiMatchMutation,
+    errorText,
+    fileAsExtrasMutation,
+    jobQuery,
+    jobsKey,
+    reripMutation,
+    reviewBatchMutation,
+    reviewPlanKey,
+    reviewPlanQuery,
+    reviewTitleMutation,
+    rosterQuery,
+    startRipMutation,
+    titlesKey,
+    type Job,
+    type ReviewGroup,
+    type ReviewPlan,
+    type ReviewTrack,
+} from '../api/queries';
+import { CommandButton } from '../commands/CommandButton';
+import type { Command } from '../commands/types';
+import { useCommands } from '../commands/useCommands';
+import { plural } from '../format';
+import { ProgressBar } from '../ui/ProgressBar';
+import {
+    bestGuess,
+    codeFor,
+    isDecidable,
+    isEpisode,
+    isFeatureCandidate,
+    movieFeature,
+    movieLabel,
+    tvAction,
+    type Choices,
+    type Code,
+    type Resolution,
+    type Resolutions,
+} from './decisions';
+import { episodeLabel, episodeOptions } from './episodeOptions';
+import { IdentityStep } from './IdentityStep';
+import { MovieConfirm } from './MovieConfirm';
+import { TrackRow, type TrackControl } from './TrackRow';
+
+/** Track states that have a file on disk to look at. */
+const RIPPED = new Set(['review', 'matched', 'matching', 'completed']);
+
+function Group({ group, children }: { group: ReviewGroup; children: ReactNode }) {
+    return (
+        <details open={!group.collapsed} className="group border-t border-line/60" data-group={group.key}>
+            <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 select-none hover:bg-raised/50 [&::-webkit-details-marker]:hidden">
+                <span className="font-semibold tracking-tight">{group.label}</span>
+                <span className="text-sm text-muted">{group.summary}</span>
+                <svg
+                    viewBox="0 0 16 16"
+                    className="ml-auto size-4 text-faint transition-transform group-open:rotate-180"
+                    aria-hidden
+                >
+                    <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                </svg>
+            </summary>
+            <ul className="divide-y divide-line/60 border-t border-line/60">{children}</ul>
+        </details>
+    );
+}
+
+/**
+ * Everything needed to decide one disc, inside its card in the review queue:
+ * what it is, what needs attention, every track with the reason it is where
+ * it is, and one primary action. When the disc leaves review, `onDone` runs
+ * and the queue moves on.
+ */
+export function ReviewPanel({ job, onDone }: { job: Job; onDone: () => void }) {
+    const { data: plan, error } = useQuery(reviewPlanQuery(job.id));
+    if (!plan) {
+        return error ? (
+            <p role="alert" className="border-t border-line/60 px-4 py-4 text-sm break-words text-bad">
+                Couldn&apos;t load this disc: {errorText(error)}
+            </p>
+        ) : (
+            <div className="border-t border-line/60 px-4 py-5">
+                <ProgressBar value={null} label="Loading this disc" />
+            </div>
+        );
+    }
+    return <Panel key={job.id} job={job} plan={plan} onDone={onDone} />;
+}
+
+function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () => void }) {
+    const jobId = job.id;
+    const path = { job_id: jobId };
+    const queryClient = useQueryClient();
+    const isTv = plan.content_type === 'tv';
+    const reviewing = plan.job_state === 'review_needed';
+    const action = plan.primary_action;
+
+    const [choices, setChoices] = useState<Choices>(new Map());
+    const [resolutions, setResolutions] = useState<Resolutions>(new Map());
+    const [moviePick, setMoviePick] = useState<number | null>(null);
+    const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
+    const [season, setSeason] = useState<number | null>(null);
+    const [identifying, setIdentifying] = useState(false);
+    const [confirming, setConfirming] = useState(false);
+    const [note, setNote] = useState<string | null>(null);
+
+    const { data: roster } = useQuery({ ...rosterQuery(jobId, season), enabled: isTv });
+    const episodes = roster?.available ? (roster.episodes ?? null) : null;
+    const activeSeason = season ?? roster?.season_number ?? job.detected_season ?? null;
+
+    const reviewTitle = useMutation(reviewTitleMutation());
+    const reviewBatch = useMutation(reviewBatchMutation());
+    const startRip = useMutation(startRipMutation());
+    const rerip = useMutation(reripMutation());
+    const fileAsExtras = useMutation(fileAsExtrasMutation());
+    const askAi = useMutation(aiMatchMutation());
+    const all = [reviewTitle, reviewBatch, startRip, rerip, fileAsExtras, askAi];
+    const busy = all.some((m) => m.isPending);
+    const failure = all.find((m) => m.error)?.error;
+
+    /** After the server accepted something: reload this disc, then move on or say what is left. */
+    const settle = async (stillHere: string) => {
+        setChoices(new Map());
+        setResolutions(new Map());
+        setSelected(new Set());
+        setConfirming(false);
+        setIdentifying(false);
+        await Promise.all([
+            queryClient.invalidateQueries({ queryKey: reviewPlanKey(jobId) }),
+            queryClient.invalidateQueries({ queryKey: titlesKey(jobId) }),
+        ]);
+        const fresh = await queryClient.fetchQuery({ ...jobQuery(jobId), staleTime: 0 });
+        queryClient.setQueryData<Job[]>(jobsKey(), (jobs) => jobs?.map((j) => (j.id === jobId ? { ...j, ...fresh } : j)));
+        if (fresh.state === 'review_needed') setNote(stillHere);
+        else onDone();
+    };
+    const then = (stillHere: string) => ({ onSuccess: () => void settle(stillHere) });
+
+    // What can be decided, and what is ticked for a bulk action.
+    const decidable = isTv && reviewing ? plan.tracks.filter(isDecidable) : [];
+    const decidableIds = new Set(decidable.map((t) => t.title_id));
+    const picked = decidable.filter((t) => selected.has(t.title_id));
+    const setCodes = (tracks: ReviewTrack[], code: (track: ReviewTrack) => Code | null) =>
+        setChoices((prev) => {
+            const next = new Map(prev);
+            for (const track of tracks) {
+                const value = code(track);
+                if (value) next.set(track.title_id, value);
+            }
+            return next;
+        });
+
+    const tv = isTv ? tvAction(plan, choices, resolutions) : null;
+    const feature = !isTv && action.title_id != null ? movieFeature(plan, moviePick) : null;
+    const warning = plan.blockers.find((b) => b.code === 'runtime_mismatch')?.text;
+
+    // The one thing to do next (two for a movie already in the library).
+    const primary: Command[] = (() => {
+        const make = (name: string, perform: () => void, enabled = true, id = 'review.primary'): Command => ({
+            id,
+            name,
+            section: 'Review',
+            enabled: enabled && !busy,
+            busy,
+            perform,
+        });
+        if (action.code === 'start_rip') {
+            return [make(action.label, () => startRip.mutate({ path }, then('The rip has started.')))];
+        }
+        if (!reviewing) return [make(action.label, () => {}, false)];
+        if (action.code === 'identify') return [make(action.label, () => setIdentifying(true))];
+        if (action.code === 'file_movie') {
+            return [make(feature ? movieLabel(plan, feature) : action.label, () => setConfirming(true), action.enabled && !!feature)];
+        }
+        if (action.code === 'resolve_conflict' && !isTv && feature) {
+            const file = (resolution: Resolution) => () =>
+                reviewTitle.mutate(
+                    { path, body: { title_id: feature.title_id, conflict_resolution: resolution } },
+                    then('Filed. This disc still has tracks to decide.'),
+                );
+            return [
+                make('Keep both', file('rename'), true, 'review.keep-both'),
+                make('Replace the one in the library', file('overwrite'), true, 'review.replace'),
+            ];
+        }
+        if (action.code === 'file_as_extras') {
+            return [make(action.label, () => fileAsExtras.mutate({ path }, then('Filed as extras.')), action.enabled)];
+        }
+        if (tv) {
+            return [
+                make(
+                    tv.label,
+                    () =>
+                        reviewBatch.mutate(
+                            { path, body: { decisions: tv.decisions } },
+                            then('Saved. Some tracks of this disc still need you.'),
+                        ),
+                    tv.enabled,
+                ),
+            ];
+        }
+        return [make(action.label, () => {}, false)];
+    })();
+
+    const bulk: Command[] =
+        decidable.length === 0
+            ? []
+            : [
+                  {
+                      id: 'review.select-all',
+                      name: 'Select all',
+                      section: 'Review',
+                      perform: () => setSelected(new Set(decidableIds)),
+                  },
+                  {
+                      id: 'review.select-episodes',
+                      name: 'Select episodes',
+                      section: 'Review',
+                      perform: () =>
+                          setSelected(
+                              new Set(
+                                  decidable
+                                      .filter((t) => isEpisode(codeFor(t, choices)) || (t.group === 'episodes' && codeFor(t, choices) == null))
+                                      .map((t) => t.title_id),
+                              ),
+                          ),
+                  },
+                  {
+                      id: 'review.select-extras',
+                      name: 'Select extras',
+                      section: 'Review',
+                      perform: () =>
+                          setSelected(
+                              new Set(
+                                  decidable
+                                      .filter((t) => codeFor(t, choices) === 'extra' || (t.group === 'extras' && codeFor(t, choices) == null))
+                                      .map((t) => t.title_id),
+                              ),
+                          ),
+                  },
+                  {
+                      id: 'review.select-none',
+                      name: 'Clear selection',
+                      section: 'Review',
+                      enabled: picked.length > 0,
+                      perform: () => setSelected(new Set()),
+                  },
+              ];
+    const onPicked: Command[] =
+        picked.length === 0
+            ? []
+            : [
+                  {
+                      id: 'review.use-guess',
+                      name: 'Use the best guess',
+                      section: 'Review',
+                      enabled: picked.some((t) => bestGuess(t) != null),
+                      perform: () => setCodes(picked, bestGuess),
+                  },
+                  {
+                      id: 'review.make-extras',
+                      name: 'Make extras',
+                      section: 'Review',
+                      perform: () => setCodes(picked, () => 'extra'),
+                  },
+                  {
+                      id: 'review.discard',
+                      name: 'Discard',
+                      section: 'Review',
+                      perform: () => setCodes(picked, () => 'skip'),
+                  },
+                  {
+                      id: 'review.ask-ai',
+                      name: 'Ask the AI',
+                      section: 'Review',
+                      enabled: !busy,
+                      busy: askAi.isPending,
+                      perform: () => {
+                          const count = picked.length;
+                          void Promise.all(
+                              picked.map((t) =>
+                                  askAi.mutateAsync({ path: { job_id: jobId, title_id: t.title_id }, query: { background: true } }),
+                              ),
+                          ).then(
+                              () => setNote(`Asked the AI about ${plural(count, 'track')}. Its answers appear on the tracks as they arrive.`),
+                              () => {},
+                          );
+                      },
+                  },
+              ];
+    const identify: Command = {
+        id: 'review.identify',
+        name: 'Change what this disc is',
+        section: 'Review',
+        enabled: reviewing && !identifying && action.code !== 'identify',
+        perform: () => setIdentifying(true),
+    };
+    useCommands([...primary, ...bulk, ...onPicked, identify]);
+
+    const control = (track: ReviewTrack): TrackControl => {
+        if (!reviewing) return { kind: 'none' };
+        if (action.code === 'file_movie' && feature && isFeatureCandidate(track)) {
+            return { kind: 'movie', chosen: track.title_id === feature.title_id, onChoose: () => setMoviePick(track.title_id) };
+        }
+        if (decidableIds.has(track.title_id)) {
+            const code = codeFor(track, choices);
+            return {
+                kind: 'episode',
+                code,
+                options: episodeOptions(episodes, activeSeason, [code, track.matched_episode]),
+                conflict: !!tv?.conflicts.has(track.title_id),
+                onChange: (next: Code) => setChoices((prev) => new Map(prev).set(track.title_id, next)),
+            };
+        }
+        return { kind: 'none' };
+    };
+
+    const trackActions = (track: ReviewTrack): Command[] => {
+        if (!reviewing) return [];
+        const commands: Command[] = [];
+        if (track.suggested_action === 'rerip' && track.reason.evidence.rerip_possible !== false) {
+            commands.push({
+                id: `review.rerip.${track.title_id}`,
+                name: 'Rip this track again',
+                enabled: !busy,
+                perform: () =>
+                    rerip.mutate(
+                        { path: { job_id: jobId, title_id: track.title_id } },
+                        then(`Ripping track #${track.title_index} again. Keep the disc in the drive.`),
+                    ),
+            });
+        }
+        if (isTv && track.suggested_action === 'resolve') {
+            const chosen = resolutions.get(track.title_id);
+            const choose = (resolution: Resolution, name: string): Command => ({
+                id: `review.${resolution}.${track.title_id}`,
+                name: chosen === resolution ? `${name} (chosen)` : name,
+                perform: () => setResolutions((prev) => new Map(prev).set(track.title_id, resolution)),
+            });
+            commands.push(choose('rename', 'Keep both'), choose('overwrite', 'Replace'));
+        }
+        return commands;
+    };
+
+    const tracks = new Map(plan.tracks.map((t) => [t.title_id, t]));
+    const askSeason = isTv && reviewing && (plan.blockers.some((b) => b.code === 'season_unknown') || job.detected_season == null);
+    const seasons = Array.from({ length: Math.max(roster?.season_count ?? 0, 12) }, (_, i) => i + 1);
+
+    return (
+        <div className="flex flex-col" data-panel={jobId}>
+            {(plan.review_reason || plan.blockers.length > 0 || identify.enabled) && (
+                <div className="flex flex-col gap-2 border-t border-line/60 px-4 py-3">
+                    {plan.review_reason && <p className="text-sm break-words text-muted">{plan.review_reason}</p>}
+                    {plan.blockers.length > 0 && (
+                        <ul className="flex flex-col gap-2" aria-label="What needs attention">
+                            {plan.blockers.map((blocker) => (
+                                <li
+                                    key={blocker.code}
+                                    data-blocker={blocker.code}
+                                    className={`rounded-xl px-3 py-2 text-sm break-words ${
+                                        blocker.code === 'runtime_mismatch' || blocker.code === 'rip_failed'
+                                            ? 'bg-warn/10 text-warn'
+                                            : 'bg-accent/10 text-ink'
+                                    }`}
+                                >
+                                    {blocker.text}
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                    {identify.enabled && (
+                        <div>
+                            <CommandButton command={identify} look="plain" className="-ml-3" />
+                        </div>
+                    )}
+                </div>
+            )}
+
+            {(identifying || (reviewing && action.code === 'identify')) && (
+                <div className="border-t border-line/60 px-4 py-4" data-identity>
+                    <IdentityStep job={job} onDone={() => void settle('Saved. Engram is looking at the disc again.')} />
+                    {identifying && action.code !== 'identify' && (
+                        <button
+                            type="button"
+                            onClick={() => setIdentifying(false)}
+                            className="mt-3 text-sm text-muted hover:text-ink"
+                        >
+                            Leave it as it is
+                        </button>
+                    )}
+                </div>
+            )}
+
+            {askSeason && (
+                <label className="flex flex-wrap items-center gap-3 border-t border-line/60 px-4 py-3 text-sm">
+                    <span className="font-medium">Season</span>
+                    <select
+                        value={season ?? ''}
+                        onChange={(e) => setSeason(e.target.value ? Number(e.target.value) : null)}
+                        className="rounded-lg bg-raised px-2.5 py-1.5 ring-1 ring-line focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    >
+                        <option value="">{job.detected_season != null ? `Season ${job.detected_season}` : 'Choose…'}</option>
+                        {seasons.map((n) => (
+                            <option key={n} value={n}>
+                                Season {n}
+                            </option>
+                        ))}
+                    </select>
+                    <span className="text-muted">The episode lists below follow this season.</span>
+                </label>
+            )}
+            {isTv && reviewing && roster && !roster.available && (
+                <p className="border-t border-line/60 px-4 py-3 text-sm break-words text-muted">
+                    Episode names aren&apos;t available{roster.reason ? ` (${roster.reason})` : ''}. Numbered episodes are
+                    offered instead.
+                </p>
+            )}
+
+            {bulk.length > 0 && (
+                <div
+                    role="toolbar"
+                    aria-label="Select tracks"
+                    className="flex flex-wrap items-center gap-2 border-t border-line/60 px-4 py-2.5"
+                >
+                    {bulk.slice(0, 3).map((command) => (
+                        <CommandButton key={command.id} command={command} look="plain" className="ring-1 ring-line" />
+                    ))}
+                    {picked.length > 0 && (
+                        <>
+                            <span className="ml-auto text-sm text-muted">{plural(picked.length, 'track')} selected:</span>
+                            {onPicked.map((command) => (
+                                <CommandButton
+                                    key={command.id}
+                                    command={command}
+                                    look={command.id === 'review.discard' ? 'danger' : 'quiet'}
+                                />
+                            ))}
+                            <CommandButton command={bulk[3]} look="plain" />
+                        </>
+                    )}
+                </div>
+            )}
+
+            {plan.groups.map((group) => {
+                const members = group.title_ids.map((id) => tracks.get(id)).filter((t): t is ReviewTrack => !!t);
+                if (members.length === 0) return null;
+                return (
+                    <Group key={group.key} group={group}>
+                        {members.map((track) => {
+                            const trackControl = control(track);
+                            const matched =
+                                trackControl.kind !== 'episode' && isEpisode(track.matched_episode)
+                                    ? episodeLabel(track.matched_episode, episodes)
+                                    : null;
+                            return (
+                                <TrackRow
+                                    key={track.title_id}
+                                    track={track}
+                                    episode={matched}
+                                    control={trackControl}
+                                    actions={trackActions(track)}
+                                    previewJobId={RIPPED.has(track.state) ? jobId : undefined}
+                                    selection={
+                                        decidableIds.has(track.title_id)
+                                            ? {
+                                                  selected: selected.has(track.title_id),
+                                                  onToggle: () =>
+                                                      setSelected((prev) => {
+                                                          const next = new Set(prev);
+                                                          if (!next.delete(track.title_id)) next.add(track.title_id);
+                                                          return next;
+                                                      }),
+                                              }
+                                            : undefined
+                                    }
+                                />
+                            );
+                        })}
+                    </Group>
+                );
+            })}
+
+            <div className="sticky bottom-0 flex flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-b-2xl border-t border-line/60 bg-surface/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
+                {failure ? (
+                    <p role="alert" className="min-w-0 flex-1 basis-48 text-sm break-words text-bad">
+                        {errorText(failure)}
+                    </p>
+                ) : (
+                    note && (
+                        <p role="status" className="min-w-0 flex-1 basis-48 text-sm break-words text-muted">
+                            {note}
+                        </p>
+                    )
+                )}
+                {primary.map((command, index) => (
+                    <CommandButton
+                        key={command.id}
+                        command={command}
+                        look={index === primary.length - 1 ? 'primary' : 'quiet'}
+                        className="max-w-full text-left break-words whitespace-normal"
+                    />
+                ))}
+            </div>
+
+            {confirming && feature && (
+                <MovieConfirm
+                    title={movieLabel(plan, feature)}
+                    warning={warning}
+                    keepsExtras={action.keeps_extras}
+                    deletesRips={action.deletes_rips}
+                    busy={reviewTitle.isPending}
+                    onCancel={() => setConfirming(false)}
+                    onConfirm={(edition) =>
+                        reviewTitle.mutate(
+                            { path, body: { title_id: feature.title_id, edition: edition || null } },
+                            { ...then('Filed. This disc still has tracks to decide.'), onError: () => setConfirming(false) },
+                        )
+                    }
+                />
+            )}
+        </div>
+    );
+}

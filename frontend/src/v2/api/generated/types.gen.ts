@@ -547,6 +547,10 @@ export type ConfigResponse = {
      */
     max_concurrent_matches: number;
     /**
+     * Movie Dialogue Check
+     */
+    movie_dialogue_check: boolean;
+    /**
      * Naming Episode Format
      */
     naming_episode_format: string;
@@ -914,6 +918,10 @@ export type ConfigUpdate = {
      * Max Concurrent Matches
      */
     max_concurrent_matches?: number | null;
+    /**
+     * Movie Dialogue Check
+     */
+    movie_dialogue_check?: boolean | null;
     /**
      * Naming Episode Format
      */
@@ -1598,6 +1606,10 @@ export type JobResponse = {
      * Detected Title
      */
     detected_title?: string | null;
+    /**
+     * Dialogue Check Json
+     */
+    dialogue_check_json?: string | null;
     /**
      * Disc Episodes Json
      */
