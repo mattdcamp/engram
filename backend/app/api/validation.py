@@ -859,6 +859,22 @@ async def validate_discord_template_endpoint(
     return ValidationResponse(valid=True)
 
 
+def _may_use_stored_ai_key(config: object, provider: str, base_url: str) -> bool:
+    """Whether a blank-key AI test may borrow the saved key.
+
+    Only for the saved provider, and only when the request names no base URL or
+    the saved one: a key is sent as a Bearer token to the base URL, which the
+    caller controls, so lending it to a URL of the caller's choosing would hand
+    the saved key to any host. The settings form sends the saved provider and
+    base URL unchanged, so "test the saved key" keeps working.
+    """
+    stored_provider = (getattr(config, "ai_provider", "") or "").strip()
+    if provider != stored_provider:
+        return False
+    stored_base_url = (getattr(config, "ai_local_base_url", "") or "").strip()
+    return not base_url or base_url.rstrip("/") == stored_base_url.rstrip("/")
+
+
 @router.post("/validate/ai", response_model=ValidationResponse)
 async def validate_ai(
     request: AiValidationRequest,
@@ -913,7 +929,7 @@ async def validate_ai(
                 valid=False, error="Could not read the saved API key from the database"
             )
         if config is not None:
-            if not api_key:
+            if not api_key and _may_use_stored_ai_key(config, provider, base_url):
                 api_key = (getattr(config, "ai_api_key", "") or "").strip()
             if not model:
                 model = (getattr(config, "ai_model", "") or "").strip()

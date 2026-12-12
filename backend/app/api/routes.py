@@ -64,6 +64,7 @@ from app.core.restarter import (
 )
 from app.core.security import (
     is_allowed_image_url,
+    is_strictly_within_root,
     is_within_configured_roots,
     sanitize_log_value,
     sanitize_playlist_field,
@@ -3990,7 +3991,18 @@ class StagingImportRequest(BaseModel):
     detected_season: int | None = None
 
 
-@router.post("/staging/import")
+_OUTSIDE_STAGING_DETAIL = "Only a folder inside the configured staging folder can be used here."
+
+
+async def _staging_root() -> str:
+    """The configured staging root, as the staging endpoints check paths against."""
+    from app.services.config_service import get_config
+
+    config = await get_config()
+    return config.staging_path or ""
+
+
+@router.post("/staging/import", dependencies=[Depends(require_localhost_or_lan)])
 async def import_from_staging(request: StagingImportRequest) -> dict:
     """Import pre-ripped video files from a staging directory.
 
@@ -4002,8 +4014,17 @@ async def import_from_staging(request: StagingImportRequest) -> dict:
     cannot be forced through this endpoint; there is no ``force`` parameter here.
     Per-unit ``force_keys`` overrides are only available on
     ``POST /api/import/start``.
+
+    The folder must sit inside the configured staging root: the job is created
+    as regenerable staging (``drive_id="staging"``), which the default cleanup
+    policy deletes once the job completes. A folder anywhere else (a library
+    folder, say) belongs on ``POST /api/import/start``, which never deletes its
+    source.
     """
     from app.services.job_manager import job_manager
+
+    if not is_strictly_within_root(request.staging_path, await _staging_root()):
+        raise HTTPException(status_code=400, detail=_OUTSIDE_STAGING_DETAIL)
 
     staging_dir = Path(request.staging_path)
     if not staging_dir.exists():
@@ -4071,7 +4092,7 @@ async def get_orphaned_staging(session: AsyncSession = Depends(get_session)) -> 
     return {"directories": orphaned, "total_size": total_size}
 
 
-@router.delete("/staging/orphaned")
+@router.delete("/staging/orphaned", dependencies=[Depends(require_localhost_or_lan)])
 async def cleanup_orphaned_staging(session: AsyncSession = Depends(get_session)) -> dict:
     """Delete all orphaned staging directories."""
     import shutil
@@ -4121,9 +4142,14 @@ async def get_staging_size() -> dict:
     }
 
 
-@router.delete("/staging/job/{job_id}")
+@router.delete("/staging/job/{job_id}", dependencies=[Depends(require_localhost_or_lan)])
 async def cleanup_job_staging(job_id: int, session: AsyncSession = Depends(get_session)) -> dict:
-    """Delete staging files for a specific job."""
+    """Delete staging files for a specific job.
+
+    Refuses an import job, whose ``staging_path`` is the user's own source
+    folder (see ``CleanupService.delete_staging``), and any path that is not a
+    folder inside the configured staging root.
+    """
     import shutil
 
     job = await session.get(DiscJob, job_id)
@@ -4139,6 +4165,15 @@ async def cleanup_job_staging(job_id: int, session: AsyncSession = Depends(get_s
 
     if not job.staging_path:
         return {"deleted": False, "reason": "No staging path set"}
+
+    if job.drive_id == "import":
+        raise HTTPException(
+            status_code=400,
+            detail="This job imported your own folder, so Engram will not delete it.",
+        )
+
+    if not is_strictly_within_root(job.staging_path, await _staging_root()):
+        raise HTTPException(status_code=400, detail=_OUTSIDE_STAGING_DETAIL)
 
     from pathlib import Path
 

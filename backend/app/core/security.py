@@ -164,6 +164,23 @@ def is_within_configured_roots(path: os.PathLike[str] | str | None, roots: Seque
     return False
 
 
+def is_strictly_within_root(path: os.PathLike[str] | str | None, root: str | None) -> bool:
+    """Return True if ``path`` resolves inside ``root`` and is not ``root`` itself.
+
+    Guard for the staging endpoints that hand a folder to ``shutil.rmtree``:
+    only a job folder *under* the staging root may be deleted or imported as
+    regenerable staging. The root itself is refused, since deleting it would
+    take every job's staging with it. Same resolution and failure rules as
+    ``is_within_configured_roots``; an empty root authorises nothing.
+    """
+    if not root or not is_within_configured_roots(path, [root]):
+        return False
+    try:
+        return Path(path).resolve(strict=False) != Path(root).resolve(strict=False)
+    except (OSError, ValueError, TypeError):
+        return False
+
+
 _DISALLOWED_HOSTNAMES: frozenset[str] = frozenset(
     {"localhost", "metadata.google.internal", "169.254.169.254", "::1"}
 )
