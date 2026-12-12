@@ -13,6 +13,10 @@ import {
     getJobPosterApiJobsJobIdPosterGetOptions,
     getReviewPlanApiJobsJobIdReviewPlanGetOptions,
     getReviewPlanApiJobsJobIdReviewPlanGetQueryKey,
+    getSeasonRosterApiJobsJobIdSeasonRosterGetOptions,
+    startJobApiJobsJobIdStartPostMutation,
+    submitReviewApiJobsJobIdReviewPostMutation,
+    submitReviewBatchApiJobsJobIdReviewBatchPostMutation,
     listJobsApiJobsGetOptions,
     listJobsApiJobsGetQueryKey,
 } from './generated/@tanstack/react-query.gen';
@@ -22,6 +26,7 @@ export type {
     ReviewGroupResponse as ReviewGroup,
     ReviewPlanResponse as ReviewPlan,
     ReviewTrackResponse as ReviewTrack,
+    RosterEpisode,
     TitleResponse as Title,
 } from './generated/types.gen';
 
@@ -53,6 +58,27 @@ export const posterQuery = (jobId: number) => ({
     gcTime: Infinity,
     retry: false,
 });
+
+/** A TV disc's season: every episode (code, name) and which tracks claim it. */
+export const rosterQuery = (jobId: number) =>
+    getSeasonRosterApiJobsJobIdSeasonRosterGetOptions({ path: { job_id: jobId } });
+
+// Review actions. Each runs the decision (and any filing) inside the request.
+/** One movie track: file it as the movie (the other rips are deleted), or skip it. */
+export const reviewTitleMutation = () => submitReviewApiJobsJobIdReviewPostMutation();
+/** Several TV decisions at once ("S01E03", "extra", "skip"), filed together. */
+export const reviewBatchMutation = () => submitReviewBatchApiJobsJobIdReviewBatchPostMutation();
+/** Start the rip of a disc that is waiting before it. */
+export const startRipMutation = () => startJobApiJobsJobIdStartPostMutation();
+
+/** The server's reason for a failed request, in words. */
+export function errorText(error: unknown): string {
+    const detail = (error as { detail?: unknown } | null)?.detail;
+    if (typeof detail === 'string') return detail;
+    if (Array.isArray(detail) && typeof detail[0]?.msg === 'string') return detail[0].msg;
+    if (error instanceof Error) return error.message;
+    return 'Something went wrong. Try again.';
+}
 
 /** The job a generated query key is about, if any (`path.job_id`). */
 export function jobIdOfKey(queryKey: readonly unknown[]): number | null {
