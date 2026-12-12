@@ -10,6 +10,9 @@ export function createQueryClient(): QueryClient {
         defaultOptions: {
             queries: {
                 staleTime: 30_000,
+                // Kept for a day unused, so going back to a screen (or
+                // reloading) shows its last copy at once; see localCopy.ts.
+                gcTime: 24 * 60 * 60 * 1000,
                 retry: 1,
             },
         },

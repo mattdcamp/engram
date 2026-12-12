@@ -1,6 +1,7 @@
 import { Link, Outlet, useNavigate } from '@tanstack/react-router';
 import { CommandPalette } from './commands/CommandPalette';
 import { useCommands } from './commands/useCommands';
+import { RefreshProblem } from './ui/RefreshProblem';
 import { useLiveConnection } from './live/liveConnection';
 
 /** The frame around every v2 page, inside the command palette every screen registers with. */
@@ -45,6 +46,7 @@ function Frame() {
                 </div>
             </header>
             <main className="mx-auto max-w-4xl px-4 py-6">
+                <RefreshProblem />
                 <Outlet />
             </main>
         </div>

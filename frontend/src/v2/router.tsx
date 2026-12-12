@@ -21,7 +21,7 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({ component: Shell
 const homeRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/',
-    loader: ({ context }) => context.queryClient.ensureQueryData(jobsQuery()),
+    loader: ({ context }) => context.queryClient.ensureQueryData({ ...jobsQuery(), revalidateIfStale: true }),
     component: lazyRouteComponent(() => import('./routes/Home'), 'Home'),
 });
 
@@ -34,8 +34,8 @@ const reviewRoute = createRoute({
     },
     loader: ({ context, params }) =>
         Promise.all([
-            context.queryClient.ensureQueryData(jobQuery(params.jobId)),
-            context.queryClient.ensureQueryData(reviewPlanQuery(params.jobId)),
+            context.queryClient.ensureQueryData({ ...jobQuery(params.jobId), revalidateIfStale: true }),
+            context.queryClient.ensureQueryData({ ...reviewPlanQuery(params.jobId), revalidateIfStale: true }),
         ]),
     component: lazyRouteComponent(() => import('./routes/Review'), 'Review'),
 });
