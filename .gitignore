@@ -120,3 +120,6 @@ backend/hooks/rthook_tvdb_generated.py
 # Local development
 .envrc
 .direnv/
+
+# Engram v2: the OpenAPI schema the client generator reads (npm run api:schema)
+frontend/src/v2/api/openapi.json

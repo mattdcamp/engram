@@ -1,0 +1,7 @@
+/* Engram v2 styles: Tailwind classes against the Synapse tokens
+   (--color-sv-*), with real breakpoints instead of inline styles. */
+@import '../styles/fonts.css';
+@import 'tailwindcss' source(none);
+@source './';
+@source '../../v2/index.html';
+@import '../styles/theme.css';
