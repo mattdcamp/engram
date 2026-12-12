@@ -2069,7 +2069,24 @@ async def list_armed_drives() -> dict:
     }
 
 
-@router.get("/tmdb/search")
+class TmdbSearchResult(BaseModel):
+    """One TMDB search hit: a TV show or a movie."""
+
+    tmdb_id: int
+    name: str
+    type: Literal["tv", "movie"]
+    year: str  # first-air / release year, "" when TMDB has no date
+    poster_path: str | None = None  # append to https://image.tmdb.org/t/p/<size>
+    popularity: int | float = 0
+
+
+class TmdbSearchResponse(BaseModel):
+    """TV and movie hits merged, best name match first (at most 10)."""
+
+    results: list[TmdbSearchResult]
+
+
+@router.get("/tmdb/search", response_model=TmdbSearchResponse)
 async def tmdb_search(query: str = Query(..., min_length=1)) -> dict:
     """Search TMDB for TV shows and movies. Returns merged results."""
     from app.core.tmdb_classifier import _build_auth, _name_similarity
@@ -2121,7 +2138,14 @@ async def tmdb_search(query: str = Query(..., min_length=1)) -> dict:
     return {"results": results[:10]}
 
 
-@router.get("/tmdb/tv/{tmdb_id}/seasons")
+class TmdbShowSeasonsResponse(BaseModel):
+    """The season numbers TMDB lists for a show; null when TMDB is unreachable."""
+
+    tmdb_id: int
+    season_numbers: list[int] | None
+
+
+@router.get("/tmdb/tv/{tmdb_id}/seasons", response_model=TmdbShowSeasonsResponse)
 async def tmdb_show_seasons(tmdb_id: int) -> dict:
     """The season numbers TMDB lists for a show (0 is specials).
 

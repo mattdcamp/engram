@@ -2837,6 +2837,66 @@ export type TitleResponse = {
 };
 
 /**
+ * TmdbSearchResponse
+ *
+ * TV and movie hits merged, best name match first (at most 10).
+ */
+export type TmdbSearchResponse = {
+    /**
+     * Results
+     */
+    results: Array<TmdbSearchResult>;
+};
+
+/**
+ * TmdbSearchResult
+ *
+ * One TMDB search hit: a TV show or a movie.
+ */
+export type TmdbSearchResult = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Popularity
+     */
+    popularity?: number | number;
+    /**
+     * Poster Path
+     */
+    poster_path?: string | null;
+    /**
+     * Tmdb Id
+     */
+    tmdb_id: number;
+    /**
+     * Type
+     */
+    type: 'tv' | 'movie';
+    /**
+     * Year
+     */
+    year: string;
+};
+
+/**
+ * TmdbShowSeasonsResponse
+ *
+ * The season numbers TMDB lists for a show; null when TMDB is unreachable.
+ */
+export type TmdbShowSeasonsResponse = {
+    /**
+     * Season Numbers
+     */
+    season_numbers: Array<number> | null;
+    /**
+     * Tmdb Id
+     */
+    tmdb_id: number;
+};
+
+/**
  * TmdbValidationRequest
  *
  * Request model for TMDB API key validation.
@@ -6171,13 +6231,9 @@ export type TmdbSearchApiTmdbSearchGetError = TmdbSearchApiTmdbSearchGetErrors[k
 
 export type TmdbSearchApiTmdbSearchGetResponses = {
     /**
-     * Response Tmdb Search Api Tmdb Search Get
-     *
      * Successful Response
      */
-    200: {
-        [key: string]: unknown;
-    };
+    200: TmdbSearchResponse;
 };
 
 export type TmdbSearchApiTmdbSearchGetResponse = TmdbSearchApiTmdbSearchGetResponses[keyof TmdbSearchApiTmdbSearchGetResponses];
@@ -6205,13 +6261,9 @@ export type TmdbShowSeasonsApiTmdbTvTmdbIdSeasonsGetError = TmdbShowSeasonsApiTm
 
 export type TmdbShowSeasonsApiTmdbTvTmdbIdSeasonsGetResponses = {
     /**
-     * Response Tmdb Show Seasons Api Tmdb Tv  Tmdb Id  Seasons Get
-     *
      * Successful Response
      */
-    200: {
-        [key: string]: unknown;
-    };
+    200: TmdbShowSeasonsResponse;
 };
 
 export type TmdbShowSeasonsApiTmdbTvTmdbIdSeasonsGetResponse = TmdbShowSeasonsApiTmdbTvTmdbIdSeasonsGetResponses[keyof TmdbShowSeasonsApiTmdbTvTmdbIdSeasonsGetResponses];
