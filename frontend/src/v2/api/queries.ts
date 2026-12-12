@@ -4,6 +4,7 @@
  * read shares one cache that the live WebSocket keeps current (see
  * `live/applyLiveMessage.ts`).
  */
+import { reportRequestFailure, suggestsLostReach } from '../live/reach';
 import { client } from './generated/client.gen';
 import {
     previewReviewDestinationsApiJobsJobIdReviewDestinationsPost,
@@ -42,7 +43,14 @@ export type {
 
 // Absolute, so requests also work where relative URLs don't (tests); same
 // origin as the page, so the Vite proxy and the production server both work.
-client.setConfig({ baseUrl: globalThis.location?.origin ?? '' });
+// The header asks proxies that know it to answer an expired sign-in with a 401
+// rather than a redirect (same origin, so no preflight).
+client.setConfig({ baseUrl: globalThis.location?.origin ?? '', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+// A failed request may mean the gateway sign-in ran out: let the notice check.
+client.interceptors.error.use((error, response) => {
+    if (suggestsLostReach(error, response?.status)) reportRequestFailure();
+    return error;
+});
 
 export const jobsQuery = () => listJobsApiJobsGetOptions();
 export const jobsKey = () => listJobsApiJobsGetQueryKey();
