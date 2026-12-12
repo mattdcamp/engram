@@ -123,6 +123,8 @@ describe('History list', () => {
         await waitFor(() => expect(lastHistoryRequest().url.searchParams.get('content_type')).toBe('tv'));
         fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-11-01' } });
         await waitFor(() => expect(lastHistoryRequest().url.searchParams.get('date_from')).toBe('2026-11-01'));
+        // With filters on, the export says it is these discs, not all of them.
+        expect(screen.getByRole('button', { name: 'Export these to CSV' })).toBeEnabled();
         const last = lastHistoryRequest().url.searchParams;
         expect(last.get('q')).toBe('fire');
         expect(last.get('page')).toBe('1');

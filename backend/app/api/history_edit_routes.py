@@ -16,20 +16,23 @@ The planning and file-moving rules live in ``app.services.history_edits``.
 from __future__ import annotations
 
 import asyncio
+import csv
+import io
 import json
 import logging
 from collections import defaultdict
 from dataclasses import asdict
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import Response
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
-from app.api.routes import get_job_or_404
+from app.api.routes import HistoryOutcome, _history_filters, get_job_or_404
 from app.core.security import sanitize_log_value
 from app.database import get_session
 from app.models.disc_job import (
@@ -43,7 +46,13 @@ from app.models.disc_job import (
 from app.models.history_edit import HistoryEdit
 from app.services import history_edits as he
 from app.services.choice_record import record_auto_choice, record_auto_identity
-from app.services.history_view import identity_choice, job_outcome, track_choice
+from app.services.history_view import (
+    CSV_COLUMNS,
+    history_csv_rows,
+    identity_choice,
+    job_outcome,
+    track_choice,
+)
 from app.services.prior_rips import prior_outcome, prior_rips
 
 logger = logging.getLogger(__name__)
@@ -424,6 +433,64 @@ async def _make_plan(job: DiscJob, request: EditRequest, session: AsyncSession) 
         return await asyncio.to_thread(_plan, info, request, roots)
     except LookupError as e:
         raise HTTPException(status_code=404, detail=str(e)) from None
+
+
+# ---------------------------------------------------------------------------
+# Export
+# ---------------------------------------------------------------------------
+
+
+@router.get(
+    "/history/export.csv",
+    response_class=Response,
+    responses={200: {"content": {"text/csv": {}}, "description": "History as a CSV file"}},
+)
+async def export_history_csv(
+    session: Session,
+    content_type: str | None = None,
+    q: str | None = Query(None, max_length=200),
+    outcome: HistoryOutcome | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
+) -> Response:
+    """History as a spreadsheet: one row per track, newest disc first.
+
+    Takes the History list's search and filters, so the file holds what the
+    list shows. Records removed from History are left out.
+    """
+    filters = _history_filters(None, False, content_type, q, outcome, date_from, date_to)
+    jobs = (
+        (
+            await session.execute(
+                select(DiscJob)
+                .where(*filters)
+                .order_by(DiscJob.completed_at.desc().nulls_last(), DiscJob.created_at.desc())
+            )
+        )
+        .scalars()
+        .all()
+    )
+    by_job: dict[int, list[DiscTitle]] = defaultdict(list)
+    job_ids = [job.id for job in jobs if job.id is not None]
+    # In batches: SQLite caps the number of values in one IN (...).
+    for start in range(0, len(job_ids), 500):
+        batch = job_ids[start : start + 500]
+        rows = await session.execute(select(DiscTitle).where(DiscTitle.job_id.in_(batch)))
+        for title in rows.scalars().all():
+            by_job[title.job_id].append(title)
+
+    out = io.StringIO(newline="")
+    writer = csv.writer(out)
+    writer.writerow(CSV_COLUMNS)
+    for job in jobs:
+        writer.writerows(history_csv_rows(job, by_job.get(job.id or 0, [])))
+    name = f"engram-history-{datetime.now(UTC):%Y-%m-%d}.csv"
+    return Response(
+        # The byte-order mark makes Excel read the file as UTF-8.
+        content="\ufeff" + out.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
 
 
 # ---------------------------------------------------------------------------

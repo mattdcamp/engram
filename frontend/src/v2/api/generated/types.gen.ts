@@ -4885,6 +4885,50 @@ export type ForgetFingerprintOnServerApiFingerprintForgetPostResponses = {
 
 export type ForgetFingerprintOnServerApiFingerprintForgetPostResponse = ForgetFingerprintOnServerApiFingerprintForgetPostResponses[keyof ForgetFingerprintOnServerApiFingerprintForgetPostResponses];
 
+export type ExportHistoryCsvApiHistoryExportCsvGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Content Type
+         */
+        content_type?: string | null;
+        /**
+         * Q
+         */
+        q?: string | null;
+        /**
+         * Outcome
+         */
+        outcome?: 'filed' | 'failed' | 'cancelled' | null;
+        /**
+         * Date From
+         */
+        date_from?: string | null;
+        /**
+         * Date To
+         */
+        date_to?: string | null;
+    };
+    url: '/api/history/export.csv';
+};
+
+export type ExportHistoryCsvApiHistoryExportCsvGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ExportHistoryCsvApiHistoryExportCsvGetError = ExportHistoryCsvApiHistoryExportCsvGetErrors[keyof ExportHistoryCsvApiHistoryExportCsvGetErrors];
+
+export type ExportHistoryCsvApiHistoryExportCsvGetResponses = {
+    /**
+     * History as a CSV file
+     */
+    200: unknown;
+};
+
 export type RemoveManyFromHistoryApiHistoryRemovePostData = {
     body: RemoveRequest;
     path?: never;

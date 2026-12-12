@@ -2,6 +2,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQueryClient } from 
 import { Link, getRouteApi } from '@tanstack/react-router';
 import { useEffect, useId, useRef, useState } from 'react';
 import {
+    historyExportUrl,
     historyListQuery,
     isHistoryListKey,
     removeManyFromHistoryMutation,
@@ -215,7 +216,16 @@ export function HistoryList() {
         enabled: count > 0,
         perform: () => setSelected(new Set()),
     };
-    useCommands([removeSelected, clearSelection]);
+    const filtered = !!(filters.q || filters.type || filters.outcome || filters.from || filters.to);
+    const exportCsv = {
+        id: 'history.export-csv',
+        name: filtered ? 'Export these to CSV' : 'Export to CSV',
+        section: 'History',
+        keywords: 'download spreadsheet excel save',
+        // The server sends the file as a download, so the page stays where it is.
+        perform: () => window.location.assign(historyExportUrl(filters)),
+    };
+    useCommands([removeSelected, clearSelection, exportCsv]);
 
     const toggle = (id: number) =>
         setSelected((prev) => {
@@ -226,11 +236,12 @@ export function HistoryList() {
         });
 
     const refused = remove.data?.refused ?? [];
-    const filtered = !!(filters.q || filters.type || filters.outcome || filters.from || filters.to);
-
     return (
         <div className="flex flex-col gap-4 pb-28">
-            <h1 className="text-2xl font-semibold tracking-tight">History</h1>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <h1 className="text-2xl font-semibold tracking-tight">History</h1>
+                <CommandButton command={exportCsv} look="quiet" className="ml-auto" />
+            </div>
             <Filters filters={filters} />
 
             {list.isPending ? (
