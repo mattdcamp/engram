@@ -39,7 +39,9 @@ covers everything; then v2 moves to `/` and the old screens are deleted.
   colour otherwise only means good, warn or bad. Nothing a person reads is under
   13px, and inputs are 16px on phones so iOS doesn't zoom. Text meets WCAG AA in
   both themes. Dark is the lead theme, and the page follows the device's
-  light/dark setting. Each colour token (`bg-surface`,
+  light/dark setting unless the theme setting (Settings, Appearance; the
+  `appearance.theme` preference, `ui/theme.ts`) holds it to one: that puts
+  `data-theme` on the root, which only sets `color-scheme`. Each colour token (`bg-surface`,
   `text-muted`, `text-accent`, ...) is a CSS `light-dark()` pair, so components
   need no `dark:` variants. It doesn't reuse the current interface's Synapse
   tokens.

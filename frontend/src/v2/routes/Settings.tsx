@@ -1,6 +1,7 @@
 import { Tabs } from '@base-ui/react/tabs';
 import type { ComponentType } from 'react';
 import { usePreference } from '../api/preferences';
+import { AppearanceSection } from '../settings/Appearance';
 import {
     AiSection,
     FoldersSection,
@@ -23,6 +24,7 @@ const SECTIONS: { id: string; label: string; Body: ComponentType }[] = [
     { id: 'metadata', label: 'Metadata', Body: MetadataSection },
     { id: 'tools', label: 'Tools', Body: ToolsSection },
     { id: 'notifications', label: 'Notifications', Body: NotificationsSection },
+    { id: 'appearance', label: 'Appearance', Body: AppearanceSection },
 ];
 
 const STILL_IN_V1 = [

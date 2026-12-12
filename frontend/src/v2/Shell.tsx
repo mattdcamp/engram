@@ -4,6 +4,7 @@ import { DiscSearch } from './commands/DiscSearch';
 import { useCommands } from './commands/useCommands';
 import { RefreshProblem } from './ui/RefreshProblem';
 import { useLiveConnection } from './live/liveConnection';
+import { THEMES, useApplyTheme, useTheme } from './ui/theme';
 
 /** The frame around every v2 page, inside the command palette every screen registers with. */
 export function Shell() {
@@ -17,6 +18,8 @@ export function Shell() {
 function Frame() {
     const { connected } = useLiveConnection();
     const navigate = useNavigate();
+    useApplyTheme();
+    const [theme, setTheme] = useTheme();
     useCommands([
         { id: 'go.home', name: 'Go to discs', section: 'Go to', keywords: 'home dashboard', perform: () => void navigate({ to: '/' }) },
         { id: 'go.review', name: 'Go to the review queue', section: 'Go to', perform: () => void navigate({ to: '/review' }) },
@@ -36,6 +39,14 @@ function Frame() {
             keywords: 'old v1',
             perform: () => window.location.assign('/'),
         },
+        ...THEMES.map((choice) => ({
+            id: `theme.${choice.value}`,
+            name: `Theme: ${choice.label.toLowerCase()}`,
+            section: 'Appearance',
+            keywords: 'dark light mode colour color',
+            enabled: theme !== choice.value,
+            perform: () => setTheme(choice.value),
+        })),
     ]);
     return (
         <div className="min-h-dvh">
