@@ -1,0 +1,83 @@
+import { Tabs } from '@base-ui/react/tabs';
+import type { ComponentType } from 'react';
+import { usePreference } from '../api/preferences';
+import {
+    AiSection,
+    FoldersSection,
+    MatchingSection,
+    MetadataSection,
+    NamingSection,
+    NotificationsSection,
+    ReviewSection,
+    RippingSection,
+    ToolsSection,
+} from '../settings/sections';
+
+const SECTIONS: { id: string; label: string; Body: ComponentType }[] = [
+    { id: 'ripping', label: 'Ripping', Body: RippingSection },
+    { id: 'review', label: 'Review', Body: ReviewSection },
+    { id: 'naming', label: 'Naming', Body: NamingSection },
+    { id: 'folders', label: 'Folders', Body: FoldersSection },
+    { id: 'matching', label: 'Matching', Body: MatchingSection },
+    { id: 'ai', label: 'AI', Body: AiSection },
+    { id: 'metadata', label: 'Metadata', Body: MetadataSection },
+    { id: 'tools', label: 'Tools', Body: ToolsSection },
+    { id: 'notifications', label: 'Notifications', Body: NotificationsSection },
+];
+
+const STILL_IN_V1 = [
+    'Updates, restart and what’s new',
+    'Export and import settings',
+    'Fingerprint network: contributing, server, “forget me”, library seeding',
+    'TheDiscDB contributions and the Contribute page',
+    'Access from other devices (LAN) and its QR code',
+    'Discord message templates',
+    'Phase timeouts for stuck discs',
+    'Bug reports',
+    'First-run setup',
+];
+
+/** Every setting, in sections. Each one saves on its own as it changes. */
+export function Settings() {
+    // Which section was open last, remembered on the server for every device.
+    const [section, setSection] = usePreference<string>('settings.last_section', 'ripping');
+    const active = SECTIONS.some((s) => s.id === section) ? section : 'ripping';
+
+    return (
+        <div className="flex flex-col gap-6">
+            <div>
+                <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+                <p className="mt-1 text-sm text-muted">Changes save as you make them.</p>
+            </div>
+            <Tabs.Root value={active} onValueChange={(value) => setSection(String(value))} className="flex flex-col gap-5">
+                <Tabs.List aria-label="Settings sections" className="flex flex-wrap gap-1.5">
+                    {SECTIONS.map(({ id, label }) => (
+                        <Tabs.Tab
+                            key={id}
+                            value={id}
+                            className="rounded-full px-3 py-1.5 text-sm text-muted ring-1 ring-line/70 hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent data-[active]:bg-accent data-[active]:text-on-accent data-[active]:ring-accent"
+                        >
+                            {label}
+                        </Tabs.Tab>
+                    ))}
+                </Tabs.List>
+                {SECTIONS.map(({ id, Body }) => (
+                    <Tabs.Panel key={id} value={id} className="flex flex-col gap-6 focus:outline-none">
+                        <Body />
+                    </Tabs.Panel>
+                ))}
+            </Tabs.Root>
+            <section aria-label="Still in the current interface" className="rounded-2xl bg-raised/60 px-4 py-4 text-sm">
+                <h2 className="font-medium">Still in the current interface</h2>
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-muted">
+                    {STILL_IN_V1.map((item) => (
+                        <li key={item}>{item}</li>
+                    ))}
+                </ul>
+                <a href="/" className="mt-3 inline-block font-medium text-accent hover:underline">
+                    Open the current interface
+                </a>
+            </section>
+        </div>
+    );
+}
