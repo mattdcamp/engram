@@ -1457,6 +1457,10 @@ class DiscAnalyst:
                 logger.info(f"Stripped studio prefix '{prefix.rstrip('_')}' from volume label")
                 break
 
+        # Split mixed-case words before upper-casing loses the boundaries:
+        # "DeathlyHallowsP1" -> "Deathly Hallows P1". All-caps labels are unchanged.
+        label = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", label)
+
         # Clean up the label
         original = label.upper().replace("_", " ")
         label = original
@@ -1504,9 +1508,22 @@ class DiscAnalyst:
                     label = re.sub(pattern, "", label)
                     break
 
+        # A trailing movie part ("... P1", "... PT 2", "... PART_1") names a film in
+        # a series, not a season: "DEATHLY HALLOWS P1" is Part 1, not season 1.
+        # Keep it in the name as "Part N" so the TMDB search can find that film.
+        # The marker must stand alone as a word ("JUMP2" is not "JUM Part 2").
+        part_match = None
+        if season is None:
+            part_match = re.search(r"\b(?:PART|PT|P)\s*(\d{1,2})$", label.strip())
+            if part_match:
+                label = (
+                    f"{label.strip()[: part_match.start()].strip()} PART {int(part_match.group(1))}"
+                )
+                logger.info(f"Parsed movie part from label '{original}': {label.strip()}")
+
         # Check for "NameNumber" pattern (e.g. SOUTHPARK6 -> Season 6)
         # Only if we haven't found a season yet
-        if season is None:
+        if season is None and not part_match:
             # Look for number at the end of the string
             name_num_match = re.search(r"^([a-zA-Z\s]+)(\d+)$", label.strip())
             if name_num_match:
