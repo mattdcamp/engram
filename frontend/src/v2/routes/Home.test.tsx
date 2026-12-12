@@ -136,7 +136,7 @@ describe('v2 Home', () => {
         expect(finished).toHaveTextContent('OLDER_1_19');
         // Cleared discs stay off the dashboard.
         expect(finished).not.toHaveTextContent('OLDER_1_0');
-        const pages = () => requests.filter((r) => r.path.startsWith('/api/jobs/history')).map((r) => new URL(r.path, 'http://x').searchParams.get('page'));
+        const pages = () => requests.filter((r) => r.path.startsWith('/api/jobs/history') && !r.path.includes('date_from')).map((r) => new URL(r.path, 'http://x').searchParams.get('page'));
         await waitFor(() => expect(finished.querySelector('[data-sentinel]')).toBeNull());
         expect(pages()).toEqual(['1', '2']);
         expect(screen.queryByRole('button', { name: /load more|show more|next page|previous page|^page/i })).toBeNull();
@@ -204,5 +204,45 @@ describe('a card stays put', () => {
         void queryClient.invalidateQueries();
         expect(item).toHaveTextContent('Ripping · 40%');
         expect(within(item).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40');
+    });
+});
+
+describe('since you last looked', () => {
+    const seen = '2026-12-11T23:00:00.000Z';
+    const history = [
+        { id: 31, outcome: 'filed', content_type: 'movie', tmdb_name: 'Alien', completed_at: '2026-12-12T02:10:00+00:00' },
+        { id: 30, outcome: 'failed', content_type: 'tv', tmdb_name: 'Firefly', detected_season: 1, completed_at: '2026-12-12T01:00:00+00:00' },
+        { id: 29, outcome: 'filed', content_type: 'movie', tmdb_name: 'Heat', completed_at: '2026-12-11T23:30:00+00:00' },
+        // Finished the same day, but before the page was last looked at.
+        { id: 28, outcome: 'filed', content_type: 'movie', tmdb_name: 'Ronin', completed_at: '2026-12-11T09:00:00+00:00' },
+    ];
+    const routes = (preferences: Record<string, unknown>) => [
+        { path: '/api/preferences', body: preferences },
+        { path: '/api/preferences', method: 'PUT', body: {} },
+        { path: '/api/jobs/history', body: (url: URL) => (url.searchParams.get('date_from') === '2026-12-11' ? history : []) },
+    ];
+
+    it('lists what finished since, by outcome, and stays until dismissed', async () => {
+        stubServer(routes({ 'dashboard.seen_at': seen }));
+        await renderHome({ jobs: [] });
+        const summary = await screen.findByRole('region', { name: 'Since you last looked' });
+        expect(within(summary).getByRole('heading')).toHaveTextContent('3 discs finished since you last looked');
+        expect(summary).toHaveTextContent('2 filedAlien, Heat');
+        expect(summary).toHaveTextContent('1 failedFirefly S1');
+        expect(summary).not.toHaveTextContent('Ronin');
+        expect(within(summary).getByRole('link', { name: 'Alien' })).toHaveAttribute('href', '/v2/history/31');
+
+        fireEvent.click(within(summary).getByRole('button', { name: 'Got it' }));
+        await waitFor(() => expect(screen.queryByRole('region', { name: 'Since you last looked' })).toBeNull());
+        const saved = requests.find((r) => r.method === 'PUT' && r.path === '/api/preferences');
+        const at = (saved?.body as Record<string, string>)['dashboard.seen_at'];
+        expect(Date.parse(at)).toBeGreaterThan(Date.parse(seen));
+    });
+
+    it('starts counting from the first visit, showing nothing yet', async () => {
+        stubServer(routes({}));
+        await renderHome({ jobs: [] });
+        await waitFor(() => expect(requests.some((r) => r.method === 'PUT' && r.path === '/api/preferences')).toBe(true));
+        expect(screen.queryByRole('region', { name: 'Since you last looked' })).toBeNull();
     });
 });
