@@ -212,6 +212,11 @@ describe('the review queue', () => {
         await renderQueue('/v2/review/2');
         fireEvent.click(await within(card(2)).findByRole('button', { name: 'Select all' }));
         expect(card(2)).toHaveTextContent('2 tracks selected');
+        // Carry on in order: the ticked tracks get the season's next free episodes, in disc order.
+        fireEvent.click(within(card(2)).getByRole('button', { name: 'Fill in order from S01E01' }));
+        expect(within(card(2)).getByRole('combobox', { name: 'Track #1' })).toHaveValue('S01E01 · Serenity');
+        expect(within(card(2)).getByRole('combobox', { name: 'Track #2' })).toHaveValue('S01E02 · The Train Job');
+
         fireEvent.click(within(card(2)).getByRole('button', { name: 'Make extras' }));
         expect(within(card(2)).getByRole('button', { name: 'File 2 extras' })).toBeDefined();
         expect(within(card(2)).getByRole('combobox', { name: 'Track #2' })).toHaveValue('Extra');

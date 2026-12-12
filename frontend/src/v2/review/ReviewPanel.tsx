@@ -45,6 +45,7 @@ import {
 import { episodeLabel, episodeOptions } from './episodeOptions';
 import { IdentityStep } from './IdentityStep';
 import { MovieConfirm } from './MovieConfirm';
+import { fillInOrder } from './fillInOrder';
 import { progressText, seasonProgress } from './seasonProgress';
 import { TrackRow, type TrackControl } from './TrackRow';
 
@@ -278,10 +279,26 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                       perform: () => setSelected(new Set()),
                   },
               ];
+    // Carry on from the last disc: the ticked tracks, in disc order, get the season's next free episodes.
+    const pickedIds = new Set(picked.map((t) => t.title_id));
+    const inOrder = fillInOrder(
+        episodes,
+        picked,
+        decidable.filter((t) => !pickedIds.has(t.title_id)).map((t) => codeFor(t, choices)),
+    );
+    const firstInOrder = inOrder.values().next().value;
     const onPicked: Command[] =
         picked.length === 0
             ? []
             : [
+                  {
+                      id: 'review.fill-in-order',
+                      name: firstInOrder ? `Fill in order from ${firstInOrder}` : 'Fill in order',
+                      section: 'Review',
+                      keywords: 'carry on next episodes sequence consecutive',
+                      enabled: inOrder.size > 0,
+                      perform: () => setCodes(picked, (track) => inOrder.get(track.title_id) ?? null),
+                  },
                   {
                       id: 'review.use-guess',
                       name: 'Use the best guess',
