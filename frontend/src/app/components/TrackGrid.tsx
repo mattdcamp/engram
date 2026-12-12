@@ -10,6 +10,7 @@ import { useDisplayPreference } from "../hooks/useDisplayPreference";
 import { priorRipNote } from "./priorRips";
 import { LanguageBadges } from "./LanguageBadges";
 import { VersionBadge } from "./VersionBadge";
+import { ActivityLabel } from "../../components/ReviewQueue/ActivityLabel";
 
 interface TrackGridProps {
   tracks: Track[];
@@ -655,7 +656,7 @@ export const TrackGrid = React.memo(function TrackGrid({ tracks, conflictStatus,
                     }}
                   >
                     <span style={{ fontFamily: sv.mono, fontSize: 9, letterSpacing: "0.18em", color: sv.inkDim }}>
-                      {config.label}
+                      {track.activity ? <ActivityLabel activity={track.activity} /> : config.label}
                     </span>
                     <span
                       className="sv-tnum"
@@ -664,6 +665,13 @@ export const TrackGrid = React.memo(function TrackGrid({ tracks, conflictStatus,
                       {track.progress.toFixed(1)}%
                     </span>
                   </div>
+                </div>
+              )}
+
+              {/* A transcription or AI request outside matching (the review page's AI match) */}
+              {track.activity && track.state !== "matching" && (
+                <div style={{ fontFamily: sv.mono, fontSize: 10, color: sv.amber, marginTop: 4 }}>
+                  <ActivityLabel activity={track.activity} />
                 </div>
               )}
 

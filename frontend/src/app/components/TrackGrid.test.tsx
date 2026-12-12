@@ -501,3 +501,40 @@ describe("TrackGrid: a track stopped while it was ripping", () => {
     expect(screen.getByTestId("unskip-track-5")).toBeInTheDocument();
   });
 });
+
+describe("TrackGrid — live transcription and AI progress", () => {
+  it("names the step in place of MATCHING while a matching track transcribes", () => {
+    render(
+      <TrackGrid
+        tracks={[
+          makeTrack({
+            state: "matching",
+            progress: 40,
+            activity: { phase: "transcribing", percent: 37, phase_elapsed_seconds: 4, source: "matching" },
+          }),
+        ]}
+      />,
+    );
+    expect(screen.getByTestId("title-activity")).toHaveTextContent("Transcribing 37%");
+    expect(screen.queryByText("MATCHING")).not.toBeInTheDocument();
+  });
+
+  it("shows an AI request on a track outside matching", () => {
+    render(
+      <TrackGrid
+        tracks={[
+          makeTrack({
+            state: "review",
+            activity: { phase: "asking_ai", percent: null, phase_elapsed_seconds: 7, source: "ai_check" },
+          }),
+        ]}
+      />,
+    );
+    expect(screen.getByTestId("title-activity")).toHaveTextContent("Asking AI");
+  });
+
+  it("shows no step when the track is idle", () => {
+    render(<TrackGrid tracks={[makeTrack({ state: "matching", progress: 40 })]} />);
+    expect(screen.queryByTestId("title-activity")).not.toBeInTheDocument();
+  });
+});
