@@ -3602,6 +3602,49 @@ class ImportStartResponse(BaseModel):
     blocked: list[BlockedImportUnit]
 
 
+class ImportBrowseEntry(BaseModel):
+    """One row of the import picker. `mkv_count` is sent only for `dir` rows."""
+
+    name: str
+    path: str
+    type: Literal["dir", "mkv", "disc_image", "iso"]
+    mkv_count: int | None = None
+
+
+class ImportBrowseResponse(BaseModel):
+    """`cwd`/`parent` are null and `roots` filled only for the empty-path listing."""
+
+    cwd: str | None
+    parent: str | None
+    roots: list[str]
+    entries: list[ImportBrowseEntry]
+
+
+class ImportPreviewUnit(BaseModel):
+    show_name: str | None
+    season: int | None
+    file_count: int
+    total_bytes: int
+
+
+class ImportPreviewDiscImage(BaseModel):
+    name: str
+    path: str
+    kind: Literal["backup", "iso"]
+    total_bytes: int
+
+
+class ImportPreviewResponse(BaseModel):
+    root: str
+    units: list[ImportPreviewUnit]
+    loose_files: list[str]
+    disc_images: list[ImportPreviewDiscImage]
+    total_jobs: int
+    total_files: int
+    total_bytes: int
+    truncated: bool
+
+
 def _probe(check, p: Path) -> bool:
     """Run a filesystem predicate, treating an OSError as "no".
 
@@ -3615,7 +3658,13 @@ def _probe(check, p: Path) -> bool:
         return False
 
 
-@router.get("/import/browse", dependencies=[Depends(require_localhost_or_lan)])
+@router.get(
+    "/import/browse",
+    dependencies=[Depends(require_localhost_or_lan)],
+    response_model=ImportBrowseResponse,
+    # Unset, not null: file rows carry no mkv_count key, as before the model.
+    response_model_exclude_unset=True,
+)
 async def import_browse(path: str = "") -> dict:
     """Read-only directory listing for the manual-import picker.
 
@@ -3695,7 +3744,11 @@ async def import_browse(path: str = "") -> dict:
     return {"cwd": str(p), "parent": parent, "roots": [], "entries": entries}
 
 
-@router.post("/import/preview", dependencies=[Depends(require_localhost_or_lan)])
+@router.post(
+    "/import/preview",
+    dependencies=[Depends(require_localhost_or_lan)],
+    response_model=ImportPreviewResponse,
+)
 async def import_preview(req: ImportPathRequest) -> dict:
     """Scan a path and return the import units, loose files, and totals.
 

@@ -41,6 +41,9 @@ async def test_browse_lists_dirs_and_mkvs(client, tmp_path: Path):
     assert names["Season 1"]["type"] == "dir"
     assert names["loose.mkv"]["type"] == "mkv"
     assert data["cwd"] == str(tmp_path.resolve())
+    # The response model must not add keys: only folders carry mkv_count.
+    assert names["Season 1"]["mkv_count"] == 1
+    assert "mkv_count" not in names["loose.mkv"]
 
 
 async def test_browse_lists_and_counts_every_importable_container(client, tmp_path: Path):

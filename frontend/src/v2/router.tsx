@@ -7,6 +7,7 @@ import {
     lazyRouteComponent,
     notFound,
 } from '@tanstack/react-router';
+import { importDefaultsQuery } from './api/importing';
 import { preferencesQuery } from './api/preferences';
 import { jobsQuery, reviewPlanQuery } from './api/queries';
 import { configQuery } from './api/settings';
@@ -74,7 +75,18 @@ const settingsRoute = createRoute({
     component: lazyRouteComponent(() => import('./routes/Settings'), 'Settings'),
 });
 
-export const routeTree = rootRoute.addChildren([homeRoute, queueRoute, reviewRoute, settingsRoute]);
+const importRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/import',
+    // The open folder lives in the URL, so back and forward walk the folders.
+    validateSearch: (search: Record<string, unknown>): { path?: string } =>
+        typeof search.path === 'string' ? { path: search.path } : {},
+    loader: ({ context }) =>
+        context.queryClient.ensureQueryData({ ...importDefaultsQuery(), revalidateIfStale: true }),
+    component: lazyRouteComponent(() => import('./importing/ImportScreen'), 'Import'),
+});
+
+export const routeTree = rootRoute.addChildren([homeRoute, queueRoute, reviewRoute, settingsRoute, importRoute]);
 
 /** `history` is for tests; the app uses the browser's. */
 export function createAppRouter(queryClient: QueryClient, history?: RouterHistory) {
