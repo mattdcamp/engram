@@ -203,6 +203,12 @@ All notable changes to Engram will be documented in this file.
   the show's season 4, the season TMDB files those episodes under, instead of season 45.
   Season 45 does not exist, so the subtitle download found nothing and every track fell
   back to the slower AI guess. A show that really has a season 45 keeps it.
+### Fixed
+
+- A movie disc whose label ends in a part number, such as `Harry Potter_DeathlyHallowsP1`,
+  `..._PT2` or `..._PART_1`, is no longer read as season 1 of a TV show. The part stays in
+  the name searched on TMDB (`Harry Potter Deathly Hallows Part 1`), and words run together
+  in a mixed-case label are split apart (`DeathlyHallows` becomes `Deathly Hallows`).
 
 ## [0.46.2] - 2026-12-05
 
