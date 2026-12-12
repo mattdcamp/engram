@@ -98,7 +98,7 @@ function TrackRow({
                 </p>
             )}
             {title.organized_to && state === 'completed' && (
-                <p className="mt-1 text-xs break-all text-faint">Filed as {title.organized_to.split(/[\\/]/).slice(-2).join('/')}</p>
+                <p className="mt-1 text-xs break-all text-faint">In the library as {title.organized_to.split(/[\\/]/).slice(-2).join('/')}</p>
             )}
             {skip && <p className="mt-1 text-xs break-words text-muted">{skip.kind === 'auto' ? `Skipped by Engram: ${skip.reason}` : skip.reason}</p>}
             {error && <p className="mt-1 text-xs break-words text-bad">{error}</p>}

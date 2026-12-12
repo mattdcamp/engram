@@ -142,8 +142,8 @@ CSV_COLUMNS = [
 ]
 
 _TRACK_OUTCOMES = {
-    "filed": "Filed",
-    "extra": "Filed as an extra",
+    "filed": "In library",
+    "extra": "In library as an extra",
     "skipped": "Skipped",
     "discarded": "Discarded",
     "did_not_rip": "Did not rip",
@@ -151,7 +151,7 @@ _TRACK_OUTCOMES = {
     "unfinished": "Unfinished",
 }
 _DISC_OUTCOMES = {
-    "filed": "Filed",
+    "filed": "In library",
     "failed": "Failed",
     "cancelled": "Cancelled",
     "in_progress": "In progress",

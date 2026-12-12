@@ -26,7 +26,7 @@ import { PreviewCard } from './PreviewCard';
 const SECTION = 'Import';
 
 const DESTINATIONS: { value: DestinationMode; label: string; hint: string }[] = [
-    { value: 'library', label: 'Organize into library', hint: 'Filed into your Movies and TV library folders.' },
+    { value: 'library', label: 'Organize into library', hint: 'Added to your Movies and TV library folders.' },
     { value: 'in_place', label: 'Organize in place', hint: 'Renamed and sorted inside the folder you picked.' },
 ];
 

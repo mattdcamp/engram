@@ -32,7 +32,7 @@ describe('seasonProgress', () => {
         expect(progressText(progress, 1)).toEqual([
             'Season 1: 2 of 4 episodes are in the library, 4 with this disc.',
             'This disc completes the season.',
-            'Episode 2 is already in the library and would be filed again.',
+            'Episode 2 is already in the library and would be added again.',
         ]);
     });
 

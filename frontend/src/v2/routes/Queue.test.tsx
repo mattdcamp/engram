@@ -42,7 +42,7 @@ const moviePlan: ReviewPlan = {
         track(5, { group: 'extras', suggested_action: 'discard', duration_seconds: 300, reason: { code: 'too_short', text: '5 min: too short to be the feature', evidence: {} } }),
     ],
     blockers: [],
-    primary_action: action({ label: 'File #0 as the movie, delete 1 other rip', title_id: 100, requires_confirmation: true, deletes_rips: 1 }),
+    primary_action: action({ label: 'Add #0 to the library as the movie, delete 1 other rip', title_id: 100, requires_confirmation: true, deletes_rips: 1 }),
 };
 
 const tvPlan: ReviewPlan = {
@@ -188,15 +188,15 @@ describe('the review queue', () => {
     it('filing a disc collapses it in place and opens the next, without leaving the queue', async () => {
         stubServer();
         const router = await renderQueue();
-        fireEvent.click(await within(card(1)).findByRole('button', { name: 'File #0 as the movie, delete 1 other rip' }));
+        fireEvent.click(await within(card(1)).findByRole('button', { name: 'Add #0 to the library as the movie, delete 1 other rip' }));
         const dialog = await screen.findByRole('dialog');
         expect(dialog).toHaveTextContent('1 other rip of this disc is deleted.');
-        fireEvent.click(within(dialog).getByRole('button', { name: 'File it' }));
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Add to library' }));
 
         await waitFor(() => expect(router.state.location.pathname).toBe('/review/2'));
         expect(posts()).toEqual([{ method: 'POST', path: '/api/jobs/1/review', body: { title_id: 100, edition: null } }]);
         await waitFor(() => expect(card(1).querySelector('[data-panel]')).toBeNull());
-        expect(card(1)).toHaveTextContent('Filed');
+        expect(card(1)).toHaveTextContent('In library');
         expect(card(2).querySelector('[data-panel]')).not.toBeNull();
         expect(progress()).toHaveTextContent('1 of 2 done');
         // Same list, same order.
@@ -218,7 +218,7 @@ describe('the review queue', () => {
         expect(options.map((o) => o.textContent)).toEqual(['S01E02 · The Train Job']);
         fireEvent.click(options[0]);
 
-        fireEvent.click(await within(card(2)).findByRole('button', { name: 'File 2 episodes' }));
+        fireEvent.click(await within(card(2)).findByRole('button', { name: 'Add 2 episodes to the library' }));
         await waitFor(() => expect(posts()).toHaveLength(1));
         expect(posts()[0]).toEqual({
             method: 'POST',
@@ -238,7 +238,7 @@ describe('the review queue', () => {
         expect(within(card(2)).getByRole('combobox', { name: 'Track #2' })).toHaveValue('S01E02 · The Train Job');
 
         fireEvent.click(within(card(2)).getByRole('button', { name: 'Make extras' }));
-        expect(within(card(2)).getByRole('button', { name: 'File 2 extras' })).toBeDefined();
+        expect(within(card(2)).getByRole('button', { name: 'Add 2 extras to the library' })).toBeDefined();
         expect(within(card(2)).getByRole('combobox', { name: 'Track #2' })).toHaveValue('Extra');
 
         fireEvent.click(within(card(2)).getByRole('button', { name: 'Clear selection' }));
@@ -252,8 +252,8 @@ describe('the review queue', () => {
         fireEvent.click(await screen.findByRole('button', { name: 'Approve all 1 ready' }));
         await waitFor(() => expect(posts()).toHaveLength(1));
         expect(posts()[0]).toEqual({ method: 'POST', path: '/api/jobs/1/review', body: { title_id: 100 } });
-        expect(await screen.findByText('Filed 1 disc.')).toBeInTheDocument();
-        await waitFor(() => expect(card(1)).toHaveTextContent('Filed'));
+        expect(await screen.findByText('Added 1 disc.')).toBeInTheDocument();
+        await waitFor(() => expect(card(1)).toHaveTextContent('In library'));
     });
 
     it('asks what the disc is when Engram could not tell', async () => {

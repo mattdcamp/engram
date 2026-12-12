@@ -65,7 +65,7 @@ export function IdentityEdit({
             chooser={
                 <div className="flex flex-col gap-3">
                     <p className="text-sm text-muted">
-                        Every filed track is renamed to where Engram would have put it under the right title. You see
+                        Every track in the library is renamed to where Engram would have put it under the right title. You see
                         every move before anything happens.
                     </p>
                     <div>

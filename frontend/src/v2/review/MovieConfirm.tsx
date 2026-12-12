@@ -28,8 +28,8 @@ export function MovieConfirm({
     return (
         <ConfirmDialog
             title={`${title}?`}
-            confirmLabel="File it"
-            busyLabel="Filing…"
+            confirmLabel="Add to library"
+            busyLabel="Adding…"
             busy={busy}
             onConfirm={() => onConfirm(edition.trim())}
             onCancel={onCancel}

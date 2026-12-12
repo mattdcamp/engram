@@ -89,7 +89,7 @@ function stagingAfterDiscard(config: { staging_cleanup_policy?: string; staging_
             return `Its ripped files are deleted from staging after ${config.staging_cleanup_days ?? 'the set number of'} days.`;
         case 'on_success':
         case 'manual':
-            return 'Its ripped files stay in staging until you delete them: staging is set to clear only after filing, or never.';
+            return 'Its ripped files stay in staging until you delete them: staging is set to clear only after a disc is added to the library, or never.';
         default:
             return 'Its ripped files are deleted from staging when the cleanup setting says so.';
     }
@@ -230,7 +230,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
             const file = (resolution: Resolution) => () =>
                 reviewTitle.mutate(
                     { path, body: { title_id: feature.title_id, conflict_resolution: resolution } },
-                    then('Filed. This disc still has tracks to decide.'),
+                    then('Added. This disc still has tracks to decide.'),
                 );
             return [
                 make('Keep both', file('rename'), true, 'review.keep-both'),
@@ -238,7 +238,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
             ];
         }
         if (action.code === 'file_as_extras') {
-            return [make(action.label, () => fileAsExtras.mutate({ path }, then('Filed as extras.')), action.enabled)];
+            return [make(action.label, () => fileAsExtras.mutate({ path }, then('Added as extras.')), action.enabled)];
         }
         if (tv) {
             return [
@@ -500,7 +500,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
             {progress && activeSeason != null && (
                 <div className="border-t border-line px-3 py-2 text-sm break-words text-muted" data-season-progress>
                     {progressText(progress, activeSeason).map((line, i) => (
-                        <p key={line} className={i === 0 ? 'text-ink' : line.includes('filed again') ? 'text-warn' : undefined}>
+                        <p key={line} className={i === 0 ? 'text-ink' : line.includes('added again') ? 'text-warn' : undefined}>
                             {line}
                         </p>
                     ))}
@@ -641,7 +641,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                     onConfirm={(edition) =>
                         reviewTitle.mutate(
                             { path, body: { title_id: feature.title_id, edition: edition || null } },
-                            { ...then('Filed. This disc still has tracks to decide.'), onError: () => setConfirming(false) },
+                            { ...then('Added. This disc still has tracks to decide.'), onError: () => setConfirming(false) },
                         )
                     }
                 />

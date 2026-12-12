@@ -105,7 +105,7 @@ describe('History list', () => {
         const list = await screen.findByRole('list', { name: 'Ripped discs' });
         expect(within(list).getAllByRole('listitem')).toHaveLength(HISTORY_PAGE_SIZE);
         expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent(`Movie ${HISTORY_PAGE_SIZE + 5}`);
-        expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('Filed');
+        expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('In library');
         expect(historyRequests().map((r) => r.url.searchParams.get('page'))).toEqual(['1']);
 
         const sentinel = observers[observers.length - 1];
@@ -129,7 +129,7 @@ describe('History list', () => {
         };
         stubServer(3);
         await renderHistory();
-        const note = await screen.findByText('2 filed files are no longer where Engram put them');
+        const note = await screen.findByText('2 files are no longer where Engram put them');
         const list = note.closest('[data-drift]') as HTMLElement;
         expect(within(list).getByRole('link', { name: 'Firefly · S01E02' })).toHaveAttribute('href', '/v2/history/3');
         expect(within(list).getByRole('link', { name: 'Blade Runner · extra' })).toHaveAttribute('href', '/v2/history/2');
@@ -143,7 +143,7 @@ describe('History list', () => {
         };
         stubServer(3);
         await renderHistory();
-        const note = await screen.findByText('1 episode was filed on a weak match');
+        const note = await screen.findByText('1 episode was added on a weak match');
         const list = note.closest('[data-spot-checks]') as HTMLElement;
         expect(within(list).getByRole('link', { name: 'Firefly · S01E04' })).toHaveAttribute('href', '/v2/history/3');
         expect(list).toHaveTextContent('track 3, 52% sure');

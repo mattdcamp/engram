@@ -17,8 +17,8 @@ export function SpotChecks() {
         <details className="rounded-lg bg-surface px-3 py-2 text-sm border border-line" data-spot-checks>
             <summary className={`cursor-pointer rounded font-medium ${FOCUS}`}>
                 {tracks.length === 1
-                    ? '1 episode was filed on a weak match'
-                    : `${tracks.length} episodes were filed on a weak match`}
+                    ? '1 episode was added on a weak match'
+                    : `${tracks.length} episodes were added on a weak match`}
             </summary>
             <p className="mt-2 text-muted">
                 Engram was under {Math.round((data?.below ?? 0.75) * 100)}% sure of these and nobody has confirmed or

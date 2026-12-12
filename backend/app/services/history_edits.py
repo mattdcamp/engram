@@ -354,7 +354,7 @@ def _check_moves(planned: list[tuple[TrackInfo, Path, Path]], roots: Roots, plan
             plan.problems.append(
                 Problem(
                     "outside_library",
-                    f"{_track_label(track)} is filed at {source}, which is outside the "
+                    f"{_track_label(track)} is in the library at {source}, which is outside the "
                     "configured library folders, so Engram won't move it.",
                     title_id=tid,
                     path=str(source),
@@ -639,8 +639,7 @@ def plan_track_change(
         plan.problems.append(
             Problem(
                 "not_filed",
-                f"{_track_label(track)} was not filed into the library, so there is no file "
-                "to move.",
+                f"{_track_label(track)} was not added to the library, so there is no file to move.",
                 title_id=track.title_id,
             )
         )

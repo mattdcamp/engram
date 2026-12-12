@@ -13,8 +13,8 @@ describe('disc cards, one per phase', () => {
         ['identifying', job({ id: 1, state: 'identifying', volume_label: 'NEW_DISC' }), 'NEW_DISC', 'Identifying'],
         ['ripping', job({ id: 2, state: 'ripping', tmdb_name: 'Alien', tmdb_year: 1979, progress_percent: 40 }), 'Alien (1979)', 'Ripping · 40%'],
         ['matching', job({ id: 3, state: 'matching', content_type: 'tv', detected_title: 'Firefly', detected_season: 1 }), 'Firefly · Season 1', 'Matching'],
-        ['organizing', job({ id: 4, state: 'organizing', tmdb_name: 'Heat' }), 'Heat', 'Filing'],
-        ['finished', job({ id: 5, state: 'completed', tmdb_name: 'Ran' }), 'Ran', 'Filed'],
+        ['organizing', job({ id: 4, state: 'organizing', tmdb_name: 'Heat' }), 'Heat', 'Adding to library'],
+        ['finished', job({ id: 5, state: 'completed', tmdb_name: 'Ran' }), 'Ran', 'In library'],
         ['failed', job({ id: 6, state: 'failed', tmdb_name: 'Brazil', error_message: 'MakeMKV could not read the disc' }), 'Brazil', 'MakeMKV could not read the disc'],
         ['review', job({ id: 7, state: 'review_needed', tmdb_name: 'Fargo', review_reason: 'Two feature-length tracks.' }), 'Fargo', 'Two feature-length tracks.'],
         ['held', job({ id: 8, state: 'review_needed', tmdb_name: 'Tron', review_reason: HOLD }), 'Tron', 'Waiting for you to start the rip'],
@@ -84,7 +84,7 @@ describe('disc cards, one per phase', () => {
         });
         for (const name of ['Blade Runner', 'BR_AGAIN']) {
             const item = await card(name);
-            expect(item).toHaveTextContent('Already filed on 3 Dec as Blade Runner (1982): 1 of 3 tracks are in the library.');
+            expect(item).toHaveTextContent('Already added on 3 Dec as Blade Runner (1982): 1 of 3 tracks are in the library.');
             expect(within(item).getByRole('link', { name: 'See the earlier rip' })).toHaveAttribute('href', '/v2/history/3');
         }
     });

@@ -131,7 +131,7 @@ function Filters({ filters }: { filters: HistoryFilters }) {
                         className={`mt-1 ${FIELD}`}
                     >
                         <option value="">Any outcome</option>
-                        <option value="filed">Filed</option>
+                        <option value="filed">In library</option>
                         <option value="failed">Failed</option>
                         <option value="cancelled">Cancelled</option>
                     </select>

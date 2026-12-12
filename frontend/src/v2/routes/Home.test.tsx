@@ -227,7 +227,7 @@ describe('since you last looked', () => {
         await renderHome({ jobs: [] });
         const summary = await screen.findByRole('region', { name: 'Since you last looked' });
         expect(within(summary).getByRole('heading')).toHaveTextContent('3 discs finished since you last looked');
-        expect(summary).toHaveTextContent('2 filedAlien, Heat');
+        expect(summary).toHaveTextContent('2 addedAlien, Heat');
         expect(summary).toHaveTextContent('1 failedFirefly S1');
         expect(summary).not.toHaveTextContent('Ronin');
         expect(within(summary).getByRole('link', { name: 'Alien' })).toHaveAttribute('href', '/v2/history/31');

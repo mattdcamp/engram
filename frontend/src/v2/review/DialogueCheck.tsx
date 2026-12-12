@@ -53,7 +53,7 @@ export function DialogueCheck({ job, onSwitched }: { job: Job; onSwitched: () =>
             {change && (
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                     <CommandButton command={change} look="primary" className="!py-1.5" />
-                    <span className="text-muted">or file it as it is with the button below.</span>
+                    <span className="text-muted">or add it as it is with the button below.</span>
                 </div>
             )}
             {reIdentify.error && (

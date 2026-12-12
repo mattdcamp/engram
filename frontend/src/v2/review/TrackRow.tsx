@@ -9,7 +9,7 @@ import { EpisodePicker } from './EpisodePicker';
 import type { EpisodeOption } from './episodeOptions';
 
 const ACTION_LABELS: Record<ReviewTrack['suggested_action'], string> = {
-    feature: 'File as the movie',
+    feature: 'Add as the movie',
     keep: 'Keep',
     assign: 'Needs an episode',
     extra: 'Extra',
