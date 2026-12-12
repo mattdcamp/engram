@@ -12,7 +12,7 @@ import sys
 import zipfile
 from collections import Counter
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Annotated, Literal
@@ -85,6 +85,7 @@ from app.matcher.manual_subtitle_import import (
 from app.matcher.tmdb_client import get_number_of_seasons
 from app.models import TERMINAL_JOB_STATES, DiscJob, JobState
 from app.models.disc_job import ContentType, DiscTitle, start_rip_refusal
+from app.services.history_view import CANCELLED_MESSAGE, job_outcome
 from app.services.identity_prompts import BLOCKING_KINDS
 from app.services.import_guard import ImportBlock
 
@@ -289,6 +290,10 @@ class HistoryJobResponse(BaseModel):
     created_at: str | None = None
     completed_at: str | None = None
     cleared_at: str | None = None
+    tmdb_name: str | None = None
+    tmdb_year: int | None = None
+    # filed / failed / cancelled / in_progress (app.services.history_view.job_outcome)
+    outcome: str = "in_progress"
 
 
 class JobDetailResponse(BaseModel):
@@ -540,6 +545,9 @@ def _history_job_dict(j: DiscJob) -> dict:
         "created_at": j.created_at.isoformat() if j.created_at else None,
         "completed_at": j.completed_at.isoformat() if j.completed_at else None,
         "cleared_at": j.cleared_at.isoformat() if j.cleared_at else None,
+        "tmdb_name": j.tmdb_name,
+        "tmdb_year": j.tmdb_year,
+        "outcome": job_outcome(j.state, j.error_message),
     }
 
 
@@ -638,11 +646,17 @@ def _history_search_clause(q: str):
     )
 
 
+HistoryOutcome = Literal["filed", "failed", "cancelled"]
+
+
 def _history_filters(
     state: JobState | None,
     include_all_states: bool,
     content_type: str | None,
     q: str | None = None,
+    outcome: HistoryOutcome | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
 ) -> list:
     """WHERE clauses defining the History job set.
 
@@ -651,8 +665,30 @@ def _history_filters(
     Defaults to finished jobs (terminal states); an explicit ``state`` is
     honoured for any state and ``include_all_states`` drops the state filter,
     which is what keeps History the backstop for a long-parked review job.
+
+    A record the user removed from History (``history_removed_at``) is never
+    listed. ``outcome`` narrows to filed / failed / cancelled (a cancel is a
+    failure whose reason is ``CANCELLED_MESSAGE``). ``date_from``/``date_to``
+    are inclusive calendar days on when the disc finished (or was created, for
+    one that never finished), as stored (UTC).
     """
-    clauses: list = []
+    clauses: list = [DiscJob.history_removed_at.is_(None)]
+    if outcome == "filed":
+        clauses.append(DiscJob.state == JobState.COMPLETED)
+    elif outcome == "failed":
+        clauses.append(DiscJob.state == JobState.FAILED)
+        clauses.append(
+            or_(DiscJob.error_message.is_(None), DiscJob.error_message != CANCELLED_MESSAGE)
+        )
+    elif outcome == "cancelled":
+        clauses.append(DiscJob.state == JobState.FAILED)
+        clauses.append(DiscJob.error_message == CANCELLED_MESSAGE)
+    when = func.coalesce(DiscJob.completed_at, DiscJob.created_at)
+    if date_from is not None:
+        clauses.append(when >= datetime.combine(date_from, datetime.min.time(), tzinfo=UTC))
+    if date_to is not None:
+        end = datetime.combine(date_to + timedelta(days=1), datetime.min.time(), tzinfo=UTC)
+        clauses.append(when < end)
     if state is not None:
         clauses.append(DiscJob.state == state)
     elif not include_all_states:
@@ -672,12 +708,18 @@ async def get_job_history(
     state: JobState | None = None,
     include_all_states: bool = False,
     q: str | None = Query(None, max_length=200),
+    outcome: HistoryOutcome | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
     session: AsyncSession = Depends(get_session),
 ) -> list[dict]:
     """Get job history with pagination and filtering.
 
     ``q`` is a case-insensitive text search (label, titles, episode codes,
-    error text) applied before paging, so it spans every page.
+    error text) applied before paging, so it spans every page; so are
+    ``outcome`` (filed / failed / cancelled) and the ``date_from``/``date_to``
+    range. Pages are newest first; a page shorter than ``per_page`` is the last.
+    Records removed from History are never listed.
 
     Defaults to finished jobs (completed/failed), which is what "history" means
     to a user. An explicit ``state`` is honoured for *any* state, and
@@ -685,7 +727,9 @@ async def get_job_history(
     history a guaranteed backstop: every job ever created is reachable from
     here, including a REVIEW_NEEDED job that has been parked for weeks.
     """
-    query = select(DiscJob).where(*_history_filters(state, include_all_states, content_type, q))
+    query = select(DiscJob).where(
+        *_history_filters(state, include_all_states, content_type, q, outcome, date_from, date_to)
+    )
 
     query = (
         query.order_by(DiscJob.completed_at.desc().nulls_last(), DiscJob.created_at.desc())
@@ -704,6 +748,9 @@ async def get_job_stats(
     state: JobState | None = None,
     include_all_states: bool = False,
     q: str | None = Query(None, max_length=200),
+    outcome: HistoryOutcome | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
     session: AsyncSession = Depends(get_session),
 ) -> dict:
     """Get job analytics for the same job set ``/jobs/history`` would list.
@@ -711,7 +758,9 @@ async def get_job_stats(
     Takes the History filters so the summary tiles describe exactly the rows
     the table shows (see ``_history_filters``), not every job ever created.
     """
-    filters = _history_filters(state, include_all_states, content_type, q)
+    filters = _history_filters(
+        state, include_all_states, content_type, q, outcome, date_from, date_to
+    )
     all_jobs = await session.execute(select(DiscJob).where(*filters))
     jobs = list(all_jobs.scalars().all())
 

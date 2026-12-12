@@ -65,6 +65,21 @@ export type AmendTarget = {
 };
 
 /**
+ * ApplyRequest
+ */
+export type ApplyRequest = {
+    /**
+     * Record Only
+     */
+    record_only?: boolean;
+    request: EditRequest;
+    /**
+     * Token
+     */
+    token: string;
+};
+
+/**
  * ArmManualRequest
  *
  * Arm a drive so the next disc adopts this identity verbatim.
@@ -302,6 +317,28 @@ export type BootstrapUnparseableItem = {
      * File
      */
     file: string;
+};
+
+/**
+ * ChangeResponse
+ */
+export type ChangeResponse = {
+    /**
+     * After
+     */
+    after?: unknown;
+    /**
+     * Before
+     */
+    before?: unknown;
+    /**
+     * Field
+     */
+    field: string;
+    /**
+     * Title Id
+     */
+    title_id?: number | null;
 };
 
 /**
@@ -1206,6 +1243,133 @@ export type DiscordTemplateValidationRequest = {
 };
 
 /**
+ * EarlierRipResponse
+ *
+ * An earlier job of the same disc: "you already have this".
+ */
+export type EarlierRipResponse = {
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+    /**
+     * Filed Tracks
+     */
+    filed_tracks: number;
+    /**
+     * Job Id
+     */
+    job_id: number;
+    /**
+     * Matching Tracks
+     */
+    matching_tracks: number;
+    /**
+     * Outcome
+     */
+    outcome: string;
+    /**
+     * Title
+     */
+    title?: string | null;
+};
+
+/**
+ * EditApplyResponse
+ *
+ * ``applied``: done. ``plan_changed``: the library or record changed since the
+ * preview; ``plan`` is the new one. ``blocked``: the plan has problems.
+ * ``failed``: a move failed; ``rolled_back`` says whether everything was put back,
+ * ``stuck`` lists any move that could not be.
+ */
+export type EditApplyResponse = {
+    edit?: HistoryEditResponse | null;
+    /**
+     * Folders Removed
+     */
+    folders_removed?: Array<string>;
+    /**
+     * Message
+     */
+    message: string;
+    /**
+     * Moved
+     */
+    moved?: Array<MoveResponse>;
+    plan: EditPlanResponse;
+    /**
+     * Rolled Back
+     */
+    rolled_back?: boolean;
+    /**
+     * Status
+     */
+    status: 'applied' | 'plan_changed' | 'blocked' | 'failed';
+    /**
+     * Stuck
+     */
+    stuck?: Array<StuckMove>;
+};
+
+/**
+ * EditPlanResponse
+ */
+export type EditPlanResponse = {
+    /**
+     * Can Apply
+     */
+    can_apply: boolean;
+    /**
+     * Changes
+     */
+    changes: Array<ChangeResponse>;
+    /**
+     * Folders To Tidy
+     */
+    folders_to_tidy: Array<string>;
+    /**
+     * Job Id
+     */
+    job_id: number;
+    /**
+     * Kind
+     */
+    kind: 'identity' | 'track';
+    /**
+     * Moves
+     */
+    moves: Array<MoveResponse>;
+    /**
+     * Problems
+     */
+    problems: Array<ProblemResponse>;
+    /**
+     * Record Only Possible
+     */
+    record_only_possible: boolean;
+    /**
+     * Summary
+     */
+    summary: string;
+    /**
+     * Token
+     */
+    token: string;
+};
+
+/**
+ * EditRequest
+ */
+export type EditRequest = {
+    identity?: IdentityChangeBody | null;
+    /**
+     * Kind
+     */
+    kind: 'identity' | 'track';
+    track?: TrackChangeBody | null;
+};
+
+/**
  * EnhanceRequest
  *
  * Request model for tier-3 contribution enhancement.
@@ -1286,6 +1450,135 @@ export type HttpValidationError = {
 };
 
 /**
+ * HistoryDetailResponse
+ */
+export type HistoryDetailResponse = {
+    /**
+     * Completed At
+     */
+    completed_at?: string | null;
+    /**
+     * Content Type
+     */
+    content_type: string;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+    /**
+     * Detected Season
+     */
+    detected_season?: number | null;
+    /**
+     * Detected Title
+     */
+    detected_title?: string | null;
+    /**
+     * Disc Number
+     */
+    disc_number?: number;
+    /**
+     * Earlier Rips
+     */
+    earlier_rips: Array<EarlierRipResponse>;
+    /**
+     * Editable
+     */
+    editable: boolean;
+    /**
+     * Edits
+     */
+    edits: Array<HistoryEditResponse>;
+    /**
+     * Error Message
+     */
+    error_message?: string | null;
+    /**
+     * Final Path
+     */
+    final_path?: string | null;
+    /**
+     * Id
+     */
+    id: number;
+    identity: IdentityChoiceResponse;
+    /**
+     * Outcome
+     */
+    outcome: string;
+    /**
+     * State
+     */
+    state: string;
+    /**
+     * Tmdb Id
+     */
+    tmdb_id?: number | null;
+    /**
+     * Tmdb Name
+     */
+    tmdb_name?: string | null;
+    /**
+     * Tmdb Year
+     */
+    tmdb_year?: number | null;
+    /**
+     * Tracks
+     */
+    tracks: Array<HistoryTrackResponse>;
+    /**
+     * Volume Label
+     */
+    volume_label: string;
+};
+
+/**
+ * HistoryEditResponse
+ */
+export type HistoryEditResponse = {
+    /**
+     * After
+     */
+    after: {
+        [key: string]: unknown;
+    };
+    /**
+     * Before
+     */
+    before: {
+        [key: string]: unknown;
+    };
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Moves
+     */
+    moves: Array<MoveResponse>;
+    /**
+     * Record Only
+     */
+    record_only: boolean;
+    /**
+     * Summary
+     */
+    summary: string;
+    /**
+     * Title Id
+     */
+    title_id?: number | null;
+};
+
+/**
  * HistoryJobResponse
  *
  * Response model for a job in history view.
@@ -1344,6 +1637,10 @@ export type HistoryJobResponse = {
      */
     id: number;
     /**
+     * Outcome
+     */
+    outcome?: string;
+    /**
      * State
      */
     state: string;
@@ -1352,6 +1649,14 @@ export type HistoryJobResponse = {
      */
     tmdb_id?: number | null;
     /**
+     * Tmdb Name
+     */
+    tmdb_name?: string | null;
+    /**
+     * Tmdb Year
+     */
+    tmdb_year?: number | null;
+    /**
      * Total Titles
      */
     total_titles?: number;
@@ -1359,6 +1664,175 @@ export type HistoryJobResponse = {
      * Volume Label
      */
     volume_label: string;
+};
+
+/**
+ * HistoryPick
+ */
+export type HistoryPick = {
+    /**
+     * Confidence
+     */
+    confidence?: number | null;
+    /**
+     * Edition
+     */
+    edition?: string | null;
+    /**
+     * Is Extra
+     */
+    is_extra?: boolean;
+    /**
+     * Matched Episode
+     */
+    matched_episode?: string | null;
+    /**
+     * Source
+     */
+    source?: string | null;
+};
+
+/**
+ * HistoryTrackResponse
+ */
+export type HistoryTrackResponse = {
+    choice: TrackChoiceResponse;
+    /**
+     * Duration Seconds
+     */
+    duration_seconds: number;
+    /**
+     * Edition
+     */
+    edition?: string | null;
+    /**
+     * File Size Bytes
+     */
+    file_size_bytes: number;
+    /**
+     * Is Extra
+     */
+    is_extra?: boolean;
+    /**
+     * Match Confidence
+     */
+    match_confidence?: number;
+    /**
+     * Match Source
+     */
+    match_source?: string | null;
+    /**
+     * Matched Episode
+     */
+    matched_episode?: string | null;
+    /**
+     * Organized To
+     */
+    organized_to?: string | null;
+    /**
+     * Outcome
+     */
+    outcome: string;
+    /**
+     * Output Filename
+     */
+    output_filename?: string | null;
+    /**
+     * Ripped Before
+     */
+    ripped_before?: Array<TrackRipBefore>;
+    /**
+     * State
+     */
+    state: string;
+    /**
+     * Title Id
+     */
+    title_id: number;
+    /**
+     * Title Index
+     */
+    title_index: number;
+    /**
+     * Video Resolution
+     */
+    video_resolution?: string | null;
+};
+
+/**
+ * IdentityChangeBody
+ */
+export type IdentityChangeBody = {
+    /**
+     * Content Type
+     */
+    content_type: 'tv' | 'movie';
+    /**
+     * Season
+     */
+    season?: number | null;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Tmdb Id
+     */
+    tmdb_id?: number | null;
+    /**
+     * Year
+     */
+    year?: number | null;
+};
+
+/**
+ * IdentityChoiceResponse
+ */
+export type IdentityChoiceResponse = {
+    /**
+     * Decided At
+     */
+    decided_at?: string | null;
+    engram?: IdentityPick | null;
+    user?: IdentityPick | null;
+};
+
+/**
+ * IdentityPick
+ */
+export type IdentityPick = {
+    /**
+     * Confidence
+     */
+    confidence?: number | null;
+    /**
+     * Content Type
+     */
+    content_type?: string | null;
+    /**
+     * Season
+     */
+    season?: number | null;
+    /**
+     * Source
+     */
+    source?: string | null;
+    /**
+     * Title
+     */
+    title?: string | null;
+    /**
+     * Tmdb Id
+     */
+    tmdb_id?: number | null;
+    /**
+     * Tmdb Name
+     */
+    tmdb_name?: string | null;
+    /**
+     * Year
+     */
+    year?: number | null;
 };
 
 /**
@@ -2029,6 +2503,28 @@ export type MatchRequest = {
 };
 
 /**
+ * MoveResponse
+ */
+export type MoveResponse = {
+    /**
+     * Role
+     */
+    role: 'media' | 'sidecar';
+    /**
+     * Source
+     */
+    source: string;
+    /**
+     * Target
+     */
+    target: string;
+    /**
+     * Title Id
+     */
+    title_id?: number | null;
+};
+
+/**
  * NetworkInfoResponse
  *
  * Network reachability info for the dashboard's LAN access panel.
@@ -2259,6 +2755,32 @@ export type PriorRipResponse = {
 };
 
 /**
+ * ProblemResponse
+ */
+export type ProblemResponse = {
+    /**
+     * Blocking
+     */
+    blocking: boolean;
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Message
+     */
+    message: string;
+    /**
+     * Path
+     */
+    path?: string | null;
+    /**
+     * Title Id
+     */
+    title_id?: number | null;
+};
+
+/**
  * ReIdentifyRequest
  *
  * Request model for re-identifying a disc with corrected metadata.
@@ -2356,6 +2878,44 @@ export type RematchRequest = {
      * Source Preference
      */
     source_preference?: 'discdb' | 'engram' | null;
+};
+
+/**
+ * RemoveRefusal
+ */
+export type RemoveRefusal = {
+    /**
+     * Job Id
+     */
+    job_id: number;
+    /**
+     * Reason
+     */
+    reason: string;
+};
+
+/**
+ * RemoveRequest
+ */
+export type RemoveRequest = {
+    /**
+     * Job Ids
+     */
+    job_ids: Array<number>;
+};
+
+/**
+ * RemoveResponse
+ */
+export type RemoveResponse = {
+    /**
+     * Refused
+     */
+    refused: Array<RemoveRefusal>;
+    /**
+     * Removed
+     */
+    removed: Array<number>;
 };
 
 /**
@@ -3059,6 +3619,24 @@ export type StorageVolumeResponse = {
 };
 
 /**
+ * StuckMove
+ */
+export type StuckMove = {
+    /**
+     * Error
+     */
+    error: string;
+    /**
+     * Source
+     */
+    source: string;
+    /**
+     * Target
+     */
+    target: string;
+};
+
+/**
  * SubtitleRequest
  */
 export type SubtitleRequest = {
@@ -3292,6 +3870,64 @@ export type ToolDetectionResult = {
      * Version
      */
     version?: string | null;
+};
+
+/**
+ * TrackChangeBody
+ */
+export type TrackChangeBody = {
+    /**
+     * Edition
+     */
+    edition?: string | null;
+    /**
+     * Episode Code
+     */
+    episode_code?: string | null;
+    /**
+     * Kind
+     */
+    kind: 'episode' | 'extra' | 'movie';
+    /**
+     * Title Id
+     */
+    title_id: number;
+};
+
+/**
+ * TrackChoiceResponse
+ *
+ * Engram's assignment and the user's, where recorded (None = not recorded / none).
+ */
+export type TrackChoiceResponse = {
+    /**
+     * Decided At
+     */
+    decided_at?: string | null;
+    engram?: HistoryPick | null;
+    user?: HistoryPick | null;
+};
+
+/**
+ * TrackRipBefore
+ */
+export type TrackRipBefore = {
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+    /**
+     * Filed As
+     */
+    filed_as?: string | null;
+    /**
+     * Job Id
+     */
+    job_id: number;
+    /**
+     * Outcome
+     */
+    outcome: string;
 };
 
 /**
@@ -4249,6 +4885,151 @@ export type ForgetFingerprintOnServerApiFingerprintForgetPostResponses = {
 
 export type ForgetFingerprintOnServerApiFingerprintForgetPostResponse = ForgetFingerprintOnServerApiFingerprintForgetPostResponses[keyof ForgetFingerprintOnServerApiFingerprintForgetPostResponses];
 
+export type RemoveManyFromHistoryApiHistoryRemovePostData = {
+    body: RemoveRequest;
+    path?: never;
+    query?: never;
+    url: '/api/history/remove';
+};
+
+export type RemoveManyFromHistoryApiHistoryRemovePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RemoveManyFromHistoryApiHistoryRemovePostError = RemoveManyFromHistoryApiHistoryRemovePostErrors[keyof RemoveManyFromHistoryApiHistoryRemovePostErrors];
+
+export type RemoveManyFromHistoryApiHistoryRemovePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: RemoveResponse;
+};
+
+export type RemoveManyFromHistoryApiHistoryRemovePostResponse = RemoveManyFromHistoryApiHistoryRemovePostResponses[keyof RemoveManyFromHistoryApiHistoryRemovePostResponses];
+
+export type RemoveFromHistoryApiHistoryJobIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/history/{job_id}';
+};
+
+export type RemoveFromHistoryApiHistoryJobIdDeleteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RemoveFromHistoryApiHistoryJobIdDeleteError = RemoveFromHistoryApiHistoryJobIdDeleteErrors[keyof RemoveFromHistoryApiHistoryJobIdDeleteErrors];
+
+export type RemoveFromHistoryApiHistoryJobIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    200: RemoveResponse;
+};
+
+export type RemoveFromHistoryApiHistoryJobIdDeleteResponse = RemoveFromHistoryApiHistoryJobIdDeleteResponses[keyof RemoveFromHistoryApiHistoryJobIdDeleteResponses];
+
+export type GetHistoryDetailApiHistoryJobIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/history/{job_id}';
+};
+
+export type GetHistoryDetailApiHistoryJobIdGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetHistoryDetailApiHistoryJobIdGetError = GetHistoryDetailApiHistoryJobIdGetErrors[keyof GetHistoryDetailApiHistoryJobIdGetErrors];
+
+export type GetHistoryDetailApiHistoryJobIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: HistoryDetailResponse;
+};
+
+export type GetHistoryDetailApiHistoryJobIdGetResponse = GetHistoryDetailApiHistoryJobIdGetResponses[keyof GetHistoryDetailApiHistoryJobIdGetResponses];
+
+export type ApplyHistoryEditApiHistoryJobIdEditApplyPostData = {
+    body: ApplyRequest;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/history/{job_id}/edit/apply';
+};
+
+export type ApplyHistoryEditApiHistoryJobIdEditApplyPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ApplyHistoryEditApiHistoryJobIdEditApplyPostError = ApplyHistoryEditApiHistoryJobIdEditApplyPostErrors[keyof ApplyHistoryEditApiHistoryJobIdEditApplyPostErrors];
+
+export type ApplyHistoryEditApiHistoryJobIdEditApplyPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: EditApplyResponse;
+};
+
+export type ApplyHistoryEditApiHistoryJobIdEditApplyPostResponse = ApplyHistoryEditApiHistoryJobIdEditApplyPostResponses[keyof ApplyHistoryEditApiHistoryJobIdEditApplyPostResponses];
+
+export type PreviewHistoryEditApiHistoryJobIdEditPreviewPostData = {
+    body: EditRequest;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/history/{job_id}/edit/preview';
+};
+
+export type PreviewHistoryEditApiHistoryJobIdEditPreviewPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PreviewHistoryEditApiHistoryJobIdEditPreviewPostError = PreviewHistoryEditApiHistoryJobIdEditPreviewPostErrors[keyof PreviewHistoryEditApiHistoryJobIdEditPreviewPostErrors];
+
+export type PreviewHistoryEditApiHistoryJobIdEditPreviewPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: EditPlanResponse;
+};
+
+export type PreviewHistoryEditApiHistoryJobIdEditPreviewPostResponse = PreviewHistoryEditApiHistoryJobIdEditPreviewPostResponses[keyof PreviewHistoryEditApiHistoryJobIdEditPreviewPostResponses];
+
 export type ImportBrowseApiImportBrowseGetData = {
     body?: never;
     path?: never;
@@ -4395,6 +5176,18 @@ export type GetJobHistoryApiJobsHistoryGetData = {
          * Q
          */
         q?: string | null;
+        /**
+         * Outcome
+         */
+        outcome?: 'filed' | 'failed' | 'cancelled' | null;
+        /**
+         * Date From
+         */
+        date_from?: string | null;
+        /**
+         * Date To
+         */
+        date_to?: string | null;
     };
     url: '/api/jobs/history';
 };
@@ -4439,6 +5232,18 @@ export type GetJobStatsApiJobsStatsGetData = {
          * Q
          */
         q?: string | null;
+        /**
+         * Outcome
+         */
+        outcome?: 'filed' | 'failed' | 'cancelled' | null;
+        /**
+         * Date From
+         */
+        date_from?: string | null;
+        /**
+         * Date To
+         */
+        date_to?: string | null;
     };
     url: '/api/jobs/stats';
 };

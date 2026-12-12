@@ -2102,6 +2102,12 @@ class IdentificationCoordinator:
             # Post-rip: staged files, or titles already ripped/filed (#774)
             has_ripped = await _disc_already_ripped(session, job)
 
+            # Keep Engram's own identity before the user's correction replaces it,
+            # so History can show what Engram chose versus what the user chose.
+            from app.services.choice_record import record_auto_identity
+
+            record_auto_identity(job)
+
             # Update job metadata with user-corrected values
             job.detected_title = title
             job.content_type = ContentType(content_type_str)

@@ -50,6 +50,9 @@ function Frame() {
                         <Link to="/import" className="text-muted hover:text-ink [&.active]:text-ink">
                             Import
                         </Link>
+                        <Link to="/history" className="text-muted hover:text-ink [&.active]:text-ink">
+                            History
+                        </Link>
                         <Link to="/settings" className="text-muted hover:text-ink [&.active]:text-ink">
                             Settings
                         </Link>
