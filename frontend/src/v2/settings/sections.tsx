@@ -72,6 +72,11 @@ export function ReviewSection() {
                 label="Check a movie’s length before filing it"
                 help="Hold a movie for review when its feature runs more than 8 minutes under or 12 minutes over the chosen movie’s runtime on TMDB. Catches a disc filed as the wrong movie, such as Part 1 identified as Part 2."
             />
+            <ToggleSetting
+                field="movie_dialogue_check"
+                label="Check a movie against its dialogue before filing it"
+                help="Listen to three short clips from the middle of the feature and compare what is said (character names, and the AI's reading if one is set up) with the movie Engram picked. If the dialogue clearly belongs to a different movie, the disc is held for review with the reason. Adds a few minutes before a movie is filed."
+            />
             <SelectSetting
                 field="extras_policy"
                 label="Extras"

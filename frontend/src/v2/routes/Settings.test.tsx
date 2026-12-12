@@ -10,7 +10,7 @@ import { createAppRouter } from '../router';
 const config: Config = {
     ai_api_key: '***', ai_auto_accept: false, ai_episode_matching_enabled: true, ai_identification_enabled: false,
     ai_identity_suggestions: false, ai_local_base_url: '', ai_match_evidence: false, ai_model: '', ai_provider: 'gemini',
-    allow_lan_access: false, always_review: false, analyst_movie_dominance_threshold: 0.6,
+    allow_lan_access: false, always_review: false, movie_dialogue_check: false, analyst_movie_dominance_threshold: 0.6,
     analyst_movie_min_duration: 4800, analyst_tv_duration_variance: 120, analyst_tv_max_duration: 4200,
     analyst_tv_min_cluster_size: 3, analyst_tv_min_duration: 1080, auto_eject_enabled: true, backup_before_rip: false,
     backup_path: '', conflict_resolution_default: 'ask', contribution_pseudonym: 'abc', dashboard_base_url: '',
