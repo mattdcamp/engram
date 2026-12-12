@@ -14,6 +14,7 @@ from app import __version__
 from app.api import manager as ws_manager
 from app.api import router as api_router
 from app.api import test_router
+from app.api.fork_routes import router as v2_router
 from app.api.validation import router as validation_router
 from app.config import settings
 from app.core.logging import setup_logging
@@ -199,6 +200,7 @@ app.add_middleware(
 
 # Include API routes
 app.include_router(api_router)
+app.include_router(v2_router)
 app.include_router(test_router)
 app.include_router(validation_router, prefix="/api", tags=["validation"])
 
