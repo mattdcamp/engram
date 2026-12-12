@@ -446,7 +446,7 @@ A movie disc identified as the wrong film is easy to miss: the Deathly Hallows P
 disc picked as Part 2 files a 146-minute feature under Part 2's name. With **Check a
 movie's length before filing it** on (Settings, under Naming & extras), Engram compares
 the feature it is about to file with the chosen movie's runtime on TMDB. When the
-feature runs more than 8 minutes under or more than 12 minutes over, the disc is held
+two differ by more than 5 minutes or 5% of the runtime, whichever is more, the disc is held
 in the Review Queue, whether or not **Review every disc before organizing** is on, and
 the movie review page says, for example, "Feature is 146 min; Harry Potter and the
 Deathly Hallows: Part 2 runs 130 min on TMDB."
