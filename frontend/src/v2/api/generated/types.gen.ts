@@ -1711,6 +1711,8 @@ export type JobResponse = {
  */
 export type JobState = 'idle' | 'identifying' | 'backing_up' | 'review_needed' | 'ripping' | 'matching' | 'organizing' | 'completed' | 'failed';
 
+export type JsonValue = unknown;
+
 /**
  * LocalModelsResponse
  *
@@ -2014,6 +2016,24 @@ export type PosterResponse = {
      * Poster Url
      */
     poster_url: string | null;
+};
+
+/**
+ * Preferences
+ *
+ * Every stored preference, by key.
+ */
+export type Preferences = {
+    [key: string]: JsonValue;
+};
+
+/**
+ * PreferencesUpdate
+ *
+ * The keys to change. A ``null`` value deletes the key.
+ */
+export type PreferencesUpdate = {
+    [key: string]: JsonValue;
 };
 
 /**
@@ -5781,6 +5801,47 @@ export type GetParkedDiscsApiParkedDiscsGetResponses = {
 };
 
 export type GetParkedDiscsApiParkedDiscsGetResponse = GetParkedDiscsApiParkedDiscsGetResponses[keyof GetParkedDiscsApiParkedDiscsGetResponses];
+
+export type GetPreferencesApiPreferencesGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/preferences';
+};
+
+export type GetPreferencesApiPreferencesGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: Preferences;
+};
+
+export type GetPreferencesApiPreferencesGetResponse = GetPreferencesApiPreferencesGetResponses[keyof GetPreferencesApiPreferencesGetResponses];
+
+export type UpdatePreferencesApiPreferencesPutData = {
+    body: PreferencesUpdate;
+    path?: never;
+    query?: never;
+    url: '/api/preferences';
+};
+
+export type UpdatePreferencesApiPreferencesPutErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdatePreferencesApiPreferencesPutError = UpdatePreferencesApiPreferencesPutErrors[keyof UpdatePreferencesApiPreferencesPutErrors];
+
+export type UpdatePreferencesApiPreferencesPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: Preferences;
+};
+
+export type UpdatePreferencesApiPreferencesPutResponse = UpdatePreferencesApiPreferencesPutResponses[keyof UpdatePreferencesApiPreferencesPutResponses];
 
 export type RestartBackendApiRestartPostData = {
     body?: never;

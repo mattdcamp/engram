@@ -7,7 +7,9 @@ import {
     lazyRouteComponent,
     notFound,
 } from '@tanstack/react-router';
+import { preferencesQuery } from './api/preferences';
 import { jobsQuery, reviewPlanQuery } from './api/queries';
+import { configQuery } from './api/settings';
 import { Shell } from './Shell';
 import { NotFound, RouteProblem } from './ui/RouteStates';
 
@@ -60,7 +62,19 @@ const reviewRoute = createRoute({
     component: queue,
 });
 
-export const routeTree = rootRoute.addChildren([homeRoute, queueRoute, reviewRoute]);
+const settingsRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/settings',
+    // Preferences only pick the open section; the page works without them.
+    loader: ({ context }) =>
+        Promise.all([
+            context.queryClient.ensureQueryData({ ...configQuery(), revalidateIfStale: true }),
+            context.queryClient.prefetchQuery(preferencesQuery()),
+        ]),
+    component: lazyRouteComponent(() => import('./routes/Settings'), 'Settings'),
+});
+
+export const routeTree = rootRoute.addChildren([homeRoute, queueRoute, reviewRoute, settingsRoute]);
 
 /** `history` is for tests; the app uses the browser's. */
 export function createAppRouter(queryClient: QueryClient, history?: RouterHistory) {

@@ -16,6 +16,7 @@ from app.api import router as api_router
 from app.api import test_router
 from app.api.fork_routes import router as v2_router
 from app.api.preview_routes import router as preview_router
+from app.api.preferences_routes import router as preferences_router
 from app.api.validation import router as validation_router
 from app.config import settings
 from app.core.logging import setup_logging
@@ -203,6 +204,7 @@ app.add_middleware(
 app.include_router(api_router)
 app.include_router(v2_router)
 app.include_router(preview_router)
+app.include_router(preferences_router)
 app.include_router(test_router)
 app.include_router(validation_router, prefix="/api", tags=["validation"])
 

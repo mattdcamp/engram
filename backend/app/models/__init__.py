@@ -11,6 +11,7 @@ from app.models.disc_job import (
 )
 from app.models.fingerprint import DiscContribution, FingerprintContribution
 from app.models.show_ordering import ShowOrderingPreference
+from app.models.ui_preference import UiPreference
 
 __all__ = [
     "DiscJob",
@@ -23,4 +24,5 @@ __all__ = [
     "DiscContribution",
     "FingerprintContribution",
     "ShowOrderingPreference",
+    "UiPreference",
 ]

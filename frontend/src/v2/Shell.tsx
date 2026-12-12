@@ -40,7 +40,10 @@ function Frame() {
                         title={connected ? 'Live' : 'Reconnecting'}
                         className={`size-2 rounded-full ${connected ? 'bg-good' : 'animate-pulse bg-warn'}`}
                     />
-                    <a href="/" className="ml-auto text-sm text-muted hover:text-ink">
+                    <Link to="/settings" className="ml-auto text-sm text-muted hover:text-ink [&.active]:text-ink">
+                        Settings
+                    </Link>
+                    <a href="/" className="text-sm text-muted hover:text-ink">
                         Current interface
                     </a>
                 </div>
