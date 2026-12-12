@@ -9,7 +9,7 @@ import { Poster } from '../ui/Poster';
 function DiscCard({ job }: { job: Job }) {
     const needsYou = job.state === 'review_needed';
     return (
-        <li className="flex items-center gap-4 rounded-2xl bg-surface p-3 pr-4 ring-1 ring-line/70">
+        <li id={`job-${job.id}`} className="flex scroll-mt-20 items-center gap-4 rounded-2xl bg-surface p-3 pr-4 ring-1 ring-line/70">
             <Poster job={job} />
             <div className="min-w-0 flex-1">
                 <p className="font-semibold tracking-tight break-words">{jobName(job)}</p>

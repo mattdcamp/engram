@@ -18,6 +18,9 @@ function Frame() {
     const navigate = useNavigate();
     useCommands([
         { id: 'go.home', name: 'Go to discs', section: 'Go to', keywords: 'home dashboard', perform: () => void navigate({ to: '/' }) },
+        { id: 'go.review', name: 'Go to the review queue', section: 'Go to', perform: () => void navigate({ to: '/review' }) },
+        { id: 'go.import', name: 'Go to import', section: 'Go to', perform: () => void navigate({ to: '/import' }) },
+        { id: 'go.settings', name: 'Go to settings', section: 'Go to', perform: () => void navigate({ to: '/settings' }) },
         {
             id: 'go.current-interface',
             name: 'Open the current interface',
@@ -29,7 +32,7 @@ function Frame() {
     return (
         <div className="min-h-dvh">
             <header className="sticky top-0 z-10 border-b border-line/60 bg-canvas/80 backdrop-blur-lg">
-                <div className="mx-auto flex max-w-4xl items-center gap-3 px-4 py-3">
+                <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
                     <Link to="/" className="flex items-center gap-2 font-semibold tracking-tight">
                         Engram
                         <span className="rounded-full bg-raised px-2 py-0.5 text-[11px] font-medium text-muted">v2</span>
@@ -40,12 +43,20 @@ function Frame() {
                         title={connected ? 'Live' : 'Reconnecting'}
                         className={`size-2 rounded-full ${connected ? 'bg-good' : 'animate-pulse bg-warn'}`}
                     />
-                    <Link to="/settings" className="ml-auto text-sm text-muted hover:text-ink [&.active]:text-ink">
-                        Settings
-                    </Link>
-                    <a href="/" className="text-sm text-muted hover:text-ink">
-                        Current interface
-                    </a>
+                    <nav aria-label="Screens" className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                        <Link to="/review" className="text-muted hover:text-ink [&.active]:text-ink">
+                            Review
+                        </Link>
+                        <Link to="/import" className="text-muted hover:text-ink [&.active]:text-ink">
+                            Import
+                        </Link>
+                        <Link to="/settings" className="text-muted hover:text-ink [&.active]:text-ink">
+                            Settings
+                        </Link>
+                        <a href="/" className="text-faint hover:text-ink">
+                            Current interface
+                        </a>
+                    </nav>
                 </div>
             </header>
             <main className="mx-auto max-w-4xl px-4 py-6">

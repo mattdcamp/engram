@@ -1353,6 +1353,54 @@ export type HistoryJobResponse = {
 export type ImportBlock = 'in_flight' | 'already_imported';
 
 /**
+ * ImportBrowseEntry
+ *
+ * One row of the import picker. `mkv_count` is sent only for `dir` rows.
+ */
+export type ImportBrowseEntry = {
+    /**
+     * Mkv Count
+     */
+    mkv_count?: number | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Path
+     */
+    path: string;
+    /**
+     * Type
+     */
+    type: 'dir' | 'mkv' | 'disc_image' | 'iso';
+};
+
+/**
+ * ImportBrowseResponse
+ *
+ * `cwd`/`parent` are null and `roots` filled only for the empty-path listing.
+ */
+export type ImportBrowseResponse = {
+    /**
+     * Cwd
+     */
+    cwd: string | null;
+    /**
+     * Entries
+     */
+    entries: Array<ImportBrowseEntry>;
+    /**
+     * Parent
+     */
+    parent: string | null;
+    /**
+     * Roots
+     */
+    roots: Array<string>;
+};
+
+/**
  * ImportPathRequest
  */
 export type ImportPathRequest = {
@@ -1360,6 +1408,88 @@ export type ImportPathRequest = {
      * Path
      */
     path: string;
+};
+
+/**
+ * ImportPreviewDiscImage
+ */
+export type ImportPreviewDiscImage = {
+    /**
+     * Kind
+     */
+    kind: 'backup' | 'iso';
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Path
+     */
+    path: string;
+    /**
+     * Total Bytes
+     */
+    total_bytes: number;
+};
+
+/**
+ * ImportPreviewResponse
+ */
+export type ImportPreviewResponse = {
+    /**
+     * Disc Images
+     */
+    disc_images: Array<ImportPreviewDiscImage>;
+    /**
+     * Loose Files
+     */
+    loose_files: Array<string>;
+    /**
+     * Root
+     */
+    root: string;
+    /**
+     * Total Bytes
+     */
+    total_bytes: number;
+    /**
+     * Total Files
+     */
+    total_files: number;
+    /**
+     * Total Jobs
+     */
+    total_jobs: number;
+    /**
+     * Truncated
+     */
+    truncated: boolean;
+    /**
+     * Units
+     */
+    units: Array<ImportPreviewUnit>;
+};
+
+/**
+ * ImportPreviewUnit
+ */
+export type ImportPreviewUnit = {
+    /**
+     * File Count
+     */
+    file_count: number;
+    /**
+     * Season
+     */
+    season: number | null;
+    /**
+     * Show Name
+     */
+    show_name: string | null;
+    /**
+     * Total Bytes
+     */
+    total_bytes: number;
 };
 
 /**
@@ -4014,13 +4144,9 @@ export type ImportBrowseApiImportBrowseGetError = ImportBrowseApiImportBrowseGet
 
 export type ImportBrowseApiImportBrowseGetResponses = {
     /**
-     * Response Import Browse Api Import Browse Get
-     *
      * Successful Response
      */
-    200: {
-        [key: string]: unknown;
-    };
+    200: ImportBrowseResponse;
 };
 
 export type ImportBrowseApiImportBrowseGetResponse = ImportBrowseApiImportBrowseGetResponses[keyof ImportBrowseApiImportBrowseGetResponses];
@@ -4043,13 +4169,9 @@ export type ImportPreviewApiImportPreviewPostError = ImportPreviewApiImportPrevi
 
 export type ImportPreviewApiImportPreviewPostResponses = {
     /**
-     * Response Import Preview Api Import Preview Post
-     *
      * Successful Response
      */
-    200: {
-        [key: string]: unknown;
-    };
+    200: ImportPreviewResponse;
 };
 
 export type ImportPreviewApiImportPreviewPostResponse = ImportPreviewApiImportPreviewPostResponses[keyof ImportPreviewApiImportPreviewPostResponses];
