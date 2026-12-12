@@ -36,6 +36,28 @@ export async function checkHealth(): Promise<Reach> {
     }
 }
 
+/** Don't reload for a lost sign-in again this soon after the last time. */
+export const RELOAD_GAP_MS = 60_000;
+const RELOADED_AT = 'engram.signin-reload-at';
+
+/**
+ * Whether to reload the page now to sign in again, and if so, note that it was
+ * done. A full page load is what sends the browser through the gateway's
+ * sign-in and back. Once per `RELOAD_GAP_MS` per tab: if the page comes back
+ * and is still signed out, something else is wrong, and reloading in a loop
+ * would only hide it. Without session storage there is no way to tell, so no.
+ */
+export function claimSignInReload(now = Date.now()): boolean {
+    try {
+        const last = Number(sessionStorage.getItem(RELOADED_AT));
+        if (last && now - last < RELOAD_GAP_MS) return false;
+        sessionStorage.setItem(RELOADED_AT, String(now));
+        return true;
+    } catch {
+        return false;
+    }
+}
+
 const failureListeners = new Set<() => void>();
 
 /** Called by the API client when a request fails in a way a lost sign-in or server would explain. */

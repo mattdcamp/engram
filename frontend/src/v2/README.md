@@ -86,7 +86,7 @@ v2 always draws from a local copy of what the server last said (`localCopy.ts`: 
 
 ## Signed out or unreachable
 
-The copy keeps a page looking alive after the gateway sign-in runs out or the server goes away. `ui/SessionNotice.tsx` (logic in `live/reach.ts`) asks `/health` without following redirects when the live connection has been down for 10 seconds or an API request fails with a network error or 401, and shows "Signed out" or "Can't reach Engram" at the top of every screen with a Reload command (`app.reload`). It never reloads by itself, and it clears once `/health` answers and the live connection is back. API requests send `X-Requested-With: XMLHttpRequest` so proxies that honour it answer with a 401 instead of a redirect.
+The copy keeps a page looking alive after the gateway sign-in runs out or the server goes away. `ui/SessionNotice.tsx` (logic in `live/reach.ts`) asks `/health` without following redirects when the live connection has been down for 10 seconds or an API request fails with a network error or 401, and shows "Signed out" or "Can't reach Engram" at the top of every screen with a Reload command (`app.reload`). A lost sign-in reloads the page by itself, once a minute at most per tab, which sends the browser through the gateway's sign-in and back to the same address; an unreachable server never reloads. The notice clears once `/health` answers and the live connection is back. API requests send `X-Requested-With: XMLHttpRequest` so proxies that honour it answer with a 401 instead of a redirect.
 
 ## Commands
 
