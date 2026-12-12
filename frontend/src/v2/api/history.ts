@@ -11,6 +11,7 @@ import {
     getHistoryDetailApiHistoryJobIdGetOptions,
     getHistoryDetailApiHistoryJobIdGetQueryKey,
     getJobHistoryApiJobsHistoryGetInfiniteOptions,
+    getJobHistoryApiJobsHistoryGetOptions,
     previewHistoryEditApiHistoryJobIdEditPreviewPostMutation,
     removeFromHistoryApiHistoryJobIdDeleteMutation,
     removeManyFromHistoryApiHistoryRemovePostMutation,
@@ -82,6 +83,13 @@ export function historyExportUrl(filters: HistoryFilters): string {
     const search = new URLSearchParams(query as Record<string, string>).toString();
     return `/api/history/export.csv${search ? `?${search}` : ''}`;
 }
+
+/** The few discs in History that best match what was typed (for the command palette). A search, so never kept. */
+export const historySearchQuery = (text: string) => ({
+    ...getJobHistoryApiJobsHistoryGetOptions({ query: { q: text, per_page: 8 } }),
+    staleTime: 30_000,
+    meta: { localCopy: false },
+});
 
 /** Everything ripped, newest first, a page at a time; the server searches and filters. */
 export const historyListQuery = (filters: HistoryFilters) => ({

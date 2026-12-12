@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
+import { useDebounced } from '../ui/useDebounced';
 import {
     reIdentifyMutation,
     setNameMutation,
@@ -30,15 +31,6 @@ const POSTER_BASE = 'https://image.tmdb.org/t/p/w92';
 
 const FOCUS_RING = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent';
 const FIELD = `w-full rounded-xl bg-raised px-3.5 py-2.5 text-base ring-1 ring-line placeholder:text-faint ${FOCUS_RING}`;
-
-function useDebounced<T>(value: T, ms: number): T {
-    const [debounced, setDebounced] = useState(value);
-    useEffect(() => {
-        const timer = setTimeout(() => setDebounced(value), ms);
-        return () => clearTimeout(timer);
-    }, [value, ms]);
-    return debounced;
-}
 
 /** Sends an identity answer; refreshes the disc and hands back on success. */
 function useAnswer(job: Job, onDone: () => void) {
