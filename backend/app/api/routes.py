@@ -152,6 +152,7 @@ class JobResponse(BaseModel):
     ai_identity_json: str | None = None
     # The movie dialogue check's verdict and evidence (movie_dialogue_check); see DiscJob.
     dialogue_check_json: str | None = None
+    note: str | None = None
     # Resolved TMDB identity. tmdb_id is null while identity is unconfirmed (e.g. a
     # same-name collision the analyst withholds an id for) — the dashboard reads that
     # to suppress the dead-end episode-review button, and the re-identify modal shows

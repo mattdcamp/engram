@@ -262,6 +262,9 @@ class DiscJob(SQLModel, table=True):
     # "source", "confidence", "recorded_at"}. None = never corrected since this
     # was recorded (or corrected before it was, so Engram's pick is unknown).
     auto_identity_json: str | None = None
+    # A few words the user wrote about this disc ("scratched, skips at 40 min",
+    # "borrowed from Sam"). Shown wherever the disc is; never read by Engram.
+    note: str | None = None
     # Which episode numbering this job's matched_episode codes, references and
     # filenames use (TheTVDB spec 2026-10-08). "tmdb" is the canonical default;
     # "tvdb" means TheTVDB official order. server_default so rows that predate

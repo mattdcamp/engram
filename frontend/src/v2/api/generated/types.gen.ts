@@ -1645,6 +1645,10 @@ export type HistoryDetailResponse = {
     id: number;
     identity: IdentityChoiceResponse;
     /**
+     * Note
+     */
+    note?: string | null;
+    /**
      * Outcome
      */
     outcome: string;
@@ -2405,6 +2409,10 @@ export type JobResponse = {
      */
     looks_stuck?: boolean;
     /**
+     * Note
+     */
+    note?: string | null;
+    /**
      * Progress Percent
      */
     progress_percent: number;
@@ -2696,6 +2704,32 @@ export type NetworkInfoResponse = {
      * Port
      */
     port: number;
+};
+
+/**
+ * NoteRequest
+ */
+export type NoteRequest = {
+    /**
+     * Note
+     *
+     * The note. Empty or null removes it.
+     */
+    note?: string | null;
+};
+
+/**
+ * NoteResponse
+ */
+export type NoteResponse = {
+    /**
+     * Job Id
+     */
+    job_id: number;
+    /**
+     * Note
+     */
+    note: string | null;
 };
 
 /**
@@ -5853,6 +5887,36 @@ export type FlagDiscdbApiJobsJobIdFlagDiscdbPostResponses = {
      */
     200: unknown;
 };
+
+export type SetJobNoteApiJobsJobIdNotePutData = {
+    body: NoteRequest;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/note';
+};
+
+export type SetJobNoteApiJobsJobIdNotePutErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SetJobNoteApiJobsJobIdNotePutError = SetJobNoteApiJobsJobIdNotePutErrors[keyof SetJobNoteApiJobsJobIdNotePutErrors];
+
+export type SetJobNoteApiJobsJobIdNotePutResponses = {
+    /**
+     * Successful Response
+     */
+    200: NoteResponse;
+};
+
+export type SetJobNoteApiJobsJobIdNotePutResponse = SetJobNoteApiJobsJobIdNotePutResponses[keyof SetJobNoteApiJobsJobIdNotePutResponses];
 
 export type OpenJobStagingApiJobsJobIdOpenStagingPostData = {
     body?: never;
