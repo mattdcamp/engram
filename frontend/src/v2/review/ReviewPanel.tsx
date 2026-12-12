@@ -1,10 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import {
     aiMatchMutation,
     errorText,
     fileAsExtrasMutation,
     jobQuery,
+    destinationsQuery,
     jobsKey,
     reripMutation,
     reviewBatchMutation,
@@ -14,6 +15,7 @@ import {
     rosterQuery,
     startRipMutation,
     titlesKey,
+    type DestinationDecision,
     type Job,
     type ReviewGroup,
     type ReviewPlan,
@@ -155,6 +157,24 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
     const tv = isTv ? tvAction(plan, choices, resolutions) : null;
     const feature = !isTv && action.title_id != null ? movieFeature(plan, moviePick) : null;
     const warning = plan.blockers.find((b) => b.code === 'runtime_mismatch')?.text;
+
+    // Where the choices as they stand would put each track, so a wrong folder or name shows before filing.
+    const deciding: DestinationDecision[] = !reviewing
+        ? []
+        : isTv
+          ? decidable.flatMap((track) => {
+                const code = codeFor(track, choices);
+                return code ? [{ title_id: track.title_id, episode_code: code }] : [];
+            })
+          : feature
+            ? [{ title_id: feature.title_id }]
+            : [];
+    const { data: destinations } = useQuery({
+        ...destinationsQuery(jobId, deciding),
+        enabled: deciding.length > 0,
+        placeholderData: keepPreviousData,
+    });
+    const destinationOf = new Map((destinations ?? []).map((d) => [d.title_id, d]));
 
     // The one thing to do next (two for a movie already in the library).
     const primary: Command[] = (() => {
@@ -470,6 +490,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                                     episode={matched}
                                     control={trackControl}
                                     actions={trackActions(track)}
+                                    destination={destinationOf.get(track.title_id)}
                                     previewJobId={RIPPED.has(track.state) ? jobId : undefined}
                                     selection={
                                         decidableIds.has(track.title_id)

@@ -1174,6 +1174,86 @@ export type ContributionStatsResponse = {
 };
 
 /**
+ * DestinationDecision
+ */
+export type DestinationDecision = {
+    /**
+     * Edition
+     */
+    edition?: string | null;
+    /**
+     * Episode Code
+     *
+     * TV: an episode code, ``extra`` or ``skip``. Movie: leave out for the feature, or ``extra`` / ``skip``.
+     */
+    episode_code?: string | null;
+    /**
+     * Title Id
+     */
+    title_id: number;
+};
+
+/**
+ * DestinationResponse
+ */
+export type DestinationResponse = {
+    /**
+     * Exists
+     *
+     * Another file already holds this place in the library.
+     */
+    exists: boolean;
+    /**
+     * Is Folder
+     *
+     * The path is the folder the file goes into (a movie's Extras).
+     */
+    is_folder: boolean;
+    /**
+     * Path
+     *
+     * The full library path; null when the track is not filed.
+     */
+    path: string | null;
+    /**
+     * Problem
+     *
+     * Why no path could be worked out, in words.
+     */
+    problem: string | null;
+    /**
+     * Relative Path
+     *
+     * The same path from the library folder down.
+     */
+    relative_path: string | null;
+    /**
+     * Title Id
+     */
+    title_id: number;
+};
+
+/**
+ * DestinationsRequest
+ */
+export type DestinationsRequest = {
+    /**
+     * Decisions
+     */
+    decisions: Array<DestinationDecision>;
+};
+
+/**
+ * DestinationsResponse
+ */
+export type DestinationsResponse = {
+    /**
+     * Destinations
+     */
+    destinations: Array<DestinationResponse>;
+};
+
+/**
  * DetectToolsResponse
  *
  * Response for the detect-tools endpoint.
@@ -5989,6 +6069,36 @@ export type SubmitReviewBatchApiJobsJobIdReviewBatchPostResponses = {
 };
 
 export type SubmitReviewBatchApiJobsJobIdReviewBatchPostResponse = SubmitReviewBatchApiJobsJobIdReviewBatchPostResponses[keyof SubmitReviewBatchApiJobsJobIdReviewBatchPostResponses];
+
+export type PreviewReviewDestinationsApiJobsJobIdReviewDestinationsPostData = {
+    body: DestinationsRequest;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/review/destinations';
+};
+
+export type PreviewReviewDestinationsApiJobsJobIdReviewDestinationsPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PreviewReviewDestinationsApiJobsJobIdReviewDestinationsPostError = PreviewReviewDestinationsApiJobsJobIdReviewDestinationsPostErrors[keyof PreviewReviewDestinationsApiJobsJobIdReviewDestinationsPostErrors];
+
+export type PreviewReviewDestinationsApiJobsJobIdReviewDestinationsPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: DestinationsResponse;
+};
+
+export type PreviewReviewDestinationsApiJobsJobIdReviewDestinationsPostResponse = PreviewReviewDestinationsApiJobsJobIdReviewDestinationsPostResponses[keyof PreviewReviewDestinationsApiJobsJobIdReviewDestinationsPostResponses];
 
 export type FileMovieAsExtrasApiJobsJobIdReviewFileAsExtrasPostData = {
     body?: never;

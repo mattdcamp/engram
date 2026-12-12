@@ -6,6 +6,7 @@
  */
 import { client } from './generated/client.gen';
 import {
+    previewReviewDestinationsApiJobsJobIdReviewDestinationsPost,
     submitReviewApiJobsJobIdReviewPost,
     submitReviewBatchApiJobsJobIdReviewBatchPost,
 } from './generated/sdk.gen';
@@ -32,6 +33,7 @@ export type {
     JobResponse as Job,
     ReviewGroupResponse as ReviewGroup,
     ReviewPlanResponse as ReviewPlan,
+    DestinationResponse as Destination,
     ReviewTrackResponse as ReviewTrack,
     RosterEpisode,
     TitleResponse as Title,
@@ -81,6 +83,33 @@ export const reviewTitleMutation = () => submitReviewApiJobsJobIdReviewPostMutat
 export const reviewBatchMutation = () => submitReviewBatchApiJobsJobIdReviewBatchPostMutation();
 /** Start the rip of a disc that is waiting before it. */
 export const startRipMutation = () => startJobApiJobsJobIdStartPostMutation();
+
+/** One choice on a review card, as the destination preview takes it. */
+export interface DestinationDecision {
+    title_id: number;
+    /** TV: an episode code, `extra` or `skip`. Movie: left out for the feature. */
+    episode_code?: string;
+    edition?: string;
+}
+
+/**
+ * Where the choices on a review card would file each track. Asked again when a
+ * choice changes, and never part of the local copy: it is about choices that
+ * exist only on the page.
+ */
+export const destinationsQuery = (jobId: number, decisions: DestinationDecision[]) => ({
+    queryKey: ['review-destinations', jobId, decisions] as const,
+    queryFn: async () => {
+        const { data } = await previewReviewDestinationsApiJobsJobIdReviewDestinationsPost({
+            path: { job_id: jobId },
+            body: { decisions },
+            throwOnError: true,
+        });
+        return data.destinations;
+    },
+    staleTime: 30_000,
+    meta: { localCopy: false },
+});
 
 /** File a disc with the decisions given, outside any screen (used to approve several discs in a row). */
 export async function approveDisc(
