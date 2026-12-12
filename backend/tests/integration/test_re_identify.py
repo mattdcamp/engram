@@ -355,6 +355,40 @@ async def test_tmdb_search_returns_results(client):
     assert data["results"][1]["type"] == "movie"
 
 
+@pytest.mark.asyncio
+async def test_tmdb_search_keeps_http_off_the_event_loop(client):
+    """The sync TMDB calls run in worker threads, so live WebSocket sends
+    aren't stalled while a slow search is in flight."""
+    import threading
+
+    mock_config = MagicMock()
+    mock_config.tmdb_api_key = "test_key_short"
+    loop_thread = threading.get_ident()
+    call_threads = []
+
+    def mock_get(url, **kwargs):
+        call_threads.append(threading.get_ident())
+        resp = MagicMock()
+        resp.status_code = 200
+        resp.json.return_value = {"results": []}
+        return resp
+
+    with (
+        patch(
+            "app.services.config_service.get_config",
+            new_callable=AsyncMock,
+            return_value=mock_config,
+        ),
+        patch("requests.get", side_effect=mock_get),
+    ):
+        response = await client.get("/api/tmdb/search?query=dune")
+
+    assert response.status_code == 200
+    assert response.json() == {"results": []}
+    assert len(call_threads) == 2
+    assert loop_thread not in call_threads
+
+
 async def test_tmdb_show_seasons_lists_season_numbers(client):
     """The identify dialog flags a same-name show lacking the disc's season."""
     details = {"seasons": [{"season_number": 1}, {"season_number": 0}, {"name": "odd"}]}

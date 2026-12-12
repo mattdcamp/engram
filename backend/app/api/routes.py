@@ -2082,31 +2082,38 @@ async def tmdb_search(query: str = Query(..., min_length=1)) -> dict:
     import requests
 
     headers, base_params = _build_auth(config.tmdb_api_key)
-    results = []
 
-    for endpoint, result_type in [
-        ("https://api.themoviedb.org/3/search/tv", "tv"),
-        ("https://api.themoviedb.org/3/search/movie", "movie"),
-    ]:
+    def _search(endpoint: str, result_type: str) -> list[dict]:
+        # Sync ``requests`` runs in a worker thread: on the event loop it would
+        # stall every WebSocket send (live progress) for up to the timeout.
         try:
             params = {**base_params, "query": query}
             resp = requests.get(endpoint, headers=headers, params=params, timeout=5)
-            if resp.status_code == 200:
-                for item in resp.json().get("results", [])[:5]:
-                    name = item.get("name", item.get("title", ""))
-                    year = item.get("first_air_date", item.get("release_date", ""))[:4]
-                    results.append(
-                        {
-                            "tmdb_id": item["id"],
-                            "name": name,
-                            "type": result_type,
-                            "year": year,
-                            "poster_path": item.get("poster_path"),
-                            "popularity": item.get("popularity", 0),
-                        }
-                    )
+            if resp.status_code != 200:
+                return []
+            found = []
+            for item in resp.json().get("results", [])[:5]:
+                name = item.get("name", item.get("title", ""))
+                year = item.get("first_air_date", item.get("release_date", ""))[:4]
+                found.append(
+                    {
+                        "tmdb_id": item["id"],
+                        "name": name,
+                        "type": result_type,
+                        "year": year,
+                        "poster_path": item.get("poster_path"),
+                        "popularity": item.get("popularity", 0),
+                    }
+                )
+            return found
         except (requests.RequestException, ConnectionError, TimeoutError):
-            pass
+            return []
+
+    tv, movies = await asyncio.gather(
+        asyncio.to_thread(_search, "https://api.themoviedb.org/3/search/tv", "tv"),
+        asyncio.to_thread(_search, "https://api.themoviedb.org/3/search/movie", "movie"),
+    )
+    results = [*tv, *movies]
 
     # Sort by name similarity to query, then popularity
     results.sort(key=lambda r: (-_name_similarity(query, r["name"]), -r["popularity"]))
