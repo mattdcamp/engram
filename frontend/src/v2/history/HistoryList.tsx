@@ -12,6 +12,7 @@ import {
 import { errorText, jobsKey } from '../api/queries';
 import { CommandButton } from '../commands/CommandButton';
 import { Drift } from './Drift';
+import { SpotChecks } from './SpotChecks';
 import { useCommands } from '../commands/useCommands';
 import { plural } from '../format';
 import { HistoryPoster } from './HistoryPoster';
@@ -245,6 +246,7 @@ export function HistoryList() {
             </div>
             <Filters filters={filters} />
             <Drift />
+            <SpotChecks />
 
             {list.isPending ? (
                 <p className="py-16 text-center text-muted">Loading History…</p>

@@ -30,9 +30,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlmodel import select
+from sqlmodel import or_, select
 
 from app.api.routes import HistoryOutcome, _history_filters, get_job_or_404
+from app.core.review_plan import LOW_CONFIDENCE
 from app.core.security import sanitize_log_value
 from app.database import get_session
 from app.models.disc_job import (
@@ -45,7 +46,11 @@ from app.models.disc_job import (
 )
 from app.models.history_edit import HistoryEdit
 from app.services import history_edits as he
-from app.services.choice_record import record_auto_choice, record_auto_identity
+from app.services.choice_record import (
+    USER_MATCH_SOURCES,
+    record_auto_choice,
+    record_auto_identity,
+)
 from app.services.history_view import (
     CSV_COLUMNS,
     history_csv_rows,
@@ -565,6 +570,84 @@ async def get_library_drift(session: Session) -> DriftResponse:
             )
             for title, job in rows
             if title.organized_to in gone
+        ],
+    )
+
+
+# ---------------------------------------------------------------------------
+# Spot checks
+# ---------------------------------------------------------------------------
+
+
+class SpotCheck(BaseModel):
+    job_id: int
+    title_id: int
+    title_index: int
+    disc_title: str
+    matched_episode: str
+    match_confidence: float
+    match_source: str | None = None
+    organized_to: str | None = None
+    completed_at: str | None = None
+
+
+class SpotChecksResponse(BaseModel):
+    below: float = Field(description="Matches under this confidence are listed.")
+    tracks: list[SpotCheck] = Field(description="Newest disc first.")
+
+
+@router.get("/history/spot-checks", response_model=SpotChecksResponse)
+async def get_spot_checks(
+    session: Session,
+    limit: int = Query(50, ge=1, le=200),
+) -> SpotChecksResponse:
+    """Episodes Engram filed on a weak match that nobody has looked at.
+
+    A filed episode whose match was under the review plan's ``LOW_CONFIDENCE``
+    and that no person decided or changed (at review or from History). These
+    are the ones worth a second look. Read-only; discs removed from History
+    are left out.
+    """
+    rows = (
+        await session.execute(
+            select(DiscTitle, DiscJob)
+            .join(DiscJob, DiscJob.id == DiscTitle.job_id)
+            .where(
+                DiscJob.state == JobState.COMPLETED,
+                DiscJob.history_removed_at.is_(None),
+                DiscTitle.state == TitleState.COMPLETED,
+                DiscTitle.is_extra.is_(False),
+                DiscTitle.matched_episode.is_not(None),
+                DiscTitle.match_confidence > 0,
+                DiscTitle.match_confidence < LOW_CONFIDENCE,
+                # Never decided by a person: not at review, and not changed since.
+                DiscTitle.auto_choice_json.is_(None),
+                or_(
+                    DiscTitle.match_source.is_(None),
+                    DiscTitle.match_source.notin_(USER_MATCH_SOURCES),
+                ),
+            )
+            .order_by(
+                DiscJob.completed_at.desc().nulls_last(), DiscJob.id.desc(), DiscTitle.title_index
+            )
+            .limit(limit)
+        )
+    ).all()
+    return SpotChecksResponse(
+        below=LOW_CONFIDENCE,
+        tracks=[
+            SpotCheck(
+                job_id=job.id or 0,
+                title_id=title.id or 0,
+                title_index=title.title_index,
+                disc_title=job.tmdb_name or job.detected_title or job.volume_label or "",
+                matched_episode=title.matched_episode,
+                match_confidence=title.match_confidence,
+                match_source=title.match_source,
+                organized_to=title.organized_to,
+                completed_at=_iso(job.completed_at),
+            )
+            for title, job in rows
         ],
     )
 

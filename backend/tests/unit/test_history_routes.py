@@ -641,3 +641,54 @@ class TestDrift:
             False,
             True,
         ]
+
+
+# ---------------------------------------------------------------------------
+# Spot checks
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+class TestSpotChecks:
+    async def test_lists_weak_matches_nobody_looked_at(self, client):
+        job = await _job(detected_title="Firefly", completed_at=BASE)
+        weak = await _title(
+            job.id,
+            title_index=0,
+            matched_episode="S01E04",
+            match_confidence=0.52,
+            match_source="engram",
+            organized_to="/tv/Firefly/S01E04.mkv",
+        )
+        # A strong match, one a person chose, one a person changed, an extra, and no match at all.
+        await _title(job.id, title_index=1, matched_episode="S01E01", match_confidence=0.95)
+        await _title(
+            job.id,
+            title_index=2,
+            matched_episode="S01E02",
+            match_confidence=0.4,
+            match_source="user",
+        )
+        changed = await _title(
+            job.id, title_index=3, matched_episode="S01E03", match_confidence=0.4
+        )
+        async with _unit_session_factory() as session:
+            title = await session.get(DiscTitle, changed.id)
+            record_auto_choice(title)
+            await session.commit()
+        await _title(
+            job.id, title_index=4, matched_episode="S01E05", match_confidence=0.3, is_extra=True
+        )
+        await _title(job.id, title_index=5, match_confidence=0.0)
+        # A weak match on a failed disc is not a filed episode.
+        failed = await _job(state=JobState.FAILED, completed_at=BASE)
+        await _title(failed.id, matched_episode="S01E09", match_confidence=0.3)
+
+        body = (await client.get("/api/history/spot-checks")).json()
+
+        assert body["below"] == 0.75
+        assert [(t["title_id"], t["matched_episode"]) for t in body["tracks"]] == [
+            (weak.id, "S01E04")
+        ]
+        assert body["tracks"][0]["disc_title"] == "Firefly"
+        assert body["tracks"][0]["match_confidence"] == 0.52

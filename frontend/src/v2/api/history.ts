@@ -13,6 +13,7 @@ import {
     getJobHistoryApiJobsHistoryGetInfiniteOptions,
     getJobHistoryApiJobsHistoryGetOptions,
     getLibraryDriftApiHistoryDriftGetOptions,
+    getSpotChecksApiHistorySpotChecksGetOptions,
     previewHistoryEditApiHistoryJobIdEditPreviewPostMutation,
     removeFromHistoryApiHistoryJobIdDeleteMutation,
     removeManyFromHistoryApiHistoryRemovePostMutation,
@@ -113,6 +114,12 @@ export const isHistoryListKey = (queryKey: readonly unknown[]): boolean =>
 export const historyDriftQuery = () => ({
     ...getLibraryDriftApiHistoryDriftGetOptions(),
     staleTime: 5 * 60_000,
+});
+
+/** Episodes filed on a weak match that nobody has confirmed or changed, newest first. */
+export const spotChecksQuery = () => ({
+    ...getSpotChecksApiHistorySpotChecksGetOptions(),
+    staleTime: 60_000,
 });
 
 /** One disc's History record: tracks, choices, earlier rips, edits. */
