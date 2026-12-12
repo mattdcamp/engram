@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetJobApiJobsJobIdGetData, GetJobApiJobsJobIdGetErrors, GetJobApiJobsJobIdGetResponses, GetJobPosterApiJobsJobIdPosterGetData, GetJobPosterApiJobsJobIdPosterGetErrors, GetJobPosterApiJobsJobIdPosterGetResponses, GetJobTitlesApiJobsJobIdTitlesGetData, GetJobTitlesApiJobsJobIdTitlesGetErrors, GetJobTitlesApiJobsJobIdTitlesGetResponses, GetReviewPlanApiJobsJobIdReviewPlanGetData, GetReviewPlanApiJobsJobIdReviewPlanGetErrors, GetReviewPlanApiJobsJobIdReviewPlanGetResponses, ListJobsApiJobsGetData, ListJobsApiJobsGetResponses } from './types.gen';
+import type { GetJobApiJobsJobIdGetData, GetJobApiJobsJobIdGetErrors, GetJobApiJobsJobIdGetResponses, GetJobPosterApiJobsJobIdPosterGetData, GetJobPosterApiJobsJobIdPosterGetErrors, GetJobPosterApiJobsJobIdPosterGetResponses, GetJobTitlesApiJobsJobIdTitlesGetData, GetJobTitlesApiJobsJobIdTitlesGetErrors, GetJobTitlesApiJobsJobIdTitlesGetResponses, GetReviewPlanApiJobsJobIdReviewPlanGetData, GetReviewPlanApiJobsJobIdReviewPlanGetErrors, GetReviewPlanApiJobsJobIdReviewPlanGetResponses, GetSeasonRosterApiJobsJobIdSeasonRosterGetData, GetSeasonRosterApiJobsJobIdSeasonRosterGetErrors, GetSeasonRosterApiJobsJobIdSeasonRosterGetResponses, ListJobsApiJobsGetData, ListJobsApiJobsGetResponses, StartJobApiJobsJobIdStartPostData, StartJobApiJobsJobIdStartPostErrors, StartJobApiJobsJobIdStartPostResponses, SubmitReviewApiJobsJobIdReviewPostData, SubmitReviewApiJobsJobIdReviewPostErrors, SubmitReviewApiJobsJobIdReviewPostResponses, SubmitReviewBatchApiJobsJobIdReviewBatchPostData, SubmitReviewBatchApiJobsJobIdReviewBatchPostErrors, SubmitReviewBatchApiJobsJobIdReviewBatchPostResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -47,6 +47,20 @@ export const getJobApiJobsJobIdGet = <ThrowOnError extends boolean = false>(opti
 export const getJobPosterApiJobsJobIdPosterGet = <ThrowOnError extends boolean = false>(options: Options<GetJobPosterApiJobsJobIdPosterGetData, ThrowOnError>): RequestResult<GetJobPosterApiJobsJobIdPosterGetResponses, GetJobPosterApiJobsJobIdPosterGetErrors, ThrowOnError> => (options.client ?? client).get<GetJobPosterApiJobsJobIdPosterGetResponses, GetJobPosterApiJobsJobIdPosterGetErrors, ThrowOnError>({ url: '/api/jobs/{job_id}/poster', ...options });
 
 /**
+ * Submit Review
+ *
+ * Submit a review decision for a title.
+ */
+export const submitReviewApiJobsJobIdReviewPost = <ThrowOnError extends boolean = false>(options: Options<SubmitReviewApiJobsJobIdReviewPostData, ThrowOnError>): RequestResult<SubmitReviewApiJobsJobIdReviewPostResponses, SubmitReviewApiJobsJobIdReviewPostErrors, ThrowOnError> => (options.client ?? client).post<SubmitReviewApiJobsJobIdReviewPostResponses, SubmitReviewApiJobsJobIdReviewPostErrors, ThrowOnError>({
+    url: '/api/jobs/{job_id}/review',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * Get Review Plan
  *
  * Group a job's tracks for review, with each track's reason and suggested action.
@@ -57,6 +71,41 @@ export const getJobPosterApiJobsJobIdPosterGet = <ThrowOnError extends boolean =
  * the disc being filed; ``primary_action`` is the one button that files it.
  */
 export const getReviewPlanApiJobsJobIdReviewPlanGet = <ThrowOnError extends boolean = false>(options: Options<GetReviewPlanApiJobsJobIdReviewPlanGetData, ThrowOnError>): RequestResult<GetReviewPlanApiJobsJobIdReviewPlanGetResponses, GetReviewPlanApiJobsJobIdReviewPlanGetErrors, ThrowOnError> => (options.client ?? client).get<GetReviewPlanApiJobsJobIdReviewPlanGetResponses, GetReviewPlanApiJobsJobIdReviewPlanGetErrors, ThrowOnError>({ url: '/api/jobs/{job_id}/review-plan', ...options });
+
+/**
+ * Submit Review Batch
+ *
+ * Submit several review decisions for a job in one atomic request.
+ *
+ * Backs the review-tab multiselect bulk actions (mark many titles as extra,
+ * discard, etc.). Decisions are applied together and the job is finalized once,
+ * avoiding the FILE_EXISTS collisions that repeated single-title saves can hit.
+ */
+export const submitReviewBatchApiJobsJobIdReviewBatchPost = <ThrowOnError extends boolean = false>(options: Options<SubmitReviewBatchApiJobsJobIdReviewBatchPostData, ThrowOnError>): RequestResult<SubmitReviewBatchApiJobsJobIdReviewBatchPostResponses, SubmitReviewBatchApiJobsJobIdReviewBatchPostErrors, ThrowOnError> => (options.client ?? client).post<SubmitReviewBatchApiJobsJobIdReviewBatchPostResponses, SubmitReviewBatchApiJobsJobIdReviewBatchPostErrors, ThrowOnError>({
+    url: '/api/jobs/{job_id}/review/batch',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Season Roster
+ *
+ * Season episode list with per-episode coverage for the review UI.
+ *
+ * ``?season=N`` overrides the job's detected season so the review page can
+ * browse rosters for discs whose label carried no season (#370).
+ */
+export const getSeasonRosterApiJobsJobIdSeasonRosterGet = <ThrowOnError extends boolean = false>(options: Options<GetSeasonRosterApiJobsJobIdSeasonRosterGetData, ThrowOnError>): RequestResult<GetSeasonRosterApiJobsJobIdSeasonRosterGetResponses, GetSeasonRosterApiJobsJobIdSeasonRosterGetErrors, ThrowOnError> => (options.client ?? client).get<GetSeasonRosterApiJobsJobIdSeasonRosterGetResponses, GetSeasonRosterApiJobsJobIdSeasonRosterGetErrors, ThrowOnError>({ url: '/api/jobs/{job_id}/season-roster', ...options });
+
+/**
+ * Start Job
+ *
+ * Start ripping a disc.
+ */
+export const startJobApiJobsJobIdStartPost = <ThrowOnError extends boolean = false>(options: Options<StartJobApiJobsJobIdStartPostData, ThrowOnError>): RequestResult<StartJobApiJobsJobIdStartPostResponses, StartJobApiJobsJobIdStartPostErrors, ThrowOnError> => (options.client ?? client).post<StartJobApiJobsJobIdStartPostResponses, StartJobApiJobsJobIdStartPostErrors, ThrowOnError>({ url: '/api/jobs/{job_id}/start', ...options });
 
 /**
  * Get Job Titles

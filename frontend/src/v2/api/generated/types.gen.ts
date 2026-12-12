@@ -163,6 +163,36 @@ export type JobResponse = {
 };
 
 /**
+ * OrderingOption
+ *
+ * One selectable output ordering for a show (#200).
+ */
+export type OrderingOption = {
+    /**
+     * Diverges
+     */
+    diverges: boolean;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Ordering
+     */
+    ordering: string;
+    /**
+     * Projection
+     */
+    projection?: {
+        [key: string]: string;
+    };
+    /**
+     * Tmdb Type
+     */
+    tmdb_type: number;
+};
+
+/**
  * PosterResponse
  */
 export type PosterResponse = {
@@ -197,6 +227,18 @@ export type PriorRipResponse = {
 };
 
 /**
+ * ReviewBatchRequest
+ *
+ * Request model for submitting multiple review decisions at once.
+ */
+export type ReviewBatchRequest = {
+    /**
+     * Decisions
+     */
+    decisions: Array<ReviewDecision>;
+};
+
+/**
  * ReviewBlockerResponse
  */
 export type ReviewBlockerResponse = {
@@ -212,6 +254,30 @@ export type ReviewBlockerResponse = {
      * Text
      */
     text: string;
+};
+
+/**
+ * ReviewDecision
+ *
+ * A single title's review decision within a batch.
+ */
+export type ReviewDecision = {
+    /**
+     * Conflict Resolution
+     */
+    conflict_resolution?: 'overwrite' | 'rename' | 'skip' | null;
+    /**
+     * Edition
+     */
+    edition?: string | null;
+    /**
+     * Episode Code
+     */
+    episode_code?: string | null;
+    /**
+     * Title Id
+     */
+    title_id: number;
 };
 
 /**
@@ -328,6 +394,30 @@ export type ReviewReasonResponse = {
 };
 
 /**
+ * ReviewRequest
+ *
+ * Request model for submitting a review decision.
+ */
+export type ReviewRequest = {
+    /**
+     * Conflict Resolution
+     */
+    conflict_resolution?: 'overwrite' | 'rename' | 'skip' | null;
+    /**
+     * Edition
+     */
+    edition?: string | null;
+    /**
+     * Episode Code
+     */
+    episode_code?: string | null;
+    /**
+     * Title Id
+     */
+    title_id: number;
+};
+
+/**
  * ReviewTrackResponse
  */
 export type ReviewTrackResponse = {
@@ -372,6 +462,142 @@ export type ReviewTrackResponse = {
      * Video Resolution
      */
     video_resolution: string | null;
+};
+
+/**
+ * RosterClaim
+ *
+ * Another disc's job that filed an episode a roster lists.
+ */
+export type RosterClaim = {
+    /**
+     * Disc Number
+     */
+    disc_number?: number | null;
+    /**
+     * Job Id
+     */
+    job_id: number;
+    /**
+     * Volume Label
+     */
+    volume_label?: string;
+};
+
+/**
+ * RosterEpisode
+ *
+ * One episode slot in the season roster with cross-disc coverage.
+ */
+export type RosterEpisode = {
+    /**
+     * Assigned Title Ids
+     */
+    assigned_title_ids: Array<number>;
+    /**
+     * Episode Code
+     */
+    episode_code: string;
+    /**
+     * Episode Number
+     */
+    episode_number: number;
+    /**
+     * Filed By
+     */
+    filed_by?: Array<RosterClaim>;
+    /**
+     * Has Reference
+     */
+    has_reference?: boolean;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Reference Source
+     */
+    reference_source?: 'precomputed' | 'downloaded' | 'missing' | null;
+    /**
+     * Runtime
+     */
+    runtime?: number | null;
+    /**
+     * Status
+     */
+    status: 'assigned' | 'duplicate' | 'missing' | 'off';
+};
+
+/**
+ * SeasonRosterResponse
+ *
+ * Season episode list (code + name) plus per-episode coverage.
+ *
+ * ``status`` reflects the persisted state: ``assigned`` (one title),
+ * ``duplicate`` (two+ titles share the episode), ``missing`` (no title but
+ * inside the disc's covered range — a gap to fill) and ``off`` (outside the
+ * range, i.e. on another disc). The frontend recomputes status live as the
+ * user edits unsaved selections.
+ *
+ * The ``ordering_*`` fields (#200) drive the episode-ordering selector: it is
+ * only surfaced when ``ordering_diverges`` is true (a real renumbering exists
+ * for this disc), keeping the common single-ordering case silent.
+ */
+export type SeasonRosterResponse = {
+    /**
+     * Available
+     */
+    available: boolean;
+    /**
+     * Current Ordering
+     */
+    current_ordering?: string;
+    /**
+     * Episode Source
+     */
+    episode_source?: string;
+    /**
+     * Episodes
+     */
+    episodes?: Array<RosterEpisode>;
+    /**
+     * Namespace Note
+     */
+    namespace_note?: string | null;
+    /**
+     * Ordering Available
+     */
+    ordering_available?: boolean;
+    /**
+     * Ordering Diverges
+     */
+    ordering_diverges?: boolean;
+    /**
+     * Ordering Options
+     */
+    ordering_options?: Array<OrderingOption>;
+    /**
+     * Reason
+     */
+    reason?: string | null;
+    /**
+     * Season Count
+     */
+    season_count?: number | null;
+    /**
+     * Season Number
+     */
+    season_number?: number | null;
+    /**
+     * Show Id
+     */
+    show_id?: number | null;
+    /**
+     * Tvdb Suggestion
+     */
+    tvdb_suggestion?: {
+        [key: string]: unknown;
+    } | null;
 };
 
 /**
@@ -606,6 +832,40 @@ export type GetJobPosterApiJobsJobIdPosterGetResponses = {
 
 export type GetJobPosterApiJobsJobIdPosterGetResponse = GetJobPosterApiJobsJobIdPosterGetResponses[keyof GetJobPosterApiJobsJobIdPosterGetResponses];
 
+export type SubmitReviewApiJobsJobIdReviewPostData = {
+    body: ReviewRequest;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/review';
+};
+
+export type SubmitReviewApiJobsJobIdReviewPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SubmitReviewApiJobsJobIdReviewPostError = SubmitReviewApiJobsJobIdReviewPostErrors[keyof SubmitReviewApiJobsJobIdReviewPostErrors];
+
+export type SubmitReviewApiJobsJobIdReviewPostResponses = {
+    /**
+     * Response Submit Review Api Jobs  Job Id  Review Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type SubmitReviewApiJobsJobIdReviewPostResponse = SubmitReviewApiJobsJobIdReviewPostResponses[keyof SubmitReviewApiJobsJobIdReviewPostResponses];
+
 export type GetReviewPlanApiJobsJobIdReviewPlanGetData = {
     body?: never;
     path: {
@@ -635,6 +895,111 @@ export type GetReviewPlanApiJobsJobIdReviewPlanGetResponses = {
 };
 
 export type GetReviewPlanApiJobsJobIdReviewPlanGetResponse = GetReviewPlanApiJobsJobIdReviewPlanGetResponses[keyof GetReviewPlanApiJobsJobIdReviewPlanGetResponses];
+
+export type SubmitReviewBatchApiJobsJobIdReviewBatchPostData = {
+    body: ReviewBatchRequest;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/review/batch';
+};
+
+export type SubmitReviewBatchApiJobsJobIdReviewBatchPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SubmitReviewBatchApiJobsJobIdReviewBatchPostError = SubmitReviewBatchApiJobsJobIdReviewBatchPostErrors[keyof SubmitReviewBatchApiJobsJobIdReviewBatchPostErrors];
+
+export type SubmitReviewBatchApiJobsJobIdReviewBatchPostResponses = {
+    /**
+     * Response Submit Review Batch Api Jobs  Job Id  Review Batch Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type SubmitReviewBatchApiJobsJobIdReviewBatchPostResponse = SubmitReviewBatchApiJobsJobIdReviewBatchPostResponses[keyof SubmitReviewBatchApiJobsJobIdReviewBatchPostResponses];
+
+export type GetSeasonRosterApiJobsJobIdSeasonRosterGetData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: {
+        /**
+         * Season
+         *
+         * Override season (unknown-season picker, #370)
+         */
+        season?: number | null;
+    };
+    url: '/api/jobs/{job_id}/season-roster';
+};
+
+export type GetSeasonRosterApiJobsJobIdSeasonRosterGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetSeasonRosterApiJobsJobIdSeasonRosterGetError = GetSeasonRosterApiJobsJobIdSeasonRosterGetErrors[keyof GetSeasonRosterApiJobsJobIdSeasonRosterGetErrors];
+
+export type GetSeasonRosterApiJobsJobIdSeasonRosterGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: SeasonRosterResponse;
+};
+
+export type GetSeasonRosterApiJobsJobIdSeasonRosterGetResponse = GetSeasonRosterApiJobsJobIdSeasonRosterGetResponses[keyof GetSeasonRosterApiJobsJobIdSeasonRosterGetResponses];
+
+export type StartJobApiJobsJobIdStartPostData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/start';
+};
+
+export type StartJobApiJobsJobIdStartPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type StartJobApiJobsJobIdStartPostError = StartJobApiJobsJobIdStartPostErrors[keyof StartJobApiJobsJobIdStartPostErrors];
+
+export type StartJobApiJobsJobIdStartPostResponses = {
+    /**
+     * Response Start Job Api Jobs  Job Id  Start Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type StartJobApiJobsJobIdStartPostResponse = StartJobApiJobsJobIdStartPostResponses[keyof StartJobApiJobsJobIdStartPostResponses];
 
 export type GetJobTitlesApiJobsJobIdTitlesGetData = {
     body?: never;
