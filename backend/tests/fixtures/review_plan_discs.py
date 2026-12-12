@@ -33,6 +33,7 @@ def job(**overrides) -> SimpleNamespace:
         "detected_title": "Blade Runner",
         "detected_season": None,
         "backup_status": None,
+        "drive_id": "E:",
     }
     fields.update(overrides)
     return SimpleNamespace(**fields)
@@ -56,8 +57,15 @@ def title(index: int, **overrides) -> SimpleNamespace:
         "segment_map": f"{100 + index},{200 + index}",
         "organized_to": None,
         "error_message": None,
+        "conflict_resolution": None,
+        "existing_file_path": None,
+        "rerip_attempts": 0,
     }
     fields.update(overrides)
+    if "output_filename" not in overrides:
+        # Ripped tracks hold a file in staging; skipped and unripped ones do not.
+        ripped = fields["state"] in ("review", "matched", "completed")
+        fields["output_filename"] = f"/staging/title_t{index:02d}.mkv" if ripped else None
     return SimpleNamespace(**fields)
 
 
@@ -120,3 +128,70 @@ def blade_runner_48() -> tuple[SimpleNamespace, list[SimpleNamespace]]:
                 )
             )
     return job(), titles
+
+
+# --- cases the v1 review page handled that the plan has to model ---------------
+
+LIBRARY_MOVIE = "/movies/Blade Runner (1982)/Blade Runner (1982).mkv"
+LIBRARY_EPISODE = "/tv/Firefly/Season 01/Firefly - S01E03.mkv"
+
+
+def file_exists_details(path: str, *, tv: bool = False) -> dict:
+    """match_details as the coordinator writes a FILE_EXISTS conflict."""
+    message = f"File already exists: {path}"
+    if tv:
+        message += " — likely a duplicate or extra; reassign the episode or mark it as an Extra."
+    return {"error": "file_exists", "message": message}
+
+
+def rip_failure_details(
+    code: str = "incomplete_rip", *, attempts: int = 0, eligible: bool = True
+) -> dict:
+    """match_details as route_rip_failure_to_review writes them."""
+    return {
+        "error": code,
+        "message": "Incomplete rip: the ripped file is far smaller than the disc-scan size.",
+        "rerip_eligible": eligible,
+        "rerip_attempts": attempts,
+    }
+
+
+def held_extra(index: int, seconds: int = 900) -> SimpleNamespace:
+    """A movie extra held in REVIEW by the "ask" extras policy."""
+    return title(
+        index,
+        duration_seconds=seconds,
+        is_extra=True,
+        is_selected=False,
+        details={"auto_sorted": "extras", "action": "review", "reason": "Not the main feature"},
+    )
+
+
+def movie_library_conflict() -> tuple[SimpleNamespace, list[SimpleNamespace]]:
+    """The theatrical cut was filed, but the film is already in the library."""
+    return job(review_reason="File already exists in library"), [
+        title(0, duration_seconds=FEATURE_SECONDS, is_selected=False),
+        title(
+            1,
+            duration_seconds=THEATRICAL_SECONDS,
+            details=file_exists_details(LIBRARY_MOVIE),
+            conflict_resolution=None,
+        ),
+        held_extra(2),
+    ]
+
+
+def movie_with_held_extras() -> tuple[SimpleNamespace, list[SimpleNamespace]]:
+    """Two cuts, two held extras, one extra the reviewer discarded already."""
+    return job(), [
+        title(0, duration_seconds=FEATURE_SECONDS, segment_map=ORIGINAL_SEGMENTS),
+        title(1, duration_seconds=THEATRICAL_SECONDS),
+        held_extra(2, 600),
+        held_extra(3, 840),
+        title(4, duration_seconds=300, is_extra=True, state="failed", matched_episode="skip"),
+    ]
+
+
+def bonus_disc() -> tuple[SimpleNamespace, list[SimpleNamespace]]:
+    """A bonus disc identified as the film: only held extras, no feature."""
+    return job(review_reason="Bonus tracks found."), [held_extra(0, 1500), held_extra(1, 2400)]

@@ -22,6 +22,7 @@ from types import SimpleNamespace
 from typing import Any, Literal
 
 from app.core.analyst import find_alternate_versions
+from app.core.episode_codes import format_episode_code, parse_episode_code
 
 GroupKey = Literal["features", "alternates", "episodes", "extras", "not_ripped", "failed", "done"]
 
@@ -47,11 +48,17 @@ ReasonCode = Literal[
     "low_confidence",
     "unmatched",
     "episode_conflict",
+    "organize_failed",
+    # Extras held for keep or discard (movie, extras policy "ask")
+    "held_extra",
     # Any
+    "library_conflict",
+    "rip_failed",
     "waiting_to_rip",
     "in_progress",
     "failed",
     "discarded",
+    "unselected",
     "filed",
 ]
 
@@ -59,15 +66,37 @@ ReasonCode = Literal[
 #   feature  file it as the movie        keep    accept its match as it stands
 #   assign   give it an episode          extra   file (or keep) it as an extra
 #   discard  drop it                     wait    the pipeline is still on it
+#   resolve  its library slot is taken: replace, keep both, or file it elsewhere
+#   rerip    its rip failed: re-rip it (disc in the drive) or leave it out
 #   none     nothing to do (no file, or already settled)
-SuggestedAction = Literal["feature", "keep", "assign", "extra", "discard", "wait", "none"]
+SuggestedAction = Literal[
+    "feature", "keep", "assign", "extra", "discard", "wait", "resolve", "rerip", "none"
+]
 
+# runtime_mismatch, rip_failed and season_unknown inform without stopping the
+# primary action on their own; the others block it.
 BlockerCode = Literal[
-    "identity_unresolved", "runtime_mismatch", "episode_conflict", "in_progress", "needs_choice"
+    "identity_unresolved",
+    "runtime_mismatch",
+    "episode_conflict",
+    "library_conflict",
+    "rip_failed",
+    "season_unknown",
+    "in_progress",
+    "needs_choice",
 ]
 
 PrimaryCode = Literal[
-    "none", "start_rip", "identify", "file_movie", "choose", "fix_conflicts", "file_episodes"
+    "none",
+    "start_rip",
+    "identify",
+    "file_movie",
+    "resolve_conflict",
+    "file_as_extras",
+    "choose",
+    "choose_season",
+    "fix_conflicts",
+    "file_episodes",
 ]
 
 # Kept in step with the pipeline's own constants (job_manager / disc_job); the
@@ -75,6 +104,29 @@ PrimaryCode = Literal[
 PLAY_ALL_REASON = "Play All concatenation title"
 RIP_HOLD_REASON_PREFIX = "Holding before the rip"
 DISCARDED = "skip"
+# finalization_coordinator.UNSELECTED_BY_USER_REASON: a movie cut whose rip was
+# deleted when another cut was filed.
+UNSELECTED_BY_USER_REASON = "Unselected by user"
+# matching_coordinator.RIP_FAILURE_ERROR_CODES: the rip itself failed, so the
+# title (in REVIEW) has nothing to file until it is re-ripped.
+RIP_FAILURE_CODES = frozenset({"incomplete_rip", "rip_stalled", "rip_ejected", "rerip_stopped"})
+# match_details["error"] for a title whose library slot is already taken, and
+# for one whose move into the library failed (finalization_coordinator).
+FILE_EXISTS = "file_exists"
+ORGANIZE_FAILED = "organize_failed"
+# Backend-written explanations safe to show on a track (the review page's
+# REVIEW_NOTICE_CODES); matching_task_failed is left out as it is raw exception text.
+REVIEW_NOTICE_CODES = frozenset(
+    {
+        "references_unreadable",
+        "multi_episode_detected",
+        "numbering_divergent",
+        "audio_language_unsupported",
+        "discdb_disagreement",
+    }
+)
+# Hand-imported files are the user's originals: Select never deletes them.
+IMPORT_DRIVE_ID = "import"
 
 _EPISODE_CODE = re.compile(r"^S\d{1,3}E\d{1,4}", re.IGNORECASE)
 _IN_PROGRESS_STATES = {"ripping", "queued", "matching"}
@@ -129,6 +181,10 @@ class PrimaryAction:
     title_id: int | None = None
     # A blocker the reviewer may override with a second tap (a runtime warning).
     requires_confirmation: bool = False
+    # file_movie: held extras filing the feature keeps (into Extras/), and other
+    # rips it deletes from staging. file_as_extras: tracks it files as extras.
+    keeps_extras: int = 0
+    deletes_rips: int = 0
 
 
 @dataclass
@@ -287,15 +343,85 @@ def _settled_reason(title: Any, details: dict, is_movie: bool) -> tuple[GroupKey
     if state == "failed":
         if title.matched_episode == DISCARDED:
             return "done", Reason("discarded", "Discarded")
+        if details.get("reason") == UNSELECTED_BY_USER_REASON:
+            # Ripped, then deleted on purpose when another cut was filed: settled,
+            # not a failure (and it was ripped, so not "not ripped" either).
+            return "done", Reason("unselected", "Rip deleted when another cut was filed")
         message = (
             details.get("message")
             or details.get("reason")
             or getattr(title, "error_message", None)
             or "Failed"
         )
-        return "failed", Reason("failed", str(message))
+        evidence = {"error": details["error"]} if details.get("error") else {}
+        return "failed", Reason("failed", str(message), evidence)
 
     return None
+
+
+_EXISTING_PATH = re.compile(r"already exists:\s*(.+?)(?:\s+—\s|$)")
+
+
+def _existing_path(title: Any, details: dict) -> str | None:
+    """The library file a FILE_EXISTS conflict collides with, when recorded.
+
+    The coordinator stores only the organizer's message ("File already exists:
+    <path>" with, for TV, a hint after an em dash), so the path is read back
+    out of it when no structured field carries it.
+    """
+    known = getattr(title, "existing_file_path", None) or details.get("existing_path")
+    if known:
+        return str(known)
+    match = _EXISTING_PATH.search(str(details.get("message") or ""))
+    return match.group(1).strip() if match else None
+
+
+def _library_conflict_reason(title: Any, details: dict) -> Reason:
+    existing = _existing_path(title, details)
+    text = (
+        f"Already in the library as {existing}"
+        if existing
+        else "Already in the library: a file with this name exists"
+    )
+    return Reason(
+        "library_conflict",
+        text,
+        {
+            "existing_path": existing,
+            "conflict_resolution": getattr(title, "conflict_resolution", None),
+            "message": details.get("message"),
+        },
+    )
+
+
+def _rip_failed_reason(job: Any, title: Any, details: dict) -> Reason:
+    attempts = details.get("rerip_attempts")
+    if not isinstance(attempts, int):
+        attempts = getattr(title, "rerip_attempts", 0) or 0
+    message = details.get("message")
+    # The manual Re-rip (POST .../rerip) takes any REVIEW title of a job in
+    # review, past the automatic cap; it needs the disc, so never an import.
+    possible = (
+        _value(job.state) == "review_needed" and getattr(job, "drive_id", None) != IMPORT_DRIVE_ID
+    )
+    return Reason(
+        "rip_failed",
+        f"The rip failed: {message}" if message else "The rip failed",
+        {
+            "error": details.get("error"),
+            "rerip_attempts": attempts,
+            "rerip_possible": possible,
+            "auto_rerip": bool(details.get("rerip_eligible")),
+        },
+    )
+
+
+def _is_extra_like(title: Any, details: dict) -> bool:
+    return bool(
+        getattr(title, "is_extra", False)
+        or title.matched_episode == "extra"
+        or details.get("auto_sorted") == "extras"
+    )
 
 
 def _plan_tracks(
@@ -324,6 +450,7 @@ def _plan_tracks(
         )
 
     open_features: list[Any] = []
+    conflicted: dict[int, Reason] = {}
     for title in titles:
         details = _details(title)
         state = _value(title.state)
@@ -342,11 +469,37 @@ def _plan_tracks(
             plans.append(plan(title, main, "wait", Reason("in_progress", label)))
             continue
         # REVIEW or MATCHED: something for the reviewer to look at.
-        if (
-            getattr(title, "is_extra", False)
-            or title.matched_episode == "extra"
-            or details.get("auto_sorted") == "extras"
-        ):
+        error = details.get("error")
+        if state == "review" and error in RIP_FAILURE_CODES:
+            # Nothing was saved: never a feature, never an episode to pick.
+            plans.append(plan(title, "failed", "rerip", _rip_failed_reason(job, title, details)))
+            continue
+        if error == FILE_EXISTS:
+            reason = _library_conflict_reason(title, details)
+            if is_movie and not _is_extra_like(title, details):
+                # The cut already chosen for filing; it is the feature to resolve.
+                open_features.append(title)
+                conflicted[title.id] = reason
+                continue
+            group: GroupKey = "extras" if _is_extra_like(title, details) else main
+            plans.append(plan(title, group, "resolve", reason))
+            continue
+        if is_movie and getattr(title, "is_extra", False) and state == "review":
+            # Extras policy "ask": filed into Extras/ with the feature unless discarded.
+            plans.append(
+                plan(
+                    title,
+                    "extras",
+                    "extra",
+                    Reason(
+                        "held_extra",
+                        "Extra, kept unless you discard it",
+                        {"minutes": _minutes(title.duration_seconds), "policy": "ask"},
+                    ),
+                )
+            )
+            continue
+        if _is_extra_like(title, details):
             code: ReasonCode = (
                 "not_feature"
                 if is_movie and details.get("reason") == "Not the main feature"
@@ -384,18 +537,31 @@ def _plan_tracks(
             continue
         plans.append(plan(title, "episodes", "assign", Reason("unmatched", "No episode matched")))
 
-    feature_id = _plan_features(open_features, originals, plans, plan) if is_movie else None
+    feature_id = (
+        _plan_features(open_features, originals, plans, plan, conflicted) if is_movie else None
+    )
     if not is_movie:
         _plan_episodes(titles, plans)
+    _surface_recorded_messages(titles, plans)
     order = {t.id: i for i, t in enumerate(titles)}
     plans.sort(key=lambda p: order[p.title_id])
     return plans, ({"feature_id": feature_id} if feature_id is not None else {})
 
 
-def _plan_features(open_features, originals, plans, plan) -> int | None:
-    """Pick the suggested feature among a movie's feature-length tracks."""
+def _plan_features(open_features, originals, plans, plan, conflicted) -> int | None:
+    """Pick the suggested feature among a movie's feature-length tracks.
+
+    A cut parked on a library conflict was already chosen for filing (the
+    conflict came from filing it), so it is the feature, to be resolved.
+    """
     if not open_features:
         return None
+    in_conflict = [t for t in open_features if t.id in conflicted]
+    if in_conflict:
+        pick = max(in_conflict, key=lambda t: t.duration_seconds or 0)
+        plans.append(plan(pick, "features", "resolve", conflicted[pick.id]))
+        _plan_other_cuts(open_features, pick, plans, plan)
+        return pick.id
     selected = [t for t in open_features if getattr(t, "is_selected", False)]
     originals_open = [t for t in open_features if t.title_index in originals]
     if len(open_features) > 1 and len(selected) == 1:
@@ -408,16 +574,21 @@ def _plan_features(open_features, originals, plans, plan) -> int | None:
         code, text = "longest", "Longest feature-length track"
     if len(open_features) == 1:
         code, text = "longest", "The only feature-length track"
+    plans.append(
+        plan(
+            pick,
+            "features",
+            "feature",
+            Reason(code, text, {"minutes": _minutes(pick.duration_seconds)}),
+        )
+    )
+    _plan_other_cuts(open_features, pick, plans, plan)
+    return pick.id
+
+
+def _plan_other_cuts(open_features, pick, plans, plan) -> None:
     for title in open_features:
         if title is pick:
-            plans.append(
-                plan(
-                    title,
-                    "features",
-                    "feature",
-                    Reason(code, text, {"minutes": _minutes(title.duration_seconds)}),
-                )
-            )
             continue
         delta = _minutes(title.duration_seconds) - _minutes(pick.duration_seconds)
         sign = "+" if delta > 0 else "−" if delta < 0 else "±"
@@ -433,34 +604,55 @@ def _plan_features(open_features, originals, plans, plan) -> int | None:
                 ),
             )
         )
-    return pick.id
+
+
+def _episode_parts(code: str | None) -> list[tuple[int, int]]:
+    """``S01E01-E03`` → ``[(1, 1), (1, 2), (1, 3)]``; [] for a non-episode."""
+    parsed = parse_episode_code(code)
+    if not parsed:
+        return []
+    season, episodes = parsed
+    return [(season, e) for e in episodes]
 
 
 def _plan_episodes(titles: list[Any], plans: list[TrackPlan]) -> None:
-    """Fill in TV tracks' match reasons, flagging an episode two tracks claim."""
+    """Fill in TV tracks' match reasons, flagging an episode two tracks claim.
+
+    A multi-episode track (``S01E01-E02``, ``S01E01E03``) claims each episode it
+    covers, so it conflicts with any other track holding one of them. A track
+    parked on a library conflict still claims its episode but keeps its reason.
+    """
     by_id = {t.id: t for t in titles}
-    claims: dict[str, list[int]] = defaultdict(list)
+    claims: dict[tuple[int, int], list[int]] = defaultdict(list)
     for p in plans:
         if p.group == "episodes" and p.state in ("review", "matched"):
-            episode = by_id[p.title_id].matched_episode
-            if _is_real_episode(episode):
-                claims[episode.upper()].append(p.title_id)
+            for part in _episode_parts(by_id[p.title_id].matched_episode):
+                claims[part].append(p.title_id)
     for p in plans:
         if p.group != "episodes" or p.state not in ("review", "matched"):
             continue
+        if p.reason.code == "library_conflict":
+            continue
         title = by_id[p.title_id]
         episode = (title.matched_episode or "").upper()
-        if not _is_real_episode(episode):
+        parts = _episode_parts(episode)
+        if not parts:
             continue
-        others = [by_id[i].title_index for i in claims[episode] if i != p.title_id]
+        shared = [part for part in parts if any(i != p.title_id for i in claims[part])]
+        others = sorted(
+            {by_id[i].title_index for part in shared for i in claims[part] if i != p.title_id}
+        )
         confidence = round((title.match_confidence or 0.0) * 100)
         source = getattr(title, "match_source", None)
         evidence = {"episode": episode, "confidence": confidence, "source": source}
         if others:
+            codes = [format_episode_code(season, [e]) for season, e in shared]
+            subject = episode if len(parts) == 1 else ", ".join(codes)
+            verb = "is" if len(codes) == 1 else "are"
             p.reason = Reason(
                 "episode_conflict",
-                f"{episode} is also claimed by #{', #'.join(map(str, others))}",
-                {**evidence, "also_indices": others},
+                f"{subject} {verb} also claimed by #{', #'.join(map(str, others))}",
+                {**evidence, "also_indices": others, "shared_episodes": codes},
             )
             p.suggested_action = "assign"
         elif p.state == "matched" or (title.match_confidence or 0.0) >= LOW_CONFIDENCE:
@@ -469,6 +661,37 @@ def _plan_episodes(titles: list[Any], plans: list[TrackPlan]) -> None:
         else:
             p.reason = Reason("low_confidence", f"Best guess {episode} at {confidence}%", evidence)
             p.suggested_action = "assign"
+
+
+# Reasons a recorded failure message must not replace: each already says more.
+_KEEP_REASON = frozenset({"episode_conflict", "library_conflict", "rip_failed"})
+
+
+def _surface_recorded_messages(titles: list[Any], plans: list[TrackPlan]) -> None:
+    """Put what the pipeline recorded about a track into its reason text.
+
+    A failed move into the library (``organize_failed``) becomes its own reason:
+    the track was already decided, so filing again retries it. A review notice
+    (multi-episode, unreadable references, ...) keeps the track's code, so the
+    blockers still count it, but says why instead of "No episode matched".
+    """
+    by_id = {t.id: t for t in titles}
+    for p in plans:
+        if p.state not in ("review", "matched") or p.reason.code in _KEEP_REASON:
+            continue
+        details = _details(by_id[p.title_id])
+        error = details.get("error")
+        message = details.get("message")
+        if error == ORGANIZE_FAILED:
+            p.reason = Reason(
+                "organize_failed",
+                f"Could not move this file into the library: {message or 'unknown error'}",
+                {**p.reason.evidence, "message": message, "previous": p.reason.code},
+            )
+            if p.suggested_action == "assign":
+                p.suggested_action = "keep"
+        elif error in REVIEW_NOTICE_CODES and message:
+            p.reason = Reason(p.reason.code, str(message), {**p.reason.evidence, "notice": error})
 
 
 _LABELS = {
@@ -544,6 +767,24 @@ def build_review_plan(
         blockers.append(
             Blocker("episode_conflict", f"{conflicts} tracks claim the same episode", conflicts)
         )
+    in_library = sum(1 for t in tracks if t.reason.code == "library_conflict")
+    if in_library:
+        blockers.append(
+            Blocker(
+                "library_conflict",
+                f"{_plural(in_library, 'track')} already in the library",
+                in_library,
+            )
+        )
+    rip_failed = sum(1 for t in tracks if t.reason.code == "rip_failed")
+    if rip_failed:
+        blockers.append(
+            Blocker(
+                "rip_failed",
+                f"{_plural(rip_failed, 'track')} failed to rip: re-rip or leave out",
+                rip_failed,
+            )
+        )
     busy = sum(1 for t in tracks if t.reason.code == "in_progress")
     if busy:
         blockers.append(
@@ -562,9 +803,33 @@ def build_review_plan(
                 choose,
             )
         )
+    if (
+        content_type == "tv"
+        and _value(job.state) == "review_needed"
+        and not held
+        and not unresolved
+        and getattr(job, "detected_season", None) is None
+    ):
+        blockers.append(
+            Blocker(
+                "season_unknown",
+                "The disc's season is unknown: choose it to list its episodes",
+                choose,
+            )
+        )
 
+    feature_id = extra.get("feature_id")
+    keeps, deletes = _select_effects(job, titles, feature_id) if feature_id is not None else (0, 0)
     primary = _primary_action(
-        job, tracks, blockers, held=held, unresolved=unresolved, feature_id=extra.get("feature_id")
+        job,
+        tracks,
+        blockers,
+        held=held,
+        unresolved=unresolved,
+        feature_id=feature_id,
+        keeps_extras=keeps,
+        deletes_rips=deletes,
+        extras_only=_extras_only_count(titles) if feature_id is None else 0,
     )
     return ReviewPlan(
         job_id=job.id,
@@ -579,6 +844,58 @@ def build_review_plan(
     )
 
 
+def _plural(count: int, noun: str) -> str:
+    return f"{count} {noun}{'s' if count != 1 else ''}"
+
+
+def _holds_rip(title: Any) -> bool:
+    """Still has a rip in staging (ripped, not filed, not already removed)."""
+    return (
+        bool(getattr(title, "output_filename", None))
+        and _value(title.state) not in ("failed", "skipped", "pending")
+        and not getattr(title, "organized_to", None)
+    )
+
+
+def _is_held_extra(title: Any) -> bool:
+    """``isHeldMovieExtra``: an extra waiting for keep or discard."""
+    return bool(getattr(title, "is_extra", False)) and _value(title.state) == "review"
+
+
+def _select_effects(job: Any, titles: list[Any], feature_id: int) -> tuple[int, int]:
+    """(held extras kept, other rips deleted) when the feature is filed.
+
+    Mirrors the Select cleanup in ``FinalizationCoordinator``: every other title
+    holding a rip is deleted, except held extras, which go to Extras/ with the
+    feature. An import's files are never deleted, and a cut answering a library
+    conflict runs no cleanup and keeps no extras.
+    """
+    feature = next(t for t in titles if t.id == feature_id)
+    if _details(feature).get("error") == FILE_EXISTS:
+        return 0, 0
+    others = [t for t in titles if t.id != feature_id and _holds_rip(t)]
+    keeps = sum(1 for t in others if _is_held_extra(t))
+    deletes = 0 if getattr(job, "drive_id", None) == IMPORT_DRIVE_ID else len(others) - keeps
+    return keeps, deletes
+
+
+def _extras_only_count(titles: list[Any]) -> int:
+    """Tracks ``POST /review/file-as-extras`` would file (#813).
+
+    Its filter, less the file-on-disk check a pure module cannot make: still in
+    review, not discarded, holding a rip. A rip-failed track is left out here:
+    its file, if any, is a truncated rip, not an extra worth filing.
+    """
+    return sum(
+        1
+        for t in titles
+        if _value(t.state) not in ("failed", "skipped", "completed")
+        and t.matched_episode != DISCARDED
+        and getattr(t, "output_filename", None)
+        and _details(t).get("error") not in RIP_FAILURE_CODES
+    )
+
+
 def _primary_action(
     job: Any,
     tracks: list[TrackPlan],
@@ -587,6 +904,9 @@ def _primary_action(
     held: bool,
     unresolved: bool,
     feature_id: int | None,
+    keeps_extras: int = 0,
+    deletes_rips: int = 0,
+    extras_only: int = 0,
 ) -> PrimaryAction:
     if _value(job.state) != "review_needed":
         return PrimaryAction("none", "Nothing to review", enabled=False)
@@ -597,28 +917,58 @@ def _primary_action(
         )
     if unresolved:
         return PrimaryAction("identify", "Confirm which disc this is", enabled=True)
-    blocking = {b.code for b in blockers} - {"runtime_mismatch"}
+    # These inform; the reviewer can still file what is ready around them.
+    blocking = {b.code for b in blockers} - {"runtime_mismatch", "rip_failed", "season_unknown"}
     confirm = any(b.code == "runtime_mismatch" for b in blockers)
     if _value(job.content_type) == "movie":
         if feature_id is None:
+            if extras_only:
+                name = getattr(job, "detected_title", None) or "the movie"
+                return PrimaryAction(
+                    "file_as_extras",
+                    f"File {_plural(extras_only, 'track')} as extras of {name}",
+                    enabled="in_progress" not in blocking,
+                    keeps_extras=extras_only,
+                )
             return PrimaryAction("none", "No feature-length track to file", enabled=False)
         feature = next(t for t in tracks if t.title_id == feature_id)
-        others = len(tracks) - 1
-        label = f"File #{feature.title_index} as the movie"
-        if others:
-            label += f", skip {others} other{'s' if others != 1 else ''}"
+        if feature.reason.code == "library_conflict":
+            return PrimaryAction(
+                "resolve_conflict",
+                "Already in the library: replace it or keep both",
+                enabled="in_progress" not in blocking,
+                title_id=feature_id,
+                requires_confirmation=confirm,
+            )
+        parts = [f"File #{feature.title_index} as the movie"]
+        if keeps_extras:
+            parts.append(f"keep {_plural(keeps_extras, 'extra')}")
+        if deletes_rips:
+            parts.append(f"delete {deletes_rips} other rip{'s' if deletes_rips != 1 else ''}")
         return PrimaryAction(
             "file_movie",
-            label,
+            ", ".join(parts),
             enabled="in_progress" not in blocking,
             title_id=feature_id,
             requires_confirmation=confirm,
+            keeps_extras=keeps_extras,
+            deletes_rips=deletes_rips,
         )
     needs = next((b for b in blockers if b.code == "needs_choice"), None)
     if needs:
+        if any(b.code == "season_unknown" for b in blockers):
+            return PrimaryAction("choose_season", "Choose the season first", enabled=False)
         return PrimaryAction("choose", f"Choose {needs.count} more", enabled=False)
     if "episode_conflict" in blocking:
         return PrimaryAction("fix_conflicts", "Fix the conflict", enabled=False)
+    if "library_conflict" in blocking:
+        first = next(t for t in tracks if t.reason.code == "library_conflict")
+        return PrimaryAction(
+            "resolve_conflict",
+            "Already in the library: choose another episode, Extra or Discard",
+            enabled=False,
+            title_id=first.title_id,
+        )
     episodes = sum(1 for t in tracks if t.suggested_action == "keep")
     extras = sum(1 for t in tracks if t.suggested_action == "extra")
     label = f"File {episodes} episode{'s' if episodes != 1 else ''}"

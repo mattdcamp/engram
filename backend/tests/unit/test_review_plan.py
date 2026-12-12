@@ -7,7 +7,20 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from app.core.review_plan import build_review_plan
-from tests.fixtures.review_plan_discs import blade_runner_48, job, title
+from tests.fixtures.review_plan_discs import (
+    FEATURE_SECONDS,
+    LIBRARY_EPISODE,
+    LIBRARY_MOVIE,
+    THEATRICAL_SECONDS,
+    blade_runner_48,
+    bonus_disc,
+    file_exists_details,
+    job,
+    movie_library_conflict,
+    movie_with_held_extras,
+    rip_failure_details,
+    title,
+)
 
 
 def by_index(plan):
@@ -88,7 +101,10 @@ def test_blade_runner_48_primary_action_files_the_original():
     assert plan.blockers == []
     action = plan.primary_action
     assert action.code == "file_movie"
-    assert action.label == "File #0 as the movie, skip 47 others"
+    # Select deletes every other rip still in staging: the three other cuts and
+    # the three extras the skip policy left there. Settled tracks hold no rip.
+    assert action.label == "File #0 as the movie, delete 6 other rips"
+    assert (action.keeps_extras, action.deletes_rips) == (0, 6)
     assert action.enabled is True
     assert action.title_id == 100
     assert action.requires_confirmation is False
@@ -141,7 +157,7 @@ def test_the_pipelines_single_selection_wins():
     assert (tracks[0].suggested_action, tracks[0].reason.code) == ("feature", "selected")
 
 
-def test_a_movie_extra_awaiting_a_choice_is_an_extra():
+def test_a_movie_extra_awaiting_a_choice_is_a_held_extra():
     """extras_policy "ask" holds each extra in REVIEW for keep or discard."""
     plan = build_review_plan(
         job(),
@@ -164,9 +180,11 @@ def test_a_movie_extra_awaiting_a_choice_is_an_extra():
     assert (extra.group, extra.suggested_action, extra.reason.code) == (
         "extras",
         "extra",
-        "not_feature",
+        "held_extra",
     )
+    assert extra.reason.text == "Extra, kept unless you discard it"
     assert group(plan, "extras").collapsed is False
+    assert plan.primary_action.label == "File #0 as the movie, keep 1 extra"
 
 
 def test_a_movie_still_ripping_cannot_be_filed_yet():
@@ -181,7 +199,8 @@ def test_a_movie_still_ripping_cannot_be_filed_yet():
 
 
 def tv_job(**overrides):
-    return job(content_type="tv", detected_title="Firefly", detected_season=1, **overrides)
+    fields = {"content_type": "tv", "detected_title": "Firefly", "detected_season": 1}
+    return job(**{**fields, **overrides})
 
 
 def episode(index, code, confidence, state="review", **overrides):
@@ -456,6 +475,7 @@ async def test_endpoint_serves_the_plan_for_a_stored_disc(client, monkeypatch):
                     source_filename=t.source_filename,
                     segment_map=t.segment_map,
                     video_resolution=t.video_resolution,
+                    output_filename=t.output_filename,
                 )
             )
         await session.commit()
@@ -471,7 +491,9 @@ async def test_endpoint_serves_the_plan_for_a_stored_disc(client, monkeypatch):
     assert [g["key"] for g in body["groups"]][:3] == ["features", "alternates", "extras"]
     assert body["groups"][2]["collapsed"] is True
     assert len(body["tracks"]) == 48
-    assert body["primary_action"]["label"] == "File #0 as the movie, skip 47 others"
+    assert body["primary_action"]["label"] == "File #0 as the movie, delete 6 other rips"
+    assert body["primary_action"]["keeps_extras"] == 0
+    assert body["primary_action"]["deletes_rips"] == 6
     first = body["tracks"][0]
     assert first["reason"] == {
         "code": "likely_original",
@@ -484,3 +506,342 @@ async def test_endpoint_serves_the_plan_for_a_stored_disc(client, monkeypatch):
 async def test_endpoint_404s_for_an_unknown_job(client):
     response = await client.get("/api/jobs/999999/review-plan")
     assert response.status_code == 404
+
+
+# --- library conflicts (FILE_EXISTS) -------------------------------------------
+
+
+def test_a_movie_already_in_the_library_is_resolved_not_refiled():
+    disc, titles = movie_library_conflict()
+    plan = build_review_plan(disc, titles, extras_policy="ask")
+    tracks = by_index(plan)
+
+    # The conflicted cut is the one being filed, though it is not the longest.
+    conflict = tracks[1]
+    assert (conflict.group, conflict.suggested_action, conflict.reason.code) == (
+        "features",
+        "resolve",
+        "library_conflict",
+    )
+    assert conflict.reason.text == f"Already in the library as {LIBRARY_MOVIE}"
+    assert conflict.reason.evidence["existing_path"] == LIBRARY_MOVIE
+    assert conflict.reason.evidence["conflict_resolution"] is None
+    assert (tracks[0].suggested_action, tracks[0].reason.code) == ("discard", "feature_candidate")
+    assert [(b.code, b.count) for b in plan.blockers] == [("library_conflict", 1)]
+    action = plan.primary_action
+    assert action.code == "resolve_conflict"
+    assert action.label == "Already in the library: replace it or keep both"
+    assert (action.enabled, action.title_id) == (True, 101)
+    # Answering a conflict runs no cleanup: nothing kept, nothing deleted.
+    assert (action.keeps_extras, action.deletes_rips) == (0, 0)
+
+
+def test_a_recorded_existing_path_and_resolution_are_evidence():
+    disc, titles = movie_library_conflict()
+    titles[1].existing_file_path = "/movies/elsewhere.mkv"
+    titles[1].conflict_resolution = "rename"
+    evidence = by_index(build_review_plan(disc, titles))[1].reason.evidence
+    assert evidence["existing_path"] == "/movies/elsewhere.mkv"
+    assert evidence["conflict_resolution"] == "rename"
+
+
+def test_a_tv_track_already_in_the_library_is_not_an_ordinary_match():
+    plan = build_review_plan(
+        tv_job(),
+        [
+            episode(0, "S01E02", 0.95, state="matched"),
+            episode(1, "S01E03", 0.95, details=file_exists_details(LIBRARY_EPISODE, tv=True)),
+            title(
+                2,
+                duration_seconds=300,
+                matched_episode="extra",
+                is_extra=True,
+                details={
+                    "error": "file_exists",
+                    "message": "Destination file already exists: /tv/Firefly/Extras/x.mkv",
+                },
+            ),
+        ],
+    )
+    tracks = by_index(plan)
+    assert (tracks[1].group, tracks[1].suggested_action, tracks[1].reason.code) == (
+        "episodes",
+        "resolve",
+        "library_conflict",
+    )
+    assert tracks[1].reason.evidence["existing_path"] == LIBRARY_EPISODE
+    assert (tracks[2].group, tracks[2].reason.code) == ("extras", "library_conflict")
+    assert tracks[2].reason.evidence["existing_path"] == "/tv/Firefly/Extras/x.mkv"
+    assert [(b.code, b.count) for b in plan.blockers] == [("library_conflict", 2)]
+    action = plan.primary_action
+    assert action.code == "resolve_conflict"
+    assert (action.enabled, action.title_id) == (False, 101)
+
+
+def test_a_library_conflict_still_claims_its_episode():
+    plan = build_review_plan(
+        tv_job(),
+        [
+            episode(0, "S01E03", 0.95, details=file_exists_details(LIBRARY_EPISODE, tv=True)),
+            episode(1, "S01E03", 0.9),
+        ],
+    )
+    tracks = by_index(plan)
+    assert tracks[0].reason.code == "library_conflict"
+    assert tracks[1].reason.code == "episode_conflict"
+    assert plan.primary_action.code == "fix_conflicts"
+
+
+# --- rip-failed tracks -----------------------------------------------------------
+
+
+def test_a_rip_failed_movie_cut_is_never_the_feature():
+    plan = build_review_plan(
+        job(),
+        [
+            title(
+                0,
+                duration_seconds=FEATURE_SECONDS,
+                output_filename=None,
+                details=rip_failure_details(attempts=1),
+                rerip_attempts=1,
+            ),
+            title(1, duration_seconds=THEATRICAL_SECONDS),
+        ],
+    )
+    tracks = by_index(plan)
+    failed = tracks[0]
+    assert (failed.group, failed.suggested_action, failed.reason.code) == (
+        "failed",
+        "rerip",
+        "rip_failed",
+    )
+    assert failed.reason.text.startswith("The rip failed: Incomplete rip")
+    assert failed.reason.evidence == {
+        "error": "incomplete_rip",
+        "rerip_attempts": 1,
+        "rerip_possible": True,
+        "auto_rerip": True,
+    }
+    assert tracks[1].suggested_action == "feature"
+    assert [b.code for b in plan.blockers] == ["rip_failed"]
+    assert plan.primary_action.code == "file_movie"
+    assert plan.primary_action.title_id == 101
+    assert plan.primary_action.label == "File #1 as the movie"
+    assert plan.primary_action.enabled is True
+
+
+def test_a_rip_failed_tv_track_is_not_unmatched():
+    plan = build_review_plan(
+        tv_job(),
+        [
+            episode(0, "S01E01", 0.95, state="matched"),
+            title(
+                1,
+                output_filename=None,
+                details=rip_failure_details("rerip_stopped", attempts=2, eligible=False),
+            ),
+        ],
+    )
+    failed = by_index(plan)[1]
+    assert (failed.group, failed.reason.code) == ("failed", "rip_failed")
+    assert failed.reason.evidence["auto_rerip"] is False
+    assert failed.reason.evidence["rerip_attempts"] == 2
+    assert [(b.code, b.count) for b in plan.blockers] == [("rip_failed", 1)]
+    assert plan.primary_action.code == "file_episodes"
+    assert plan.primary_action.enabled is True
+
+
+def test_an_imported_disc_cannot_be_reripped():
+    plan = build_review_plan(
+        tv_job(drive_id="import"), [title(0, output_filename=None, details=rip_failure_details())]
+    )
+    assert by_index(plan)[0].reason.evidence["rerip_possible"] is False
+
+
+# --- unselected cuts -------------------------------------------------------------
+
+
+def test_a_cut_deleted_by_an_earlier_select_is_done_not_failed():
+    plan = build_review_plan(
+        job(),
+        [
+            title(0, duration_seconds=FEATURE_SECONDS, details=file_exists_details(LIBRARY_MOVIE)),
+            title(
+                1,
+                duration_seconds=THEATRICAL_SECONDS,
+                state="failed",
+                details={"reason": "Unselected by user"},
+            ),
+        ],
+    )
+    track = by_index(plan)[1]
+    assert (track.group, track.reason.code, track.suggested_action) == (
+        "done",
+        "unselected",
+        "none",
+    )
+    assert indices(plan, "failed") == []
+
+
+# --- held movie extras -------------------------------------------------------------
+
+
+def test_filing_the_feature_keeps_held_extras_and_deletes_the_other_cut():
+    disc, titles = movie_with_held_extras()
+    plan = build_review_plan(disc, titles, extras_policy="ask")
+    tracks = by_index(plan)
+    assert {tracks[i].reason.code for i in (2, 3)} == {"held_extra"}
+    assert {tracks[i].suggested_action for i in (2, 3)} == {"extra"}
+    assert tracks[4].reason.code == "discarded"
+    action = plan.primary_action
+    assert action.label == "File #0 as the movie, keep 2 extras, delete 1 other rip"
+    assert (action.keeps_extras, action.deletes_rips) == (2, 1)
+
+
+def test_an_imported_movie_deletes_nothing():
+    disc, titles = movie_with_held_extras()
+    disc.drive_id = "import"
+    action = build_review_plan(disc, titles, extras_policy="ask").primary_action
+    assert action.label == "File #0 as the movie, keep 2 extras"
+    assert (action.keeps_extras, action.deletes_rips) == (2, 0)
+
+
+# --- a movie disc with no feature ----------------------------------------------------
+
+
+def test_a_disc_with_no_feature_files_its_tracks_as_extras():
+    disc, titles = bonus_disc()
+    action = build_review_plan(disc, titles, extras_policy="ask").primary_action
+    assert action.code == "file_as_extras"
+    assert action.label == "File 2 tracks as extras of Blade Runner"
+    assert action.enabled is True
+    assert action.keeps_extras == 2
+    assert action.title_id is None
+
+
+def test_nothing_left_to_file_as_extras_offers_nothing():
+    plan = build_review_plan(
+        job(),
+        [
+            title(0, state="failed", matched_episode="skip"),
+            title(1, output_filename=None, details=rip_failure_details()),
+        ],
+    )
+    assert plan.primary_action.code == "none"
+    assert plan.primary_action.enabled is False
+
+
+# --- TV with an unknown season ------------------------------------------------------
+
+
+def test_an_unknown_season_asks_for_the_season_before_episodes():
+    plan = build_review_plan(
+        tv_job(detected_season=None),
+        [episode(0, "S01E01", 0.95, state="matched"), episode(1, None, 0.0)],
+    )
+    assert [(b.code, b.count) for b in plan.blockers] == [
+        ("needs_choice", 1),
+        ("season_unknown", 1),
+    ]
+    assert plan.primary_action.code == "choose_season"
+    assert plan.primary_action.enabled is False
+
+
+def test_an_unknown_season_does_not_stop_a_fully_matched_disc():
+    """An all-seasons disc the matcher placed needs no season to be filed."""
+    plan = build_review_plan(
+        tv_job(detected_season=None),
+        [episode(0, "S02E01", 0.95, state="matched"), episode(1, "S03E04", 0.9)],
+    )
+    assert [b.code for b in plan.blockers] == ["season_unknown"]
+    assert plan.primary_action.code == "file_episodes"
+    assert plan.primary_action.enabled is True
+
+
+def test_an_unresolved_identity_does_not_also_ask_for_a_season():
+    plan = build_review_plan(tv_job(tmdb_id=None, detected_season=None), [episode(0, None, 0.0)])
+    assert "season_unknown" not in [b.code for b in plan.blockers]
+    assert plan.primary_action.code == "identify"
+
+
+# --- multi-episode codes -------------------------------------------------------------
+
+
+def test_a_multi_episode_track_conflicts_with_an_episode_it_covers():
+    plan = build_review_plan(
+        tv_job(),
+        [
+            episode(0, "S01E01-E02", 0.9),
+            episode(1, "S01E02", 0.9),
+            episode(2, "S01E03", 0.9),
+        ],
+    )
+    tracks = by_index(plan)
+    assert tracks[0].reason.code == tracks[1].reason.code == "episode_conflict"
+    assert tracks[0].reason.text == "S01E02 is also claimed by #1"
+    assert tracks[0].reason.evidence["shared_episodes"] == ["S01E02"]
+    assert tracks[1].reason.text == "S01E02 is also claimed by #0"
+    assert tracks[2].reason.code == "matched"
+
+
+def test_run_on_and_gapped_multi_episode_codes_are_split():
+    plan = build_review_plan(
+        tv_job(),
+        [episode(0, "S01E01E03", 0.9), episode(1, "S01E02", 0.9), episode(2, "s1e3", 0.9)],
+    )
+    tracks = by_index(plan)
+    assert tracks[1].reason.code == "matched"
+    assert tracks[0].reason.code == tracks[2].reason.code == "episode_conflict"
+    assert tracks[0].reason.evidence["also_indices"] == [2]
+
+
+# --- recorded failure messages -------------------------------------------------------
+
+
+def test_a_failed_move_says_why():
+    plan = build_review_plan(
+        tv_job(),
+        [
+            episode(
+                0,
+                "S01E04",
+                0.5,
+                details={"error": "organize_failed", "message": "Permission denied"},
+            )
+        ],
+    )
+    track = by_index(plan)[0]
+    assert track.reason.code == "organize_failed"
+    assert track.reason.text == "Could not move this file into the library: Permission denied"
+    assert track.reason.evidence["previous"] == "low_confidence"
+    assert track.suggested_action == "keep"
+    assert plan.primary_action.code == "file_episodes"
+
+
+def test_a_review_notice_explains_a_track_without_changing_its_code():
+    notice = "This track may hold several episodes; confirm the combined code."
+    plan = build_review_plan(
+        tv_job(),
+        [
+            episode(0, None, 0.0, details={"error": "multi_episode_detected", "message": notice}),
+            episode(
+                1, None, 0.0, details={"error": "matching_task_failed", "message": "Traceback..."}
+            ),
+        ],
+    )
+    tracks = by_index(plan)
+    assert (tracks[0].reason.code, tracks[0].reason.text) == ("unmatched", notice)
+    assert tracks[0].reason.evidence["notice"] == "multi_episode_detected"
+    # Raw exception text is not shown.
+    assert tracks[1].reason.text == "No episode matched"
+    assert plan.blockers[0].count == 2
+
+
+def test_a_failed_track_carries_its_error_code():
+    plan = build_review_plan(
+        tv_job(),
+        [title(0, state="failed", details={"error": "makemkv_failed", "message": "Read error"})],
+    )
+    track = by_index(plan)[0]
+    assert (track.reason.text, track.reason.evidence) == ("Read error", {"error": "makemkv_failed"})

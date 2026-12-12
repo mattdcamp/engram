@@ -11,7 +11,7 @@ from dataclasses import asdict
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
@@ -31,12 +31,27 @@ router = APIRouter(prefix="/api", tags=["v2"])
 
 
 class ReviewReasonResponse(BaseModel):
+    """Why a track is where it is.
+
+    ``evidence`` keys by ``code``: ``library_conflict``: ``existing_path`` (str or
+    null), ``conflict_resolution`` (the title's recorded choice or null),
+    ``message``. ``rip_failed``: ``error`` (the rip failure code),
+    ``rerip_attempts`` (int), ``rerip_possible`` (the manual Re-rip would be
+    accepted), ``auto_rerip`` (reinserting the disc re-rips it).
+    ``held_extra``: ``minutes``, ``policy`` ("ask"). ``organize_failed``:
+    ``message``, ``previous`` (the code it replaced). ``episode_conflict``:
+    ``also_indices``, ``shared_episodes``. A TV reason carrying a backend
+    review notice adds ``notice`` (e.g. "multi_episode_detected").
+    """
+
     code: ReasonCode
     text: str
     evidence: dict[str, Any]
 
 
 class ReviewTrackResponse(BaseModel):
+    """One track: its group, why it is there, and what the reviewer should do."""
+
     title_id: int
     title_index: int
     duration_seconds: int
@@ -51,6 +66,8 @@ class ReviewTrackResponse(BaseModel):
 
 
 class ReviewGroupResponse(BaseModel):
+    """A section of the review page, with its tracks in disc order."""
+
     key: GroupKey
     label: str
     title_ids: list[int]
@@ -59,17 +76,36 @@ class ReviewGroupResponse(BaseModel):
 
 
 class ReviewBlockerResponse(BaseModel):
+    """What stops (or, for runtime_mismatch, rip_failed and season_unknown,
+    qualifies) the primary action. ``count`` is the tracks concerned, 0 when
+    job-wide; for season_unknown it is the tracks still needing an episode."""
+
     code: BlockerCode
     text: str
     count: int
 
 
 class ReviewPrimaryActionResponse(BaseModel):
+    """The one button that moves the disc on."""
+
     code: PrimaryCode
     label: str
     enabled: bool
-    title_id: int | None
-    requires_confirmation: bool
+    title_id: int | None = Field(
+        description="The track the action files or resolves (file_movie, resolve_conflict)."
+    )
+    requires_confirmation: bool = Field(
+        description="A warning (runtime mismatch) the reviewer confirms with a second tap."
+    )
+    keeps_extras: int = Field(
+        description=(
+            "file_movie: held extras kept and filed into Extras/ with the feature. "
+            "file_as_extras: tracks filed as extras. Otherwise 0."
+        )
+    )
+    deletes_rips: int = Field(
+        description="file_movie: other rips deleted from staging when the feature is filed."
+    )
 
 
 class ReviewPlanResponse(BaseModel):
