@@ -287,6 +287,7 @@ describe.each([
     [/stop control on a ripping track/i, 'stop_track_enabled'],
     [/hold before rip/i, 'hold_before_rip'],
     [/check a movie's length before filing it/i, 'warn_movie_runtime_mismatch'],
+    [/check a movie against its dialogue before filing it/i, 'movie_dialogue_check'],
 ])('ConfigWizard — opt-in setting %s', (label, field) => {
     it('is off by default and is sent as true once ticked', async () => {
         const onComplete = vi.fn();

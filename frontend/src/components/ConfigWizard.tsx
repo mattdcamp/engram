@@ -196,6 +196,7 @@ interface ConfigData {
     makemkvMinTitleLength: number;
     alwaysReview: boolean;
     warnMovieRuntimeMismatch: boolean;
+    movieDialogueCheck: boolean;
     skipDuplicateTitles: boolean;
     discEpisodeEntry: boolean;
     skipAlternateVersions: boolean;
@@ -305,6 +306,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
         makemkvMinTitleLength: 120,
         alwaysReview: false,
         warnMovieRuntimeMismatch: false,
+        movieDialogueCheck: false,
         skipDuplicateTitles: false,
         discEpisodeEntry: false,
         skipAlternateVersions: false,
@@ -531,6 +533,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                     makemkvMinTitleLength: data.makemkv_min_title_length ?? 120,
                     alwaysReview: data.always_review ?? false,
                     warnMovieRuntimeMismatch: data.warn_movie_runtime_mismatch ?? false,
+                    movieDialogueCheck: data.movie_dialogue_check ?? false,
                     skipDuplicateTitles: data.skip_duplicate_titles ?? false,
                     discEpisodeEntry: data.disc_episode_entry ?? false,
                     skipAlternateVersions: data.skip_alternate_versions ?? false,
@@ -834,6 +837,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                     makemkv_min_title_length: config.makemkvMinTitleLength,
                     always_review: config.alwaysReview,
                     warn_movie_runtime_mismatch: config.warnMovieRuntimeMismatch,
+                    movie_dialogue_check: config.movieDialogueCheck,
                     skip_duplicate_titles: config.skipDuplicateTitles,
                     disc_episode_entry: config.discEpisodeEntry,
                     skip_alternate_versions: config.skipAlternateVersions,
@@ -2390,6 +2394,26 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                                         minutes over the chosen movie's runtime on TMDB, and say so on the review page.
                                         Catches a disc filed as the wrong movie, such as Part 1 identified as Part 2.
                                         An extended cut is confirmed with the usual Select.
+                                    </span>
+                                </span>
+                            </label>
+                        </div>
+
+                        <div className="form-group checkbox-group">
+                            <label className="checkbox-label checkbox-plain">
+                                <input
+                                    type="checkbox"
+                                    checked={config.movieDialogueCheck}
+                                    onChange={(e) => handleInputChange('movieDialogueCheck', e.target.checked)}
+                                />
+                                <span className="checkbox-text">
+                                    <strong>Check a movie against its dialogue before filing it</strong>
+                                    <span className="checkbox-hint">
+                                        Before a movie is filed, three short clips of the feature are transcribed and
+                                        the character names heard (and the AI, if set up) are compared with the chosen
+                                        movie and similar ones on TMDB. When the dialogue clearly points to a different
+                                        movie, the disc is held for review with the reason. Adds a minute or two of
+                                        speech-to-text per movie.
                                     </span>
                                 </span>
                             </label>

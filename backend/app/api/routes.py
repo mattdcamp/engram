@@ -149,6 +149,8 @@ class JobResponse(BaseModel):
     runtime_warning: str | None = None
     # The AI identity check's state and pick (ai_identity_suggestions); see DiscJob.
     ai_identity_json: str | None = None
+    # The movie dialogue check's verdict and evidence (movie_dialogue_check); see DiscJob.
+    dialogue_check_json: str | None = None
     # Resolved TMDB identity. tmdb_id is null while identity is unconfirmed (e.g. a
     # same-name collision the analyst withholds an id for) — the dashboard reads that
     # to suppress the dead-end episode-review button, and the re-identify modal shows
@@ -422,6 +424,7 @@ class ConfigResponse(BaseModel):
     extras_policy: str
     always_review: bool
     warn_movie_runtime_mismatch: bool
+    movie_dialogue_check: bool
     skip_duplicate_titles: bool
     skip_alternate_versions: bool
     stop_track_enabled: bool
@@ -2301,6 +2304,7 @@ async def get_config() -> ConfigResponse:
         extras_policy=config.extras_policy,
         always_review=config.always_review,
         warn_movie_runtime_mismatch=config.warn_movie_runtime_mismatch,
+        movie_dialogue_check=config.movie_dialogue_check,
         skip_duplicate_titles=config.skip_duplicate_titles,
         skip_alternate_versions=config.skip_alternate_versions,
         stop_track_enabled=config.stop_track_enabled,

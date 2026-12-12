@@ -164,6 +164,13 @@ class AppConfig(SQLModel, table=True):
         default=False, sa_column_kwargs={"server_default": text("0")}
     )
 
+    # Before filing a movie, transcribe three clips of its feature and check the
+    # identity against the dialogue (character names, the AI, runtime); a clear
+    # disagreement holds it for review (movie_dialogue_service).
+    movie_dialogue_check: bool = Field(
+        default=False, sa_column_kwargs={"server_default": text("0")}
+    )
+
     # Skip, before the rip, a Blu-ray title that is a second listing of another
     # title's video (the bare clip a playlist plays). Off: every listing is ripped.
     skip_duplicate_titles: bool = Field(

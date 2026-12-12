@@ -70,6 +70,11 @@ export interface Job {
      * parsed by `parseAiIdentity`. Null when the AI was never asked.
      */
     ai_identity_json?: string | null;
+    /**
+     * The movie dialogue check's verdict and evidence as JSON (movie_dialogue_check).
+     * Null when the movie was never checked.
+     */
+    dialogue_check_json?: string | null;
     destination_mode?: string;
     created_at?: string;
     /**

@@ -4848,8 +4848,25 @@ class JobManager:
             if job.runtime_warning != runtime_warning:
                 job.runtime_warning = runtime_warning
                 session.add(job)
+            # movie_dialogue_check: listen to the feature before filing it. A
+            # no-op returning (False, None) with the setting off.
+            moved_on, dialogue = await self._movie_dialogue_check(
+                job, job_id, ripped_titles, session
+            )
+            if moved_on:
+                return
+            dialogue_reason = (
+                dialogue.get("sentence") or None
+                if dialogue and dialogue.get("verdict") == "disagrees"
+                else None
+            )
             if await self._hold_movie_for_always_review(
-                job, job_id, ripped_titles, session, runtime_warning=runtime_warning
+                job,
+                job_id,
+                ripped_titles,
+                session,
+                runtime_warning=runtime_warning,
+                dialogue_reason=dialogue_reason,
             ):
                 return
 
@@ -5278,6 +5295,81 @@ class JobManager:
             logger.info(f"Job {sanitize_log_value(job.id)}: {warning}")
         return warning
 
+    async def _movie_dialogue_check(
+        self, job: DiscJob, job_id: int, ripped_titles: list[DiscTitle], session
+    ) -> tuple[bool, dict | None]:
+        """Check the movie's identity against its feature's dialogue before filing.
+
+        Only with ``movie_dialogue_check`` on; off, it returns ``(False, None)``
+        and touches nothing. Returns ``(moved_on, payload)``: the payload (also
+        stored as ``job.dialogue_check_json`` and broadcast) carries the verdict,
+        and ``moved_on`` is True when the job changed state or identity while the
+        check ran (a cancel, a re-identify), so the caller must stop.
+
+        The check can take minutes (three clips through speech-to-text), so the
+        session is committed first and holds no connection while it runs. It never
+        raises: a failure is an ``unsure`` payload (see
+        ``app.services.movie_dialogue_service``).
+        """
+        from app.services.config_service import get_config
+
+        config = await get_config()
+        if not getattr(config, "movie_dialogue_check", False):
+            return False, None
+        safe_job = sanitize_log_value(job_id)
+        try:
+            from app.services.movie_dialogue_service import DialogueInput, check_movie_dialogue
+
+            # The same pick _finalize_ripped_movie organizes.
+            feature = next((t for t in ripped_titles if t.is_selected), None)
+            if feature is None and ripped_titles:
+                feature = ripped_titles[0]
+            if (
+                feature is None
+                or not feature.output_filename
+                or feature.state in (TitleState.COMPLETED, TitleState.FAILED)
+                or not Path(feature.output_filename).is_file()
+            ):
+                return False, None
+            name = job.tmdb_name or job.detected_title or job.volume_label or ""
+            inp = DialogueInput(
+                job_id=job_id,
+                volume_label=job.volume_label or "",
+                tmdb_id=int(job.tmdb_id) if job.tmdb_id else None,
+                name=name,
+                year=job.tmdb_year,
+                candidates_json=job.candidates_json,
+                feature_path=str(feature.output_filename),
+                feature_seconds=feature.duration_seconds,
+                extra_queries=[name] if name else [],
+            )
+            before = (job.state, job.tmdb_id, job.detected_title)
+            await session.commit()
+        except Exception as e:  # noqa: BLE001 — the check must never break a rip
+            logger.warning(f"Job {safe_job}: dialogue check skipped: {e}", exc_info=True)
+            return False, None
+
+        logger.info(f"Job {safe_job}: checking the movie against its dialogue")
+        payload = await check_movie_dialogue(inp, config)
+
+        try:
+            await session.refresh(job)
+            if (job.state, job.tmdb_id, job.detected_title) != before:
+                logger.info(
+                    f"Job {safe_job}: job changed during the dialogue check; not filing from here"
+                )
+                return True, None
+            job.dialogue_check_json = json.dumps(payload)
+            session.add(job)
+            await session.commit()
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"Job {safe_job}: dialogue check result not stored: {e}", exc_info=True)
+            return False, None
+        await ws_manager.broadcast_job_update(
+            job_id, None, dialogue_check_json=job.dialogue_check_json
+        )
+        return False, payload
+
     async def _hold_movie_for_always_review(
         self,
         job: DiscJob,
@@ -5286,12 +5378,15 @@ class JobManager:
         session,
         *,
         runtime_warning: str | None = None,
+        dialogue_reason: str | None = None,
     ) -> bool:
         """Park a settled movie disc in review when ``always_review`` is on (#937).
 
         Also parks it, whatever ``always_review`` says, when ``runtime_warning`` is
         set: the feature runs far from the chosen movie's runtime, so a wrong
-        identity is caught before the file moves.
+        identity is caught before the file moves. Likewise when
+        ``dialogue_reason`` is set (``movie_dialogue_check`` disagreed); that
+        sentence is then the review reason.
 
         The TV twin of this gate lives in ``check_job_completion``, which a movie
         never reaches: disc rips, post-rip identity answers and imports all end in
@@ -5307,7 +5402,7 @@ class JobManager:
         """
         from app.services.config_service import get_config
 
-        if not (runtime_warning or (await get_config()).always_review):
+        if not (runtime_warning or dialogue_reason or (await get_config()).always_review):
             return False
         feature = next((t for t in ripped_titles if t.is_selected), None)
         if feature is None and ripped_titles:
@@ -5344,7 +5439,9 @@ class JobManager:
             dt.match_details = _merge_match_details(dt.match_details, marker)
             session.add(dt)
 
-        reason = MOVIE_RUNTIME_REVIEW_REASON if runtime_warning else MOVIE_ALWAYS_REVIEW_REASON
+        reason = dialogue_reason or (
+            MOVIE_RUNTIME_REVIEW_REASON if runtime_warning else MOVIE_ALWAYS_REVIEW_REASON
+        )
         succeeded = await state_machine.transition_to_review(
             job, session, reason=reason, broadcast=False
         )
@@ -5379,9 +5476,14 @@ class JobManager:
             from app.services.ai_identity_service import schedule_ai_identity
 
             schedule_ai_identity(job_id, runtime_warning)
+        if dialogue_reason:
+            why = "dialogue check disagrees"
+        elif runtime_warning:
+            why = "runtime mismatch"
+        else:
+            why = "always_review enabled"
         logger.info(
-            f"Job {sanitize_log_value(job_id)}: "
-            f"{'runtime mismatch' if runtime_warning else 'always_review enabled'}, holding movie "
+            f"Job {sanitize_log_value(job_id)}: {why}, holding movie "
             f"(feature title {feature.title_index}, {len(held)} extra(s) held)"
         )
         return True
