@@ -76,6 +76,13 @@ function historyQueryParams(filters: HistoryFilters): NonNullable<GetJobHistoryA
     };
 }
 
+/** Where the server hands out History as a CSV file, with the list's search and filters applied. */
+export function historyExportUrl(filters: HistoryFilters): string {
+    const { per_page: _page, ...query } = historyQueryParams(filters);
+    const search = new URLSearchParams(query as Record<string, string>).toString();
+    return `/api/history/export.csv${search ? `?${search}` : ''}`;
+}
+
 /** Everything ripped, newest first, a page at a time; the server searches and filters. */
 export const historyListQuery = (filters: HistoryFilters) => ({
     ...getJobHistoryApiJobsHistoryGetInfiniteOptions({ query: historyQueryParams(filters) }),

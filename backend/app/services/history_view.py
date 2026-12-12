@@ -6,6 +6,7 @@ and the History detail (``history_edit_routes.py``).
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Literal
 
 from app.models.disc_job import DiscJob, DiscTitle, JobState
@@ -14,6 +15,7 @@ from app.services.choice_record import (
     USER_MATCH_SOURCES,
     load_json,
 )
+from app.services.prior_rips import prior_outcome
 
 # What JobManager.cancel_job writes as the failure reason of a cancelled disc.
 CANCELLED_MESSAGE = "Cancelled by user"
@@ -112,3 +114,102 @@ def identity_choice(job: DiscJob) -> dict:
     if (job.classification_source or "") in USER_IDENTITY_SOURCES:
         return {"engram": None, "user": current, "decided_at": None}
     return {"engram": current, "user": None, "decided_at": None}
+
+
+# ---------------------------------------------------------------------------
+# CSV export
+# ---------------------------------------------------------------------------
+
+CSV_COLUMNS = [
+    "Finished",
+    "Title",
+    "Year",
+    "Type",
+    "Season",
+    "Disc label",
+    "Disc outcome",
+    "Track",
+    "Minutes",
+    "Size (GB)",
+    "Track outcome",
+    "Episode",
+    "Edition",
+    "Chosen by",
+    "Engram's pick",
+    "Engram's confidence",
+    "File",
+]
+
+_TRACK_OUTCOMES = {
+    "filed": "Filed",
+    "extra": "Filed as an extra",
+    "skipped": "Skipped",
+    "discarded": "Discarded",
+    "did_not_rip": "Did not rip",
+    "in_review": "In review",
+    "unfinished": "Unfinished",
+}
+_DISC_OUTCOMES = {
+    "filed": "Filed",
+    "failed": "Failed",
+    "cancelled": "Cancelled",
+    "in_progress": "In progress",
+}
+
+
+def csv_cell(value: object) -> str:
+    """A cell's text. One that a spreadsheet would run as a formula is quoted off."""
+    text = "" if value is None else str(value)
+    if text[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + text
+    return text
+
+
+def _pick_text(pick: dict | None) -> str:
+    if pick is None:
+        return ""
+    if pick.get("is_extra"):
+        return "Extra"
+    return pick.get("matched_episode") or pick.get("edition") or ""
+
+
+def _when(value: datetime | None) -> str:
+    return value.strftime("%Y-%m-%d %H:%M") if value else ""
+
+
+def history_csv_rows(job: DiscJob, titles: list[DiscTitle]) -> list[list[str]]:
+    """The export's rows for one disc: one per track, or one for a disc with none."""
+    content_type = (
+        job.content_type.value if hasattr(job.content_type, "value") else job.content_type
+    )
+    disc = [
+        _when(job.completed_at or job.created_at),
+        job.tmdb_name or job.detected_title or "",
+        job.tmdb_year or "",
+        {"tv": "TV", "movie": "Movie"}.get(content_type or "", content_type or ""),
+        job.detected_season if job.detected_season is not None else "",
+        job.volume_label or "",
+        _DISC_OUTCOMES[job_outcome(job.state, job.error_message)],
+    ]
+    if not titles:
+        return [[csv_cell(v) for v in disc + [""] * (len(CSV_COLUMNS) - len(disc))]]
+    rows = []
+    for title in sorted(titles, key=lambda t: t.title_index):
+        outcome, _ = prior_outcome(title, job)
+        choice = track_choice(title)
+        engram = choice["engram"]
+        confidence = engram.get("confidence") if engram else None
+        track = [
+            title.title_index + 1,
+            round(title.duration_seconds / 60) if title.duration_seconds else "",
+            f"{title.file_size_bytes / 1e9:.2f}" if title.file_size_bytes else "",
+            _TRACK_OUTCOMES.get(outcome, outcome),
+            "" if title.is_extra else (title.matched_episode or ""),
+            title.edition or "",
+            "You" if choice["user"] is not None else "Engram",
+            _pick_text(engram),
+            f"{round(confidence * 100)}%" if confidence else "",
+            title.organized_to or "",
+        ]
+        rows.append([csv_cell(v) for v in disc + track])
+    return rows

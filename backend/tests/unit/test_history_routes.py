@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 from datetime import UTC, datetime, timedelta
 
@@ -498,3 +500,89 @@ def test_created_at_is_aware():
         ).created_at.tzinfo
         == UTC
     )
+
+
+# ---------------------------------------------------------------------------
+# The CSV export
+# ---------------------------------------------------------------------------
+
+
+def _csv(response) -> list[dict]:
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/csv")
+    assert "attachment" in response.headers["content-disposition"]
+    text = response.content.decode("utf-8-sig")
+    return list(csv.DictReader(io.StringIO(text)))
+
+
+@pytest.mark.asyncio
+class TestExport:
+    async def test_one_row_per_track_newest_disc_first(self, client):
+        old = await _job(
+            detected_title="Firefly", volume_label="FIREFLY_D1", completed_at=BASE, tmdb_year=2002
+        )
+        await _title(
+            old.id,
+            title_index=1,
+            matched_episode="S01E02",
+            match_confidence=0.91,
+            match_source="engram",
+            organized_to="/library/tv/Firefly/S01E02.mkv",
+            duration_seconds=2640,
+            file_size_bytes=2_500_000_000,
+        )
+        await _title(old.id, title_index=0, is_extra=True, organized_to="/library/tv/Firefly/x.mkv")
+        new = await _job(
+            detected_title="Blade Runner",
+            content_type=ContentType.MOVIE,
+            detected_season=None,
+            completed_at=BASE + timedelta(days=1),
+        )
+        await _title(new.id, title_index=0, edition="Final Cut", match_source="user")
+
+        rows = _csv(await client.get("/api/history/export.csv"))
+
+        assert [(r["Title"], r["Track"]) for r in rows] == [
+            ("Blade Runner", "1"),
+            ("Firefly", "1"),
+            ("Firefly", "2"),
+        ]
+        movie, extra, episode = rows
+        assert movie["Type"] == "Movie" and movie["Edition"] == "Final Cut"
+        assert movie["Chosen by"] == "You" and movie["Engram's pick"] == ""
+        assert extra["Track outcome"] == "Filed as an extra" and extra["Episode"] == ""
+        assert episode == {
+            "Finished": "2026-11-01 12:00",
+            "Title": "Firefly",
+            "Year": "2002",
+            "Type": "TV",
+            "Season": "1",
+            "Disc label": "FIREFLY_D1",
+            "Disc outcome": "Filed",
+            "Track": "2",
+            "Minutes": "44",
+            "Size (GB)": "2.50",
+            "Track outcome": "Filed",
+            "Episode": "S01E02",
+            "Edition": "",
+            "Chosen by": "Engram",
+            "Engram's pick": "S01E02",
+            "Engram's confidence": "91%",
+            "File": "/library/tv/Firefly/S01E02.mkv",
+        }
+
+    async def test_takes_the_lists_filters_and_leaves_removed_discs_out(self, client):
+        await _job(detected_title="Firefly", completed_at=BASE)
+        await _job(detected_title="Blade Runner", content_type=ContentType.MOVIE, completed_at=BASE)
+        gone = await _job(detected_title="Blade Runner 2049", completed_at=BASE)
+        await client.delete(f"/api/history/{gone.id}")
+
+        rows = _csv(await client.get("/api/history/export.csv?q=blade"))
+
+        assert [r["Title"] for r in rows] == ["Blade Runner"]
+        assert rows[0]["Track"] == ""
+
+    async def test_a_title_that_looks_like_a_formula_is_not_run(self, client):
+        await _job(detected_title="=HYPERLINK(1)", completed_at=BASE)
+        rows = _csv(await client.get("/api/history/export.csv"))
+        assert rows[0]["Title"] == "'=HYPERLINK(1)"
