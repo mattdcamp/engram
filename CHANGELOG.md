@@ -6,6 +6,13 @@ All notable changes to Engram will be documented in this file.
 
 ### Added
 
+- Check a movie's length before filing it, a new setting (off by default, under Naming &
+  extras). When a movie's feature runs more than 8 minutes under or 12 minutes over the
+  chosen movie's runtime on TMDB, the disc is held for review and the movie review page
+  says so: "Feature is 146 min; Harry Potter and the Deathly Hallows: Part 2 runs 130 min
+  on TMDB." Catches a disc identified as the wrong movie, such as Part 1 picked as Part 2,
+  before it is filed under the wrong name. An extended cut is confirmed with the usual
+  Select.
 - The review page shows the progress of a track's whole-file transcription and AI
   request. The **Try AI match** button and the track's row say which step is running,
   with a clock: "Preparing audio · 0:12", "Transcribing 37% · 1:42" (a live percentage

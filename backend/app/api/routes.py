@@ -144,6 +144,9 @@ class JobResponse(BaseModel):
     # Why classification ran without TMDB (key absent/rejected); None when TMDB
     # participated. Rendered verbatim by the DiscCard degraded-mode alert (#243).
     tmdb_degraded_reason: str | None = None
+    # The feature runs far from the chosen movie's TMDB runtime; shown on the
+    # movie review page (warn_movie_runtime_mismatch).
+    runtime_warning: str | None = None
     # Resolved TMDB identity. tmdb_id is null while identity is unconfirmed (e.g. a
     # same-name collision the analyst withholds an id for) — the dashboard reads that
     # to suppress the dead-end episode-review button, and the re-identify modal shows
@@ -416,6 +419,7 @@ class ConfigResponse(BaseModel):
     # Extras & naming
     extras_policy: str
     always_review: bool
+    warn_movie_runtime_mismatch: bool
     skip_duplicate_titles: bool
     skip_alternate_versions: bool
     stop_track_enabled: bool
@@ -2262,6 +2266,7 @@ async def get_config() -> ConfigResponse:
         # Extras & naming
         extras_policy=config.extras_policy,
         always_review=config.always_review,
+        warn_movie_runtime_mismatch=config.warn_movie_runtime_mismatch,
         skip_duplicate_titles=config.skip_duplicate_titles,
         skip_alternate_versions=config.skip_alternate_versions,
         stop_track_enabled=config.stop_track_enabled,

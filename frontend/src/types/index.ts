@@ -59,6 +59,12 @@ export interface Job {
      * DiscCard renders it verbatim in its degraded-mode alert (#243).
      */
     tmdb_degraded_reason?: string | null;
+    /**
+     * Set when a movie's feature runs far from the chosen movie's TMDB runtime
+     * (warn_movie_runtime_mismatch), e.g. "Feature is 146 min; X runs 130 min on
+     * TMDB. …". The movie review page shows it verbatim.
+     */
+    runtime_warning?: string | null;
     destination_mode?: string;
     created_at?: string;
     /**

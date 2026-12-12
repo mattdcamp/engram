@@ -2109,6 +2109,9 @@ class IdentificationCoordinator:
             # Leaving them would let the ReIdentifyModal quick-pick and the
             # wrong-show backstop (_detect_wrong_show) resurface the rejected twin.
             job.candidates_json = None
+            # A runtime warning was about the previous identity; the next movie
+            # finalize recomputes it for the new one.
+            job.runtime_warning = None
 
             # Optionally re-run TMDB lookup with corrected title
             _old_tmdb_id = job.tmdb_id
