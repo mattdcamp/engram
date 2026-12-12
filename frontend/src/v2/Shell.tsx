@@ -1,9 +1,30 @@
-import { Link, Outlet } from '@tanstack/react-router';
+import { Link, Outlet, useNavigate } from '@tanstack/react-router';
+import { CommandPalette } from './commands/CommandPalette';
+import { useCommands } from './commands/useCommands';
 import { useLiveConnection } from './live/liveConnection';
 
-/** The frame around every v2 page. */
+/** The frame around every v2 page, inside the command palette every screen registers with. */
 export function Shell() {
+    return (
+        <CommandPalette>
+            <Frame />
+        </CommandPalette>
+    );
+}
+
+function Frame() {
     const { connected } = useLiveConnection();
+    const navigate = useNavigate();
+    useCommands([
+        { id: 'go.home', name: 'Go to discs', section: 'Go to', keywords: 'home dashboard', perform: () => void navigate({ to: '/' }) },
+        {
+            id: 'go.current-interface',
+            name: 'Open the current interface',
+            section: 'Go to',
+            keywords: 'old v1',
+            perform: () => window.location.assign('/'),
+        },
+    ]);
     return (
         <div className="min-h-dvh">
             <header className="sticky top-0 z-10 border-b border-line/60 bg-canvas/80 backdrop-blur-lg">
