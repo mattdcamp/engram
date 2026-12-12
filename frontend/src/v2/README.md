@@ -84,6 +84,10 @@ v2 always draws from a local copy of what the server last said (`localCopy.ts`: 
 - A query that must not be kept in the browser sets `meta: { localCopy: false }`.
 - The copy is a cache, not storage: settings and preferences live on the server.
 
+## Signed out or unreachable
+
+The copy keeps a page looking alive after the gateway sign-in runs out or the server goes away. `ui/SessionNotice.tsx` (logic in `live/reach.ts`) asks `/health` without following redirects when the live connection has been down for 10 seconds or an API request fails with a network error or 401, and shows "Signed out" or "Can't reach Engram" at the top of every screen with a Reload command (`app.reload`). It never reloads by itself, and it clears once `/health` answers and the live connection is back. API requests send `X-Requested-With: XMLHttpRequest` so proxies that honour it answer with a 401 instead of a redirect.
+
 ## Commands
 
 Every action is a command (`commands/types.ts`): an id, a name, `perform`, and optionally a `shortcut`. A screen registers its commands with `useCommands([...])` and draws their buttons with `CommandButton`; the same definition appears in the palette (Ctrl/Cmd+K). To give an action a keyboard shortcut later, add `shortcut` to its definition.
