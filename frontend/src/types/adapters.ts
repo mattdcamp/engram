@@ -311,6 +311,7 @@ function transformDiscTitleToTrack(title: DiscTitle, _job: Job): Track {
     audioLanguages: title.audio_languages?.length ? title.audio_languages : undefined,
     versionRole: title.version_role ?? undefined,
     alternateOf: title.alternate_of ?? undefined,
+    activity: title.activity ?? undefined,
 
     // Error info (from WebSocket error_message or match_details.reason for FAILED titles)
     errorMessage: title.error_message || extractErrorReason(title) || undefined,

@@ -353,6 +353,32 @@ describe("useJobManagement hook integration", () => {
     expect(result.current.titlesMap).toEqual({});
   });
 
+  it("puts a live title_activity on the right track, and clears it with null", async () => {
+    const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL) => {
+      const urlStr = String(input);
+      if (urlStr.endsWith("/api/jobs")) return Promise.resolve(okJson([makeJob(1)]));
+      if (urlStr.includes("/titles"))
+        return Promise.resolve(okJson([makeTitle(10, 1, { state: "matching" }), makeTitle(11, 1)]));
+      return Promise.resolve(okJson([]));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { result } = renderHook(() => useJobManagement(false));
+    await waitFor(() => expect(result.current.titlesMap[1]).toHaveLength(2));
+
+    const activity = { phase: "transcribing", percent: 37, phase_elapsed_seconds: 4, source: "matching" } as const;
+    act(() => capturedListener?.({ type: "title_activity", job_id: 1, title_id: 10, activity }));
+    expect(result.current.titlesMap[1][0].activity).toEqual(activity);
+    expect(result.current.titlesMap[1][1].activity).toBeUndefined();
+
+    // A job the dashboard hasn't loaded is left alone.
+    act(() => capturedListener?.({ type: "title_activity", job_id: 9, title_id: 10, activity }));
+    expect(result.current.titlesMap[9]).toBeUndefined();
+
+    act(() => capturedListener?.({ type: "title_activity", job_id: 1, title_id: 10, activity: null }));
+    expect(result.current.titlesMap[1][0].activity).toBeNull();
+  });
+
   it("re-runs fetchJobsAndTitles on reconnect (onOpen) to resync", async () => {
     const job = makeJob(1);
     const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL) => {

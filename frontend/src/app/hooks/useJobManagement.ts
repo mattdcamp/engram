@@ -518,6 +518,22 @@ export function useJobManagement(devMode: boolean = false) {
                     });
                     break;
 
+                case 'title_activity':
+                    // A track's whole-file transcription or AI request, live;
+                    // null clears it. Untouched if the title isn't loaded yet:
+                    // the titles fetch carries the current activity.
+                    setTitlesMap(prev => {
+                        const existing = prev[message.job_id];
+                        if (!existing?.some(t => t.id === message.title_id)) return prev;
+                        return {
+                            ...prev,
+                            [message.job_id]: existing.map(title =>
+                                title.id === message.title_id ? { ...title, activity: message.activity } : title
+                            ),
+                        };
+                    });
+                    break;
+
                 case 'titles_discovered':
                     setTitlesMap(prev => ({
                         ...prev,

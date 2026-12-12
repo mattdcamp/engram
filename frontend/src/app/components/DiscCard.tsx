@@ -4,7 +4,7 @@ import { CheckCircle2, Clock, Database, Folder } from "lucide-react";
 import { IcoDisc, IcoRetry } from "./icons";
 import { StateIndicator } from "./StateIndicator";
 import { TrackGrid } from "./TrackGrid";
-import type { PriorRip } from "../../types";
+import type { PriorRip, TitleActivity } from "../../types";
 import { usePosterImage } from "./DiscCard/hooks/usePosterImage";
 import { MediaTypeBadge } from "./DiscCard/MediaTypeBadge";
 import { DiscMetadata } from "./DiscCard/DiscMetadata";
@@ -84,6 +84,9 @@ export interface Track {
   /** Skipped by being stopped while it was ripping. Unlike a track skipped
    *  while queued it cannot be un-skipped: the rip has already moved past it. */
   stoppedMidRip?: boolean;
+  /** The slow step running on the track now (whole-file transcription, then
+   *  the AI request), or undefined when idle. Live from `title_activity`. */
+  activity?: TitleActivity;
 }
 
 export interface DiscData {
