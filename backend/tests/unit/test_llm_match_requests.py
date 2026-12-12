@@ -671,3 +671,118 @@ async def test_deleted_title_is_not_recreated_after_inference(client, review_tit
     assert response.status_code == 404
     async with _unit_session_factory() as session:
         assert await session.get(DiscTitle, title.id) is None
+
+
+async def _until(predicate, timeout=2.0):
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timeout
+    while not predicate():
+        assert loop.time() < deadline, "timed out"
+        await asyncio.sleep(0.01)
+
+
+def _results(broadcast):
+    return [c.args[0] for c in broadcast.await_args_list if c.args[0]["type"] == "llm_match_result"]
+
+
+@pytest.mark.asyncio
+async def test_background_request_answers_at_once_and_pushes_the_outcome(
+    client, review_title, monkeypatch
+):
+    """A phone that sleeps or a proxy timeout can't kill a minutes-long match:
+    the request returns 202 and the result comes over the WebSocket."""
+    from app.api.websocket import manager
+
+    job, title = review_title
+    release = asyncio.Event()
+
+    async def run(**kwargs):
+        await release.wait()
+        return routes.LLMMatchOutcome.ok(SUGGESTION)
+
+    broadcast = AsyncMock()
+    monkeypatch.setattr(manager, "broadcast", broadcast)
+    monkeypatch.setattr(routes, "_run_llm_match_for_title", run)
+    path = f"/api/jobs/{job.id}/titles/{title.id}/llm-match"
+
+    response = await client.post(f"{path}?force=true&background=true")
+    assert response.status_code == 202
+    assert response.json() == {"status": "running"}
+    status = (await client.get(path)).json()
+    assert status == {"running": True, "status_code": None, "result": None}
+
+    release.set()
+    await _until(lambda: _results(broadcast))
+    assert _results(broadcast) == [
+        {
+            "type": "llm_match_result",
+            "job_id": job.id,
+            "title_id": title.id,
+            "status_code": 200,
+            "result": {"suggestion": SUGGESTION, "reason": None},
+        }
+    ]
+    await _until(lambda: (job.id, title.id) not in routes._llm_match_waiters)
+    status = (await client.get(path)).json()
+    assert status == {
+        "running": False,
+        "status_code": 200,
+        "result": {"suggestion": SUGGESTION, "reason": None},
+    }
+    assert (await saved_details(title.id))["llm_suggestion"] == SUGGESTION
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("reason", "status_code"), [("llm_error", 503), ("internal_error", 500), ("no_match", 200)]
+)
+async def test_background_failure_carries_the_status_a_held_request_would_get(
+    client, review_title, monkeypatch, reason, status_code
+):
+    from app.api.websocket import manager
+
+    job, title = review_title
+    run = AsyncMock(
+        side_effect=RuntimeError("test failure") if reason == "internal_error" else None,
+        return_value=routes.LLMMatchOutcome.failed(reason),
+    )
+    broadcast = AsyncMock()
+    monkeypatch.setattr(manager, "broadcast", broadcast)
+    monkeypatch.setattr(routes, "_run_llm_match_for_title", run)
+
+    path = f"/api/jobs/{job.id}/titles/{title.id}/llm-match"
+    response = await client.post(f"{path}?force=true&background=true")
+    assert response.status_code == 202
+    await _until(lambda: _results(broadcast))
+    (pushed,) = _results(broadcast)
+    assert pushed["status_code"] == status_code
+    assert pushed["result"]["reason"] == reason
+    assert (await saved_details(title.id))["llm_suggestion"] == PREVIOUS
+
+
+@pytest.mark.asyncio
+async def test_background_request_for_a_saved_suggestion_pushes_it(
+    client, review_title, monkeypatch
+):
+    from app.api.websocket import manager
+
+    job, title = review_title
+    run = AsyncMock()
+    broadcast = AsyncMock()
+    monkeypatch.setattr(manager, "broadcast", broadcast)
+    monkeypatch.setattr(routes, "_run_llm_match_for_title", run)
+
+    path = f"/api/jobs/{job.id}/titles/{title.id}/llm-match"
+    assert (await client.post(f"{path}?background=true")).status_code == 202
+    await _until(lambda: _results(broadcast))
+    assert _results(broadcast)[0]["result"] == {"suggestion": PREVIOUS, "reason": "cached"}
+    run.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_background_request_for_another_jobs_title_is_not_found(client, review_title):
+    job, title = review_title
+    response = await client.post(
+        f"/api/jobs/{job.id}/titles/{title.id + 999}/llm-match?background=true"
+    )
+    assert response.status_code == 404

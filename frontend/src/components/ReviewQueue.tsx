@@ -22,7 +22,7 @@ import { PriorRipLine } from './ReviewQueue/PriorRipLine';
 import { LanguageBadges } from '../app/components/LanguageBadges';
 import { VersionBadge } from '../app/components/VersionBadge';
 import { llmErrorToFeedback, llmResultToFeedback, type LLMFeedback } from './ReviewQueue/llmFeedback';
-import { runLLMMatch, reassignEpisode, setShowOrdering, setEpisodeNamespace, dismissTvdbSuggestion, submitReviewBatch, rematchTitle, reIdentifyJob } from '../api/client';
+import { deliverLLMMatchResult, runLLMMatch, reassignEpisode, setShowOrdering, setEpisodeNamespace, dismissTvdbSuggestion, submitReviewBatch, rematchTitle, reIdentifyJob } from '../api/client';
 import { IdentityGate } from './ReviewQueue/IdentityGate';
 import { ShortcutsOverlay } from './ReviewQueue/ShortcutsOverlay';
 import { useReviewShortcuts } from './ReviewQueue/useReviewShortcuts';
@@ -377,6 +377,11 @@ function ReviewQueue() {
             // and pick as they arrive ("" clears it).
             if (msg.type === 'job_update' && msg.job_id === numericJobId && 'ai_identity_json' in msg) {
                 setJob((prev) => (prev ? { ...prev, ai_identity_json: (msg.ai_identity_json as string | undefined) || null } : prev));
+            }
+            // The outcome of an AI match started from this page, in the background.
+            if (msg.type === 'llm_match_result') {
+                deliverLLMMatchResult(msg);
+                return;
             }
             // A track's whole-file transcription or AI request, live.
             if (msg.type === 'title_activity' && msg.job_id === numericJobId) {

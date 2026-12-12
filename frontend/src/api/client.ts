@@ -6,7 +6,7 @@
  * receiving an unparsed/error payload. Dependency-free on purpose.
  */
 
-import type { SeasonAnswer } from '../types';
+import type { LLMMatchResultMessage, SeasonAnswer } from '../types';
 
 /** Error thrown by {@link apiFetch}/{@link apiFetchVoid} for non-ok responses. */
 export class ApiError extends Error {
@@ -102,6 +102,61 @@ export interface LLMMatchResult {
   reason: string | null;
 }
 
+type LLMMatchOutcome = Pick<LLMMatchResultMessage, 'status_code' | 'result'>;
+
+
+const llmMatchWaiters = new Map<string, Set<(outcome: LLMMatchOutcome) => void>>();
+const llmMatchKey = (jobId: number, titleId: number) => `${jobId}:${titleId}`;
+
+/**
+ * Hand a background AI match's outcome from the WebSocket to the waiting
+ * `runLLMMatch`. Pages that start AI matches forward `llm_match_result` here.
+ */
+export function deliverLLMMatchResult(message: LLMMatchResultMessage): void {
+  const waiters = llmMatchWaiters.get(llmMatchKey(message.job_id, message.title_id));
+  waiters?.forEach((resolve) => resolve(message));
+}
+
+/** How often to ask for the outcome, in case the WebSocket message was missed. */
+const LLM_MATCH_POLL_MS = 3000;
+
+/**
+ * Wait for a background AI match to end: the WebSocket message, or a status
+ * poll if it was missed (a phone asleep, a reconnect). Polling also notices a
+ * run the server lost (a restart): not running, with no outcome.
+ */
+function waitForLLMMatch(jobId: number, titleId: number): Promise<LLMMatchOutcome> {
+  const key = llmMatchKey(jobId, titleId);
+  const url = `/api/jobs/${jobId}/titles/${titleId}/llm-match`;
+  return new Promise((resolve) => {
+    let lostPolls = 0;
+    const finish = (outcome: LLMMatchOutcome) => {
+      window.clearInterval(timer);
+      const waiters = llmMatchWaiters.get(key);
+      waiters?.delete(finish);
+      if (waiters?.size === 0) llmMatchWaiters.delete(key);
+      resolve(outcome);
+    };
+    const poll = async () => {
+      try {
+        const status = await apiFetch<{ running: boolean; status_code: number | null; result: unknown }>(url);
+        if (status.running) {
+          lostPolls = 0;
+        } else if (status.status_code != null) {
+          finish({ status_code: status.status_code, result: status.result });
+        } else if (++lostPolls >= 2) {
+          finish({ status_code: 500, result: { suggestion: null, reason: 'internal_error' } });
+        }
+      } catch {
+        // Offline for now; the next poll tries again.
+      }
+    };
+    if (!llmMatchWaiters.has(key)) llmMatchWaiters.set(key, new Set());
+    llmMatchWaiters.get(key)!.add(finish);
+    const timer = window.setInterval(() => void poll(), LLM_MATCH_POLL_MS);
+  });
+}
+
 /**
  * Run the LLM episode matcher for a single title.
  * The result is also persisted into `match_details.llm_suggestion` on the
@@ -110,6 +165,11 @@ export interface LLMMatchResult {
  * suggestion. An unsuccessful retry leaves the saved suggestion intact.
  * Cache bypass stays opt-in so existing callers do not unexpectedly start another
  * expensive transcription and inference after a suggestion has already been saved.
+ *
+ * Matching can take minutes, so the request runs in the background: the server
+ * answers 202 at once and the outcome arrives over the WebSocket (see
+ * `deliverLLMMatchResult`). The promise settles as a held request would have:
+ * it resolves with the 200 body and throws `ApiError` for a 503 or 500.
  */
 export async function runLLMMatch(
   jobId: number,
@@ -121,11 +181,15 @@ export async function runLLMMatch(
   const params = new URLSearchParams();
   if (options.force) params.set('force', 'true');
   if (options.season != null) params.set('season', String(options.season));
-  const query = params.toString();
-  return apiFetch<LLMMatchResult>(
-    `/api/jobs/${jobId}/titles/${titleId}/llm-match${query ? `?${query}` : ''}`,
+  params.set('background', 'true');
+  const res = await request(
+    `/api/jobs/${jobId}/titles/${titleId}/llm-match?${params.toString()}`,
     { method: 'POST' },
   );
+  if (res.status !== 202) return (await res.json()) as LLMMatchResult;
+  const outcome = await waitForLLMMatch(jobId, titleId);
+  if (outcome.status_code >= 200 && outcome.status_code < 300) return outcome.result as LLMMatchResult;
+  throw new ApiError(outcome.status_code, '', JSON.stringify(outcome.result));
 }
 
 /**
