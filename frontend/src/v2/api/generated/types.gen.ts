@@ -187,6 +187,184 @@ export type PriorRipResponse = {
 };
 
 /**
+ * ReviewBlockerResponse
+ */
+export type ReviewBlockerResponse = {
+    /**
+     * Code
+     */
+    code: 'identity_unresolved' | 'runtime_mismatch' | 'episode_conflict' | 'in_progress' | 'needs_choice';
+    /**
+     * Count
+     */
+    count: number;
+    /**
+     * Text
+     */
+    text: string;
+};
+
+/**
+ * ReviewGroupResponse
+ */
+export type ReviewGroupResponse = {
+    /**
+     * Collapsed
+     */
+    collapsed: boolean;
+    /**
+     * Key
+     */
+    key: 'features' | 'alternates' | 'episodes' | 'extras' | 'not_ripped' | 'failed' | 'done';
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Summary
+     */
+    summary: string;
+    /**
+     * Title Ids
+     */
+    title_ids: Array<number>;
+};
+
+/**
+ * ReviewPlanResponse
+ *
+ * What the review page shows for a job, and why.
+ */
+export type ReviewPlanResponse = {
+    /**
+     * Blockers
+     */
+    blockers: Array<ReviewBlockerResponse>;
+    /**
+     * Content Type
+     */
+    content_type: string;
+    /**
+     * Extras Policy
+     */
+    extras_policy: string;
+    /**
+     * Groups
+     */
+    groups: Array<ReviewGroupResponse>;
+    /**
+     * Job Id
+     */
+    job_id: number;
+    /**
+     * Job State
+     */
+    job_state: string;
+    primary_action: ReviewPrimaryActionResponse;
+    /**
+     * Review Reason
+     */
+    review_reason: string | null;
+    /**
+     * Tracks
+     */
+    tracks: Array<ReviewTrackResponse>;
+};
+
+/**
+ * ReviewPrimaryActionResponse
+ */
+export type ReviewPrimaryActionResponse = {
+    /**
+     * Code
+     */
+    code: 'none' | 'start_rip' | 'identify' | 'file_movie' | 'choose' | 'fix_conflicts' | 'file_episodes';
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Requires Confirmation
+     */
+    requires_confirmation: boolean;
+    /**
+     * Title Id
+     */
+    title_id: number | null;
+};
+
+/**
+ * ReviewReasonResponse
+ */
+export type ReviewReasonResponse = {
+    /**
+     * Code
+     */
+    code: 'stopped' | 'duplicate' | 'alternate_version' | 'too_short' | 'user_skipped' | 'play_all' | 'extra_runtime' | 'not_feature' | 'extra' | 'likely_original' | 'longest' | 'selected' | 'feature_candidate' | 'matched' | 'low_confidence' | 'unmatched' | 'episode_conflict' | 'waiting_to_rip' | 'in_progress' | 'failed' | 'discarded' | 'filed';
+    /**
+     * Evidence
+     */
+    evidence: {
+        [key: string]: unknown;
+    };
+    /**
+     * Text
+     */
+    text: string;
+};
+
+/**
+ * ReviewTrackResponse
+ */
+export type ReviewTrackResponse = {
+    /**
+     * Duration Seconds
+     */
+    duration_seconds: number;
+    /**
+     * Group
+     */
+    group: 'features' | 'alternates' | 'episodes' | 'extras' | 'not_ripped' | 'failed' | 'done';
+    /**
+     * Is Extra
+     */
+    is_extra: boolean;
+    /**
+     * Match Confidence
+     */
+    match_confidence: number;
+    /**
+     * Matched Episode
+     */
+    matched_episode: string | null;
+    reason: ReviewReasonResponse;
+    /**
+     * State
+     */
+    state: string;
+    /**
+     * Suggested Action
+     */
+    suggested_action: 'feature' | 'keep' | 'assign' | 'extra' | 'discard' | 'wait' | 'none';
+    /**
+     * Title Id
+     */
+    title_id: number;
+    /**
+     * Title Index
+     */
+    title_index: number;
+    /**
+     * Video Resolution
+     */
+    video_resolution: string | null;
+};
+
+/**
  * TitleResponse
  *
  * Response model for a disc title with match results.
@@ -387,6 +565,36 @@ export type GetJobApiJobsJobIdGetResponses = {
 };
 
 export type GetJobApiJobsJobIdGetResponse = GetJobApiJobsJobIdGetResponses[keyof GetJobApiJobsJobIdGetResponses];
+
+export type GetReviewPlanApiJobsJobIdReviewPlanGetData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/review-plan';
+};
+
+export type GetReviewPlanApiJobsJobIdReviewPlanGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetReviewPlanApiJobsJobIdReviewPlanGetError = GetReviewPlanApiJobsJobIdReviewPlanGetErrors[keyof GetReviewPlanApiJobsJobIdReviewPlanGetErrors];
+
+export type GetReviewPlanApiJobsJobIdReviewPlanGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ReviewPlanResponse;
+};
+
+export type GetReviewPlanApiJobsJobIdReviewPlanGetResponse = GetReviewPlanApiJobsJobIdReviewPlanGetResponses[keyof GetReviewPlanApiJobsJobIdReviewPlanGetResponses];
 
 export type GetJobTitlesApiJobsJobIdTitlesGetData = {
     body?: never;

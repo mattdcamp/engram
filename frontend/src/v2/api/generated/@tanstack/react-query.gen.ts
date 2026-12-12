@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { getJobApiJobsJobIdGet, getJobTitlesApiJobsJobIdTitlesGet, listJobsApiJobsGet, type Options } from '../sdk.gen';
-import type { GetJobApiJobsJobIdGetData, GetJobApiJobsJobIdGetError, GetJobApiJobsJobIdGetResponse, GetJobTitlesApiJobsJobIdTitlesGetData, GetJobTitlesApiJobsJobIdTitlesGetError, GetJobTitlesApiJobsJobIdTitlesGetResponse, ListJobsApiJobsGetData, ListJobsApiJobsGetResponse } from '../types.gen';
+import { getJobApiJobsJobIdGet, getJobTitlesApiJobsJobIdTitlesGet, getReviewPlanApiJobsJobIdReviewPlanGet, listJobsApiJobsGet, type Options } from '../sdk.gen';
+import type { GetJobApiJobsJobIdGetData, GetJobApiJobsJobIdGetError, GetJobApiJobsJobIdGetResponse, GetJobTitlesApiJobsJobIdTitlesGetData, GetJobTitlesApiJobsJobIdTitlesGetError, GetJobTitlesApiJobsJobIdTitlesGetResponse, GetReviewPlanApiJobsJobIdReviewPlanGetData, GetReviewPlanApiJobsJobIdReviewPlanGetError, GetReviewPlanApiJobsJobIdReviewPlanGetResponse, ListJobsApiJobsGetData, ListJobsApiJobsGetResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -84,6 +84,31 @@ export const getJobApiJobsJobIdGetOptions = (options: Options<GetJobApiJobsJobId
         return data;
     },
     queryKey: getJobApiJobsJobIdGetQueryKey(options)
+});
+
+export const getReviewPlanApiJobsJobIdReviewPlanGetQueryKey = (options: Options<GetReviewPlanApiJobsJobIdReviewPlanGetData>) => createQueryKey('getReviewPlanApiJobsJobIdReviewPlanGet', options);
+
+/**
+ * Get Review Plan
+ *
+ * Group a job's tracks for review, with each track's reason and suggested action.
+ *
+ * Read-only. Groups: ``features``/``alternates`` (movie) or ``episodes``,
+ * then ``extras``, ``not_ripped``, ``failed``, ``done``. Extras start
+ * collapsed when the extras setting skips them. ``blockers`` say what stops
+ * the disc being filed; ``primary_action`` is the one button that files it.
+ */
+export const getReviewPlanApiJobsJobIdReviewPlanGetOptions = (options: Options<GetReviewPlanApiJobsJobIdReviewPlanGetData>) => queryOptions<GetReviewPlanApiJobsJobIdReviewPlanGetResponse, GetReviewPlanApiJobsJobIdReviewPlanGetError, GetReviewPlanApiJobsJobIdReviewPlanGetResponse, ReturnType<typeof getReviewPlanApiJobsJobIdReviewPlanGetQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getReviewPlanApiJobsJobIdReviewPlanGet({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getReviewPlanApiJobsJobIdReviewPlanGetQueryKey(options)
 });
 
 export const getJobTitlesApiJobsJobIdTitlesGetQueryKey = (options: Options<GetJobTitlesApiJobsJobIdTitlesGetData>) => createQueryKey('getJobTitlesApiJobsJobIdTitlesGet', options);

@@ -10,11 +10,19 @@ import {
     getJobApiJobsJobIdGetQueryKey,
     getJobTitlesApiJobsJobIdTitlesGetOptions,
     getJobTitlesApiJobsJobIdTitlesGetQueryKey,
+    getReviewPlanApiJobsJobIdReviewPlanGetOptions,
+    getReviewPlanApiJobsJobIdReviewPlanGetQueryKey,
     listJobsApiJobsGetOptions,
     listJobsApiJobsGetQueryKey,
 } from './generated/@tanstack/react-query.gen';
 
-export type { JobResponse as Job, TitleResponse as Title } from './generated/types.gen';
+export type {
+    JobResponse as Job,
+    ReviewGroupResponse as ReviewGroup,
+    ReviewPlanResponse as ReviewPlan,
+    ReviewTrackResponse as ReviewTrack,
+    TitleResponse as Title,
+} from './generated/types.gen';
 
 // Absolute, so requests also work where relative URLs don't (tests); same
 // origin as the page, so the Vite proxy and the production server both work.
@@ -30,6 +38,12 @@ export const titlesQuery = (jobId: number) =>
     getJobTitlesApiJobsJobIdTitlesGetOptions({ path: { job_id: jobId } });
 export const titlesKey = (jobId: number) =>
     getJobTitlesApiJobsJobIdTitlesGetQueryKey({ path: { job_id: jobId } });
+
+/** The server's review plan: groups, a reason per track, blockers, the one action. */
+export const reviewPlanQuery = (jobId: number) =>
+    getReviewPlanApiJobsJobIdReviewPlanGetOptions({ path: { job_id: jobId } });
+export const reviewPlanKey = (jobId: number) =>
+    getReviewPlanApiJobsJobIdReviewPlanGetQueryKey({ path: { job_id: jobId } });
 
 /** The job a generated query key is about, if any (`path.job_id`). */
 export function jobIdOfKey(queryKey: readonly unknown[]): number | null {

@@ -1,5 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { jobsQuery, type Job } from '../api/queries';
+import { Link } from '@tanstack/react-router';
+import { jobsQuery } from '../api/queries';
+import { jobName } from '../format';
 
 const STATE_LABELS: Record<string, string> = {
     idle: 'Waiting',
@@ -12,12 +14,6 @@ const STATE_LABELS: Record<string, string> = {
     completed: 'Done',
     failed: 'Failed',
 };
-
-function jobName(job: Job): string {
-    const title = job.tmdb_name || job.detected_title || job.volume_label || `Job ${job.id}`;
-    if (job.content_type === 'tv' && job.detected_season != null) return `${title} · Season ${job.detected_season}`;
-    return job.tmdb_year ? `${title} (${job.tmdb_year})` : title;
-}
 
 /** v2 home: the discs Engram is working on, the ones that need you first. */
 export function Home() {
@@ -53,12 +49,13 @@ export function Home() {
                         {STATE_LABELS[job.state] ?? job.state}
                     </span>
                     {job.state === 'review_needed' && (
-                        <a
-                            href={`/review/${job.id}`}
+                        <Link
+                            to="/review/$jobId"
+                            params={{ jobId: job.id }}
                             className="border border-sv-line-hi px-3 py-1.5 font-mono text-xs text-sv-cyan hover:bg-sv-bg2"
                         >
                             Review
-                        </a>
+                        </Link>
                     )}
                 </li>
             ))}

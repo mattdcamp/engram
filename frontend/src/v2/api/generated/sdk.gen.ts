@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetJobApiJobsJobIdGetData, GetJobApiJobsJobIdGetErrors, GetJobApiJobsJobIdGetResponses, GetJobTitlesApiJobsJobIdTitlesGetData, GetJobTitlesApiJobsJobIdTitlesGetErrors, GetJobTitlesApiJobsJobIdTitlesGetResponses, ListJobsApiJobsGetData, ListJobsApiJobsGetResponses } from './types.gen';
+import type { GetJobApiJobsJobIdGetData, GetJobApiJobsJobIdGetErrors, GetJobApiJobsJobIdGetResponses, GetJobTitlesApiJobsJobIdTitlesGetData, GetJobTitlesApiJobsJobIdTitlesGetErrors, GetJobTitlesApiJobsJobIdTitlesGetResponses, GetReviewPlanApiJobsJobIdReviewPlanGetData, GetReviewPlanApiJobsJobIdReviewPlanGetErrors, GetReviewPlanApiJobsJobIdReviewPlanGetResponses, ListJobsApiJobsGetData, ListJobsApiJobsGetResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -38,6 +38,18 @@ export const listJobsApiJobsGet = <ThrowOnError extends boolean = false>(options
  * Get a specific job by ID.
  */
 export const getJobApiJobsJobIdGet = <ThrowOnError extends boolean = false>(options: Options<GetJobApiJobsJobIdGetData, ThrowOnError>): RequestResult<GetJobApiJobsJobIdGetResponses, GetJobApiJobsJobIdGetErrors, ThrowOnError> => (options.client ?? client).get<GetJobApiJobsJobIdGetResponses, GetJobApiJobsJobIdGetErrors, ThrowOnError>({ url: '/api/jobs/{job_id}', ...options });
+
+/**
+ * Get Review Plan
+ *
+ * Group a job's tracks for review, with each track's reason and suggested action.
+ *
+ * Read-only. Groups: ``features``/``alternates`` (movie) or ``episodes``,
+ * then ``extras``, ``not_ripped``, ``failed``, ``done``. Extras start
+ * collapsed when the extras setting skips them. ``blockers`` say what stops
+ * the disc being filed; ``primary_action`` is the one button that files it.
+ */
+export const getReviewPlanApiJobsJobIdReviewPlanGet = <ThrowOnError extends boolean = false>(options: Options<GetReviewPlanApiJobsJobIdReviewPlanGetData, ThrowOnError>): RequestResult<GetReviewPlanApiJobsJobIdReviewPlanGetResponses, GetReviewPlanApiJobsJobIdReviewPlanGetErrors, ThrowOnError> => (options.client ?? client).get<GetReviewPlanApiJobsJobIdReviewPlanGetResponses, GetReviewPlanApiJobsJobIdReviewPlanGetErrors, ThrowOnError>({ url: '/api/jobs/{job_id}/review-plan', ...options });
 
 /**
  * Get Job Titles
