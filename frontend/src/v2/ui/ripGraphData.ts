@@ -36,17 +36,52 @@ function summaryOf(values: (number | null)[]): { average: number | null; peak: n
     return { average: count ? sum / count : null, peak };
 }
 
-/** The series this rip has figures for, in drawing order. A series never measured is left out. */
+/** Each drawn point is the mean of the measurements within this many seconds either side of it. */
+export const SMOOTH_S = 5;
+
+/**
+ * A rolling mean over time. A rip's files grow in bursts (most of all onto a
+ * network share), so 2-second measurements alternate high and low around the
+ * real speed and draw as a sawtooth. Averaging about ten seconds shows the
+ * speed a person would call "the speed". Unknown values stay unknown and are
+ * not counted in their neighbours' means.
+ */
+export function smooth(elapsed: readonly number[], values: readonly (number | null)[], halfWindow = SMOOTH_S): (number | null)[] {
+    let lo = 0;
+    let hi = 0;
+    let sum = 0;
+    let count = 0;
+    const add = (v: number | null, sign: 1 | -1) => {
+        if (v == null) return;
+        sum += sign * v;
+        count += sign;
+    };
+    return values.map((value, i) => {
+        while (hi < values.length && elapsed[hi] <= elapsed[i] + halfWindow) add(values[hi++], 1);
+        while (elapsed[lo] < elapsed[i] - halfWindow) add(values[lo++], -1);
+        return value == null || count === 0 ? null : Math.max(0, sum / count);
+    });
+}
+
+/**
+ * The series this rip has figures for, in drawing order, smoothed (see `smooth`).
+ * A series never measured is left out. The average is the server's, over every
+ * measurement; the peak is the highest smoothed value, so it is a point on the line.
+ */
 export function seriesOf(data: RipStats): Series[] {
     const network = data.net_rx_bps.map((rx, i) => {
         const tx = data.net_tx_bps[i];
         return rx == null && tx == null ? null : (rx ?? 0) + (tx ?? 0);
     });
+    const make = (key: SeriesKey, name: string, raw: (number | null)[], average: number | null): Series => {
+        const values = smooth(data.elapsed_s, raw);
+        return { key, name, values, average, peak: summaryOf(values).peak };
+    };
     const all: Series[] = [
-        { key: 'rip', name: 'Rip', values: data.rip_bps, average: data.summary.rip_bps.average, peak: data.summary.rip_bps.peak },
-        { key: 'read', name: 'Disc read', values: data.read_bps, average: data.summary.read_bps.average, peak: data.summary.read_bps.peak },
-        { key: 'write', name: 'Staging write', values: data.write_bps, average: data.summary.write_bps.average, peak: data.summary.write_bps.peak },
-        { key: 'net', name: 'Network', values: network, ...summaryOf(network) },
+        make('rip', 'Rip', data.rip_bps, data.summary.rip_bps.average),
+        make('read', 'Disc read', data.read_bps, data.summary.read_bps.average),
+        make('write', 'Staging write', data.write_bps, data.summary.write_bps.average),
+        make('net', 'Network', network, summaryOf(network).average),
     ];
     return all.filter((s) => s.values.some((v) => v != null));
 }

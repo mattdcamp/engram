@@ -4,7 +4,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ripStatsKey, type RipStats } from '../api/stats';
 import { RipGraph, RipGraphView } from './RipGraph';
-import { mbps, niceScale, seriesOf } from './ripGraphData';
+import { mbps, niceScale, seriesOf, smooth } from './ripGraphData';
 
 const none = { average: null, peak: null };
 
@@ -13,7 +13,8 @@ function stats(extra: Partial<RipStats> = {}): RipStats {
         job_id: 7,
         live: false,
         interval_s: 2,
-        elapsed_s: [2, 4, 6, 8],
+        // Further apart than the smoothing window, so each drawn point is its own measurement.
+        elapsed_s: [20, 40, 60, 80],
         rip_bps: [20e6, 30e6, 40e6, 30e6],
         read_bps: [21e6, 31e6, null, 31e6],
         write_bps: [null, null, null, null],
@@ -21,12 +22,12 @@ function stats(extra: Partial<RipStats> = {}): RipStats {
         net_tx_bps: [1e5, 1e5, 1e5, 2e5],
         progress: [10, 20, 30, 40],
         tracks: [
-            { title_id: 1, title_index: 0, start_s: 2, end_s: 4 },
-            { title_id: 2, title_index: 1, start_s: 4, end_s: 8 },
+            { title_id: 1, title_index: 0, start_s: 20, end_s: 40 },
+            { title_id: 2, title_index: 1, start_s: 40, end_s: 80 },
         ],
-        phases: [{ phase: 'rip', start_s: 2, end_s: 8 }],
+        phases: [{ phase: 'rip', start_s: 20, end_s: 80 }],
         summary: {
-            duration_s: 8,
+            duration_s: 80,
             rip_bps: { average: 30e6, peak: 40e6 },
             read_bps: { average: 27.67e6, peak: 31e6 },
             write_bps: none,
@@ -44,6 +45,34 @@ describe('ripGraphData', () => {
         const net = series.find((s) => s.key === 'net')!;
         expect(net.values).toEqual([2e5, 2e5, 2e5, 3e5]);
         expect(net.peak).toBe(3e5);
+    });
+
+    it('smooths a sawtooth into the speed it alternates around', () => {
+        // What a real rip onto a network share measures every 2 s: 16.6, 33.2, 16.6, 33.2...
+        const elapsed = Array.from({ length: 20 }, (_, i) => 2 * (i + 1));
+        const saw = elapsed.map((_, i) => (i % 2 ? 33.2e6 : 16.6e6));
+        const drawn = smooth(elapsed, saw) as number[];
+        // Away from the ends every point sits within a few percent of the true 24.9.
+        for (const v of drawn.slice(3, -3)) expect(Math.abs(v - 24.9e6)).toBeLessThan(2e6);
+        expect(Math.max(...drawn)).toBeLessThan(30e6);
+    });
+
+    it('keeps unknown moments unknown and out of their neighbours', () => {
+        expect(smooth([2, 4, 6, 8], [10, null, 30, 20])).toEqual([20, null, 20, 25]);
+        // Measurements further apart than the window are left as they are.
+        expect(smooth([20, 40, 60], [1, 2, 3])).toEqual([1, 2, 3]);
+    });
+
+    it('takes the peak from the smoothed line and the average from every measurement', () => {
+        const elapsed = Array.from({ length: 10 }, (_, i) => 2 * (i + 1));
+        const rip = elapsed.map((_, i) => (i % 2 ? 30e6 : 10e6));
+        const series = seriesOf(
+            stats({ elapsed_s: elapsed, rip_bps: rip, read_bps: rip.map(() => null), net_rx_bps: rip.map(() => null), net_tx_bps: rip.map(() => null) }),
+        );
+        const line = series.find((s) => s.key === 'rip')!;
+        expect(line.average).toBe(30e6); // the server's figure, as given
+        expect(line.peak).toBeLessThan(25e6); // not the 30 of a single burst
+        expect(line.peak).toBe(Math.max(...(line.values as number[])));
     });
 
     it('rounds the scale up to a clean figure', () => {
@@ -85,7 +114,7 @@ describe('RipGraphView', () => {
         const graph = screen.getByRole('slider', { name: 'Rip speeds over time' });
         fireEvent.focus(graph);
         fireEvent.keyDown(graph, { key: 'Home' });
-        expect(graph).toHaveAttribute('aria-valuetext', expect.stringContaining('0:02, track 1: Rip 20.0 MB/s'));
+        expect(graph).toHaveAttribute('aria-valuetext', expect.stringContaining('0:20, track 1: Rip 20.0 MB/s'));
         fireEvent.keyDown(graph, { key: 'ArrowRight' });
         fireEvent.keyDown(graph, { key: 'ArrowRight' });
         expect(graph).toHaveAttribute('aria-valuetext', expect.stringContaining('track 2: Rip 40.0 MB/s, Disc read – MB/s'));
