@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { jobsKey, type Job } from '../api/queries';
 import { createAppRouter } from '../router';
@@ -28,7 +28,7 @@ describe('v2 Home', () => {
         expect(items[0]).toHaveTextContent('Blade Runner (1982)');
         expect(items[0]).toHaveTextContent('Needs you');
         expect(items[0]).toHaveTextContent('Multiple feature-length titles found.');
-        expect(screen.getByRole('link', { name: 'Review' })).toHaveAttribute('href', '/v2/review/2');
+        expect(within(screen.getByRole('main')).getByRole('link', { name: 'Review' })).toHaveAttribute('href', '/v2/review/2');
         expect(items[1]).toHaveTextContent('Firefly · Season 1');
         expect(items[1]).toHaveTextContent('FIREFLY_D1 · 6 tracks');
     });
