@@ -218,6 +218,7 @@ interface ConfigData {
     aiEpisodeMatchingEnabled: boolean;
     aiMatchEvidence: boolean;
     aiAutoAccept: boolean;
+    aiIdentitySuggestions: boolean;
     aiProvider: string;
     aiApiKey: string;
     aiModel: string;
@@ -326,6 +327,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
         aiEpisodeMatchingEnabled: false,
         aiMatchEvidence: false,
         aiAutoAccept: false,
+        aiIdentitySuggestions: false,
         aiProvider: 'anthropic',
         aiApiKey: '',
         aiModel: '',
@@ -432,7 +434,8 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
 
     // Either AI feature uses the one provider/key/model below, so the connection
     // fields show when at least one of them is on (#546).
-    const aiProviderNeeded = config.aiIdentificationEnabled || config.aiEpisodeMatchingEnabled;
+    const aiProviderNeeded =
+        config.aiIdentificationEnabled || config.aiEpisodeMatchingEnabled || config.aiIdentitySuggestions;
 
     // Populate the model dropdown whenever a local provider or its endpoint
     // changes. The fetch doubles as a reachability check, which is why the local
@@ -551,6 +554,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                     aiEpisodeMatchingEnabled: data.ai_episode_matching_enabled ?? false,
                     aiMatchEvidence: data.ai_match_evidence ?? false,
                     aiAutoAccept: data.ai_auto_accept ?? false,
+                    aiIdentitySuggestions: data.ai_identity_suggestions ?? false,
                     aiProvider: data.ai_provider || 'anthropic',
                     aiApiKey: data.ai_api_key === '***' ? '' : (data.ai_api_key || ''),
                     aiModel: data.ai_model || '',
@@ -849,6 +853,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                     ai_episode_matching_enabled: config.aiEpisodeMatchingEnabled,
                     ai_match_evidence: config.aiMatchEvidence,
                     ai_auto_accept: config.aiAutoAccept,
+                    ai_identity_suggestions: config.aiIdentitySuggestions,
                     ai_provider: config.aiProvider,
                     ...optional('ai_api_key', config.aiApiKey),
                     // Sent unconditionally, unlike the key: blank is a meaningful
@@ -1732,6 +1737,22 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                             <label className="checkbox-label">
                                 <input
                                     type="checkbox"
+                                    checked={config.aiIdentitySuggestions}
+                                    onChange={(e) => handleInputChange('aiIdentitySuggestions', e.target.checked)}
+                                />
+                                <span className="checkbox-text">
+                                    <strong>Ask the AI when identification is unsure</strong>
+                                    <span className="checkbox-hint">
+                                        When a disc stops for its identity (a review, a "Confirm title" prompt, or a movie whose length doesn't match), the AI is given the disc's label, track names and lengths and a list of TMDB matches, and picks one. Its pick appears on the card and the review page with a Use suggestion button. With auto-accept on (below), a pick at least 90% sure that fits the disc (a movie's runtime, a show's season) is applied without waiting.
+                                    </span>
+                                </span>
+                            </label>
+                        </div>
+
+                        <div className="form-group checkbox-group">
+                            <label className="checkbox-label">
+                                <input
+                                    type="checkbox"
                                     checked={config.aiEpisodeMatchingEnabled}
                                     onChange={(e) => handleInputChange('aiEpisodeMatchingEnabled', e.target.checked)}
                                 />
@@ -1762,7 +1783,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                             </div>
                         )}
 
-                        {config.aiEpisodeMatchingEnabled && (
+                        {(config.aiEpisodeMatchingEnabled || config.aiIdentitySuggestions) && (
                             <div className="form-group checkbox-group">
                                 <label className="checkbox-label">
                                     <input
@@ -1773,7 +1794,7 @@ function ConfigWizard({ onClose, onComplete, isOnboarding = true, initialSection
                                     <span className="checkbox-text">
                                         <strong>Accept a confident AI match without review</strong>
                                         <span className="checkbox-hint">
-                                            When episode matching is unsure, a track takes the AI's pick instead of going to review and a deep re-match, if the AI is at least 90% sure, quoted a line Engram found in the transcript, and gave its runner-up 10% or less. Never when TheDiscDB names another episode or another track on the disc already has it. Uses the evidence check above even if that box is off. Always review still holds the disc for one confirmation.
+                                            When episode matching is unsure, a track takes the AI's pick instead of going to review and a deep re-match, if the AI is at least 90% sure, quoted a line Engram found in the transcript, and gave its runner-up 10% or less. Never when TheDiscDB names another episode or another track on the disc already has it. Uses the evidence check above even if that box is off. With the identity check above on, it also applies a disc identity the AI is at least 90% sure of when it fits the disc. Always review still holds the disc for one confirmation.
                                         </span>
                                     </span>
                                 </label>

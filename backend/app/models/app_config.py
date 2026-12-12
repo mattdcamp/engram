@@ -243,6 +243,12 @@ class AppConfig(SQLModel, table=True):
     # Accept a confident, quote-backed AI episode pick without review, before the
     # deep re-match. Implies evidence mode for the AI call.
     ai_auto_accept: bool = Field(default=False, sa_column_kwargs={"server_default": text("0")})
+    # When identification is unsure, ask the AI provider to pick the disc's identity
+    # from TMDB candidates and offer it on the review page (ai_identity_service).
+    # With ai_auto_accept, a sure pick that fits the disc is applied.
+    ai_identity_suggestions: bool = Field(
+        default=False, sa_column_kwargs={"server_default": text("0")}
+    )
     # Show "Episodes on this disc" on a TV disc's card, so the season and episode
     # range printed on the disc can narrow matching to those episodes.
     disc_episode_entry: bool = Field(default=False, sa_column_kwargs={"server_default": text("0")})

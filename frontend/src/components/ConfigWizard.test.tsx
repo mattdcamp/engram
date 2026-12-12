@@ -1045,6 +1045,29 @@ describe('ConfigWizard: AI provider and key are reachable per feature (#546)', (
         expect(JSON.parse(putCall?.[1]?.body as string).ai_auto_accept).toBe(true);
     });
 
+    it('sends identity suggestions, off by default, as true once ticked', async () => {
+        const onComplete = vi.fn();
+        mockApi({});
+        render(<ConfigWizard {...noop} onComplete={onComplete} isOnboarding={false} initialSection="sharing" />);
+        fireEvent.click(await screen.findByText('AI assistance'));
+        const box = await screen.findByRole('checkbox', { name: /ask the ai when identification is unsure/i });
+        expect(box).not.toBeChecked();
+        fireEvent.click(box);
+        // Turning it on offers auto-accept even with episode matching off.
+        expect(await screen.findByRole('checkbox', { name: /accept a confident ai match/i })).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+        await waitFor(() => expect(onComplete).toHaveBeenCalled());
+        const putCall = (fetch as unknown as { mock: { calls: [string, RequestInit?][] } }).mock.calls.find(
+            (c) => c[1]?.method === 'PUT',
+        );
+        expect(JSON.parse(putCall?.[1]?.body as string).ai_identity_suggestions).toBe(true);
+    });
+
+    it('shows the saved identity suggestions option', async () => {
+        await openAi({ ai_identity_suggestions: true });
+        expect(await screen.findByRole('checkbox', { name: /ask the ai when identification is unsure/i })).toBeChecked();
+    });
+
     it('hides auto-accept while episode matching is off', async () => {
         await openAi({ ai_auto_accept: true });
         await screen.findByRole('checkbox', { name: /AI-Powered Episode Matching/i });

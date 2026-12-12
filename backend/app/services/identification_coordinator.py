@@ -1304,6 +1304,11 @@ class IdentificationCoordinator:
 
                 if analysis.needs_review:
                     logger.info(f"Job {job_id} needs review: {analysis.review_reason}")
+                    # ai_identity_suggestions: ask the AI in the background; the
+                    # task checks the setting and never blocks this review.
+                    from app.services.ai_identity_service import schedule_ai_identity
+
+                    schedule_ai_identity(job_id, analysis.review_reason or "")
                 else:
                     logger.info(
                         f"Job {job_id} identified as {analysis.content_type.value} "
@@ -1383,6 +1388,12 @@ class IdentificationCoordinator:
             f"Job {job_id}: rip-first with an open identity question (kind={kind}) — "
             f"auto-starting rip"
         )
+        if kind in ("name", "reidentify"):
+            # ai_identity_suggestions: the AI's pick can answer the prompt while
+            # the disc rips (the task checks the setting itself).
+            from app.services.ai_identity_service import schedule_ai_identity
+
+            schedule_ai_identity(job_id, reason)
         await self._hand_off_after_identify(job_id, next_state)
 
     async def _half_season_from_label(
@@ -2112,6 +2123,9 @@ class IdentificationCoordinator:
             # A runtime warning was about the previous identity; the next movie
             # finalize recomputes it for the new one.
             job.runtime_warning = None
+            # So is an AI identity suggestion made for the previous identity. An
+            # AI pick being applied re-records its outcome after this.
+            job.ai_identity_json = None
 
             # Optionally re-run TMDB lookup with corrected title
             _old_tmdb_id = job.tmdb_id

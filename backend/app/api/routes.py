@@ -147,6 +147,8 @@ class JobResponse(BaseModel):
     # The feature runs far from the chosen movie's TMDB runtime; shown on the
     # movie review page (warn_movie_runtime_mismatch).
     runtime_warning: str | None = None
+    # The AI identity check's state and pick (ai_identity_suggestions); see DiscJob.
+    ai_identity_json: str | None = None
     # Resolved TMDB identity. tmdb_id is null while identity is unconfirmed (e.g. a
     # same-name collision the analyst withholds an id for) — the dashboard reads that
     # to suppress the dead-end episode-review button, and the re-identify modal shows
@@ -440,6 +442,7 @@ class ConfigResponse(BaseModel):
     ai_episode_matching_enabled: bool
     ai_match_evidence: bool
     ai_auto_accept: bool
+    ai_identity_suggestions: bool
     disc_episode_entry: bool
     # Staging watcher
     staging_watch_enabled: bool
@@ -2289,6 +2292,7 @@ async def get_config() -> ConfigResponse:
         ai_episode_matching_enabled=config.ai_episode_matching_enabled,
         ai_match_evidence=config.ai_match_evidence,
         ai_auto_accept=config.ai_auto_accept,
+        ai_identity_suggestions=config.ai_identity_suggestions,
         disc_episode_entry=config.disc_episode_entry,
         # Staging watcher
         staging_watch_enabled=config.staging_watch_enabled,

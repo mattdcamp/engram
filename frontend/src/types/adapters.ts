@@ -171,6 +171,7 @@ export function transformJobToDiscData(job: Job, titles: DiscTitle[]): DiscData 
     promptKind,
     discEpisodes: discEpisodesLabel(job.disc_episodes_json, job.detected_season),
     tmdbDegradedReason: job.tmdb_degraded_reason || undefined,
+    aiIdentityJson: job.ai_identity_json || undefined,
     backupStatus: job.backup_status ?? undefined,
     backupStatusReason: job.backup_status_reason ?? undefined,
     looksStuck: job.looks_stuck ?? false,

@@ -112,6 +112,7 @@ const LABELS: Record<string, string> = {
     ai_model: 'AI model',
     ai_match_evidence: 'Make the AI show its evidence',
     ai_auto_accept: 'Accept a confident AI match without review',
+    ai_identity_suggestions: 'Ask the AI when identification is unsure',
     opensubtitles_api_key: 'OpenSubtitles key',
     opensubtitles_username: 'OpenSubtitles username',
     opensubtitles_password: 'OpenSubtitles password',

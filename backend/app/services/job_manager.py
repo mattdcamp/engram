@@ -5373,6 +5373,12 @@ class JobManager:
             review_reason=reason,
             runtime_warning=runtime_warning or "",
         )
+        if runtime_warning:
+            # ai_identity_suggestions: a wrong movie is the likely cause, so ask
+            # the AI which movie this is (the task checks the setting itself).
+            from app.services.ai_identity_service import schedule_ai_identity
+
+            schedule_ai_identity(job_id, runtime_warning)
         logger.info(
             f"Job {sanitize_log_value(job_id)}: "
             f"{'runtime mismatch' if runtime_warning else 'always_review enabled'}, holding movie "
