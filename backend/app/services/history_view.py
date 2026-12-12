@@ -6,6 +6,7 @@ and the History detail (``history_edit_routes.py``).
 
 from __future__ import annotations
 
+import os
 from datetime import datetime
 from typing import Literal
 
@@ -213,3 +214,17 @@ def history_csv_rows(job: DiscJob, titles: list[DiscTitle]) -> list[list[str]]:
         ]
         rows.append([csv_cell(v) for v in disc + track])
     return rows
+
+
+# ---------------------------------------------------------------------------
+# Library drift
+# ---------------------------------------------------------------------------
+
+
+def missing_files(paths: list[str]) -> set[str]:
+    """The ``paths`` with nothing at them any more.
+
+    A filed file that was renamed, moved or deleted by hand afterwards. Touches
+    the disk once per path, so callers run it off the event loop.
+    """
+    return {path for path in paths if path and not os.path.exists(path)}

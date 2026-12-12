@@ -586,3 +586,58 @@ class TestExport:
         await _job(detected_title="=HYPERLINK(1)", completed_at=BASE)
         rows = _csv(await client.get("/api/history/export.csv"))
         assert rows[0]["Title"] == "'=HYPERLINK(1)"
+
+
+# ---------------------------------------------------------------------------
+# Library drift
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+class TestDrift:
+    async def test_lists_filed_tracks_whose_file_is_gone(self, client, tmp_path):
+        there = tmp_path / "Firefly - S01E01.mkv"
+        there.write_text("video")
+        gone = tmp_path / "Firefly - S01E02.mkv"
+        job = await _job(detected_title="Firefly", completed_at=BASE)
+        await _title(job.id, title_index=0, matched_episode="S01E01", organized_to=str(there))
+        missing = await _title(
+            job.id, title_index=1, matched_episode="S01E02", organized_to=str(gone)
+        )
+        # Not filed, a failed disc, and a disc removed from History: none of these count.
+        await _title(job.id, title_index=2, state=TitleState.FAILED, organized_to=str(gone))
+        failed = await _job(state=JobState.FAILED, completed_at=BASE)
+        await _title(failed.id, organized_to=str(gone))
+        removed = await _job(completed_at=BASE)
+        await _title(removed.id, organized_to=str(gone))
+        await client.delete(f"/api/history/{removed.id}")
+
+        body = (await client.get("/api/history/drift")).json()
+
+        assert body["checked"] == 2 and body["truncated"] is False
+        assert body["missing"] == [
+            {
+                "job_id": job.id,
+                "title_id": missing.id,
+                "title_index": 1,
+                "disc_title": "Firefly",
+                "matched_episode": "S01E02",
+                "is_extra": False,
+                "organized_to": str(gone),
+                "completed_at": body["missing"][0]["completed_at"],
+            }
+        ]
+
+    async def test_the_detail_marks_the_track(self, client, tmp_path):
+        there = tmp_path / "a.mkv"
+        there.write_text("video")
+        job = await _job(completed_at=BASE)
+        await _title(job.id, title_index=0, organized_to=str(there))
+        await _title(job.id, title_index=1, organized_to=str(tmp_path / "b.mkv"))
+
+        tracks = (await client.get(f"/api/history/{job.id}")).json()["tracks"]
+
+        assert [t["file_missing"] for t in sorted(tracks, key=lambda t: t["title_index"])] == [
+            False,
+            True,
+        ]

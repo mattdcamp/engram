@@ -11,6 +11,7 @@ import {
 } from '../api/history';
 import { errorText, jobsKey } from '../api/queries';
 import { CommandButton } from '../commands/CommandButton';
+import { Drift } from './Drift';
 import { useCommands } from '../commands/useCommands';
 import { plural } from '../format';
 import { HistoryPoster } from './HistoryPoster';
@@ -243,6 +244,7 @@ export function HistoryList() {
                 <CommandButton command={exportCsv} look="quiet" className="ml-auto" />
             </div>
             <Filters filters={filters} />
+            <Drift />
 
             {list.isPending ? (
                 <p className="py-16 text-center text-muted">Loading History…</p>
