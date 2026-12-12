@@ -6,17 +6,10 @@ import { preferencesQuery, usePreference } from '../api/preferences';
 import { CommandButton } from '../commands/CommandButton';
 import type { Command } from '../commands/types';
 import { useCommands } from '../commands/useCommands';
-import { plural } from '../format';
-import { historyTitle, when } from '../history/describe';
+import { historyTitle, OUTCOME_LABELS, OUTCOME_TONES, when } from '../history/describe';
 
 /** The preference holding when the summary was last dismissed (an ISO time). */
 const SEEN_AT = 'dashboard.seen_at';
-
-const GROUPS = [
-    { outcome: 'filed', label: 'added', tone: 'text-good' },
-    { outcome: 'failed', label: 'failed', tone: 'text-bad' },
-    { outcome: 'cancelled', label: 'cancelled', tone: 'text-muted' },
-] as const;
 
 /** The discs that finished after `since`, newest first. */
 function finishedAfter(rows: HistoryJob[], since: string): HistoryJob[] {
@@ -28,9 +21,10 @@ function finishedAfter(rows: HistoryJob[], since: string): HistoryJob[] {
 }
 
 /**
- * What finished since the dashboard was last looked at: a disc goes in, more
- * follow, and the page is only opened much later. The summary stays until it
- * is dismissed, on every device, because the time is kept on the server.
+ * The discs that finished since the dashboard was last looked at, one per row
+ * with what became of it. A disc goes in, more follow, and the page is only
+ * opened much later. The list stays until it is dismissed, on every device,
+ * because the time is kept on the server.
  */
 export function SinceLastVisit() {
     const { isSuccess: loaded } = useQuery(preferencesQuery());
@@ -49,9 +43,9 @@ export function SinceLastVisit() {
 
     const dismiss: Command = {
         id: 'dashboard.mark-seen',
-        name: 'Got it',
+        name: 'Dismiss',
         section: 'Discs',
-        keywords: 'dismiss seen summary since last looked',
+        keywords: 'got it seen summary since last time looked',
         enabled: finished.length > 0,
         perform: () => setSeenAt(new Date().toISOString()),
     };
@@ -59,44 +53,32 @@ export function SinceLastVisit() {
 
     if (!seenAt || finished.length === 0) return null;
     return (
-        <section aria-label="Since you last looked" className="rounded-lg bg-surface p-3 border border-line">
-            <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
-                <div className="min-w-0 flex-1 basis-56">
-                    <h2 className="font-medium">
-                        {plural(finished.length, 'disc')} finished since you last looked
-                    </h2>
-                    <p className="text-sm text-muted">That was {when(seenAt)}.</p>
-                </div>
+        <section aria-label="Since last time" className="rounded-lg border border-line bg-surface">
+            <div className="flex items-center gap-3 px-3 py-2">
+                <h2 className="min-w-0 flex-1 text-sm font-medium">Since last time</h2>
                 <CommandButton command={dismiss} look="quiet" />
             </div>
-            <dl className="mt-2 flex flex-col gap-2 text-sm">
-                {GROUPS.map(({ outcome, label, tone }) => {
-                    const discs = finished.filter((row) => (row.outcome ?? 'filed') === outcome);
-                    if (discs.length === 0) return null;
+            <ul className="divide-y divide-line border-t border-line text-sm">
+                {finished.map((row) => {
+                    const outcome = row.outcome ?? 'filed';
                     return (
-                        <div key={outcome} className="flex flex-wrap gap-x-2 gap-y-1">
-                            <dt className={`font-medium ${tone}`}>
-                                {discs.length} {label}
-                            </dt>
-                            <dd className="min-w-0 flex-1 basis-48 break-words">
-                                {discs.map((row, i) => (
-                                    <span key={row.id}>
-                                        {i > 0 && ', '}
-                                        <Link
-                                            to="/history/$jobId"
-                                            params={{ jobId: row.id }}
-                                            className="rounded underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
-                                        >
-                                            {historyTitle(row)}
-                                            {row.content_type === 'tv' && row.detected_season != null ? ` S${row.detected_season}` : ''}
-                                        </Link>
-                                    </span>
-                                ))}
-                            </dd>
-                        </div>
+                        <li key={row.id} className="flex items-center gap-3 px-3 py-1.5">
+                            <Link
+                                to="/history/$jobId"
+                                params={{ jobId: row.id }}
+                                className="min-w-0 flex-1 truncate rounded underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                            >
+                                {historyTitle(row)}
+                                {row.content_type === 'tv' && row.detected_season != null ? ` S${row.detected_season}` : ''}
+                            </Link>
+                            <span className="hidden shrink-0 text-xs text-muted sm:inline">{when(row.completed_at)}</span>
+                            <span className={`shrink-0 rounded-sm border px-1.5 py-0.5 text-xs font-medium ${OUTCOME_TONES[outcome] ?? ''}`}>
+                                {OUTCOME_LABELS[outcome] ?? outcome}
+                            </span>
+                        </li>
                     );
                 })}
-            </dl>
+            </ul>
         </section>
     );
 }
