@@ -457,6 +457,29 @@ over is still held, and **Select** files it as usual; a wrong movie is fixed wit
 **Wrong title?**, and the check runs again for the new identity. No warning is given
 when the movie has no TMDB id or runtime, or the lookup fails.
 
+#### Movie dialogue check
+
+| Field | Description | Default |
+|-------|-------------|---------|
+| `movie_dialogue_check` | Before filing a movie, check its identity against the feature's dialogue and hold it for review when the dialogue clearly points to another movie | `false` |
+
+Movies are identified from the disc's label, which can be misleading: a
+`FANTASTIC_BEASTS` disc can match the documentary of the same name. With **Check a
+movie against its dialogue before filing it** on (Settings, under Naming & extras),
+Engram transcribes three 90-second clips of the feature, at about 30%, 50% and 70%
+through, with the same speech-to-text TV matching uses. It then compares them with a
+short list of TMDB movies (the chosen one, any same-name candidates and a search on the
+label): which characters' names are heard, what the AI thinks if an AI provider is set
+up, and whose runtime fits the feature.
+
+When the dialogue clearly points to a different movie, the disc is held in the Review
+Queue with a reason such as "The dialogue names Deckard, Tyrell and Rachael: this looks
+like Blade Runner (1982), not Blade Runner 2049 (2017)." Fix it with **Wrong title?**
+(the check runs again for the new identity) or file it anyway with **Select**. The
+identity is never changed automatically. Little dialogue, another language, weak
+evidence or any failure (FFmpeg, speech-to-text, TMDB, the AI) leaves the movie to be
+filed as usual. The check adds a minute or two per movie and needs a TMDB key.
+
 ### Import Watch Folder
 
 Engram can auto-ingest pre-ripped MKV files dropped into a watched folder. See the

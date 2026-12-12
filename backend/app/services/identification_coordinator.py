@@ -2126,6 +2126,9 @@ class IdentificationCoordinator:
             # So is an AI identity suggestion made for the previous identity. An
             # AI pick being applied re-records its outcome after this.
             job.ai_identity_json = None
+            # And the dialogue check of the previous identity; the next movie
+            # finalize checks the new one.
+            job.dialogue_check_json = None
 
             # Optionally re-run TMDB lookup with corrected title
             _old_tmdb_id = job.tmdb_id

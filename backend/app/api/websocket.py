@@ -105,6 +105,7 @@ class ConnectionManager:
         identity_prompt_json: str | None = None,
         runtime_warning: str | None = None,
         ai_identity_json: str | None = None,
+        dialogue_check_json: str | None = None,
     ) -> None:
         """Broadcast a job status update.
 
@@ -165,6 +166,9 @@ class ConnectionManager:
         # "" forwarded deliberately: clears a stale AI identity suggestion.
         if ai_identity_json is not None:
             data["ai_identity_json"] = ai_identity_json
+        # "" forwarded deliberately: clears a dialogue check made for an old identity.
+        if dialogue_check_json is not None:
+            data["dialogue_check_json"] = dialogue_check_json
         await self.broadcast(data)
 
     async def broadcast_drive_event(

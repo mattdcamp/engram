@@ -6,6 +6,16 @@ All notable changes to Engram will be documented in this file.
 
 ### Added
 
+- Check a movie against its dialogue before filing it, a new setting (off by default,
+  under Naming & extras). Before a movie is filed, three 90-second clips of the feature
+  (at about 30%, 50% and 70%) are transcribed with the speech-to-text used for TV
+  matching, and compared with the chosen movie and similar ones on TMDB: the character
+  names heard, the AI's opinion when an AI provider is set up, and runtime. When the
+  dialogue clearly points to a different real movie, the disc is held for review with a
+  reason such as "The dialogue names Newt, Kowalski and Queenie: this looks like
+  Fantastic Beasts and Where to Find Them (2016), not Fantastic Beasts: A Natural History
+  (2022)." The identity is never changed automatically, and a failed or unsure check
+  files the movie as usual.
 - Ask the AI when identification is unsure, a new setting (off by default, under AI
   assistance). When a disc stops for its identity (a review, a **Confirm title** prompt,
   or a movie whose length doesn't match), the AI is given the volume label, the track

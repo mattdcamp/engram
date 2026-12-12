@@ -247,6 +247,12 @@ class DiscJob(SQLModel, table=True):
     # "tmdb_id", "name", "year", "season", "confidence", "reason",
     # "auto_accept_blocked"}. Cleared by a re-identify. None = never asked.
     ai_identity_json: str | None = None
+    # The movie dialogue check's result (movie_dialogue_check), JSON:
+    # {"verdict": "agrees"|"disagrees"|"unsure", "sentence", "current",
+    # "suggested" ({"tmdb_id", "name", "year"} or null), "candidates" (per-candidate
+    # evidence), "ai", "feature_seconds", "words", "excerpt", "checked_at"}. Set at
+    # the movie finalize, cleared by a re-identify. None = never checked.
+    dialogue_check_json: str | None = None
     # Which episode numbering this job's matched_episode codes, references and
     # filenames use (TheTVDB spec 2026-10-08). "tmdb" is the canonical default;
     # "tvdb" means TheTVDB official order. server_default so rows that predate

@@ -62,6 +62,7 @@ class ConfigUpdate(BaseModel):
     extras_policy: str | None = None
     always_review: bool | None = None
     warn_movie_runtime_mismatch: bool | None = None
+    movie_dialogue_check: bool | None = None
     skip_duplicate_titles: bool | None = None
     skip_alternate_versions: bool | None = None
     stop_track_enabled: bool | None = None
