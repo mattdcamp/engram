@@ -253,7 +253,7 @@ function ReviewQueue() {
     const identityGated = !!job && isIdentityUnresolved(job, titles, { tmdbConfigured: tmdbConfigured ?? true });
     const identityGatedRef = useRef(identityGated);
     identityGatedRef.current = identityGated;
-    const refreshJobRef = useRef<() => Promise<void>>(async () => {});
+    const refreshJobRef = useRef<(options?: { preserveEdits?: boolean }) => Promise<void>>(async () => {});
 
     // Bulk multiselect — ids checked for bulk actions (independent of the
     // single inspected title). `lastBulkClickRef` anchors shift-click ranges.
@@ -350,7 +350,17 @@ function ReviewQueue() {
     // Merge title_update messages for THIS job into `titles` — state/match fields
     // only, never the user's in-progress episode selections.
     const wsUrl = `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`;
-    const { addMessageListener } = useWebSocket(wsUrl);
+    // The first open is covered by the mount fetch. Any later open is a
+    // reconnect (a phone waking, a proxy dropping the socket): updates sent
+    // while it was down are gone, so reload the job and titles, keeping the
+    // choices the user has already made on this page.
+    const wsHasOpenedRef = useRef(false);
+    const { addMessageListener } = useWebSocket(wsUrl, {
+        onOpen: () => {
+            if (wsHasOpenedRef.current) void refreshJobRef.current({ preserveEdits: true });
+            wsHasOpenedRef.current = true;
+        },
+    });
 
     useEffect(() => {
         const numericJobId = jobId ? parseInt(jobId) : null;
