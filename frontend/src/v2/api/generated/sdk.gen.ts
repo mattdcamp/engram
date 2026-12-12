@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetJobApiJobsJobIdGetData, GetJobApiJobsJobIdGetErrors, GetJobApiJobsJobIdGetResponses, GetJobPosterApiJobsJobIdPosterGetData, GetJobPosterApiJobsJobIdPosterGetErrors, GetJobPosterApiJobsJobIdPosterGetResponses, GetJobTitlesApiJobsJobIdTitlesGetData, GetJobTitlesApiJobsJobIdTitlesGetErrors, GetJobTitlesApiJobsJobIdTitlesGetResponses, GetReviewPlanApiJobsJobIdReviewPlanGetData, GetReviewPlanApiJobsJobIdReviewPlanGetErrors, GetReviewPlanApiJobsJobIdReviewPlanGetResponses, GetSeasonRosterApiJobsJobIdSeasonRosterGetData, GetSeasonRosterApiJobsJobIdSeasonRosterGetErrors, GetSeasonRosterApiJobsJobIdSeasonRosterGetResponses, ListJobsApiJobsGetData, ListJobsApiJobsGetResponses, StartJobApiJobsJobIdStartPostData, StartJobApiJobsJobIdStartPostErrors, StartJobApiJobsJobIdStartPostResponses, SubmitReviewApiJobsJobIdReviewPostData, SubmitReviewApiJobsJobIdReviewPostErrors, SubmitReviewApiJobsJobIdReviewPostResponses, SubmitReviewBatchApiJobsJobIdReviewBatchPostData, SubmitReviewBatchApiJobsJobIdReviewBatchPostErrors, SubmitReviewBatchApiJobsJobIdReviewBatchPostResponses } from './types.gen';
+import type { AdvanceJobApiJobsJobIdAdvancePostData, AdvanceJobApiJobsJobIdAdvancePostErrors, AdvanceJobApiJobsJobIdAdvancePostResponses, AmendTitleApiJobsJobIdTitlesTitleIdAmendPostData, AmendTitleApiJobsJobIdTitlesTitleIdAmendPostErrors, AmendTitleApiJobsJobIdTitlesTitleIdAmendPostResponses, ApplySettingsImportApiConfigImportApplyPostData, ApplySettingsImportApiConfigImportApplyPostResponses, ArmManualIdentityApiManualArmPostData, ArmManualIdentityApiManualArmPostErrors, ArmManualIdentityApiManualArmPostResponses, AssignReleaseGroupApiContributionsJobIdReleaseGroupPutData, AssignReleaseGroupApiContributionsJobIdReleaseGroupPutErrors, AssignReleaseGroupApiContributionsJobIdReleaseGroupPutResponses, BootstrapAcceptApiFingerprintBootstrapAcceptPostData, BootstrapAcceptApiFingerprintBootstrapAcceptPostErrors, BootstrapAcceptApiFingerprintBootstrapAcceptPostResponses, BootstrapScanApiFingerprintBootstrapScanPostData, BootstrapScanApiFingerprintBootstrapScanPostErrors, BootstrapScanApiFingerprintBootstrapScanPostResponses, CancelJobApiJobsJobIdCancelPostData, CancelJobApiJobsJobIdCancelPostErrors, CancelJobApiJobsJobIdCancelPostResponses, CleanupJobStagingApiStagingJobJobIdDeleteData, CleanupJobStagingApiStagingJobJobIdDeleteErrors, CleanupJobStagingApiStagingJobJobIdDeleteResponses, CleanupOrphanedStagingApiStagingOrphanedDeleteData, CleanupOrphanedStagingApiStagingOrphanedDeleteResponses, ClearCompletedJobsApiJobsCompletedDeleteData, ClearCompletedJobsApiJobsCompletedDeleteResponses, CommitManualSubtitlesApiJobsJobIdSubtitlesCommitPostData, CommitManualSubtitlesApiJobsJobIdSubtitlesCommitPostErrors, CommitManualSubtitlesApiJobsJobIdSubtitlesCommitPostResponses, ContributionStatsApiContributionsStatsGetData, ContributionStatsApiContributionsStatsGetResponses, CreateReleaseGroupApiContributionsReleaseGroupPostData, CreateReleaseGroupApiContributionsReleaseGroupPostErrors, CreateReleaseGroupApiContributionsReleaseGroupPostResponses, DebugDrainUploaderApiDebugUploaderDrainPostData, DebugDrainUploaderApiDebugUploaderDrainPostResponses, DebugSeedFingerprintApiDebugFingerprintSeedPostData, DebugSeedFingerprintApiDebugFingerprintSeedPostResponses, DeleteJobApiJobsJobIdDeleteData, DeleteJobApiJobsJobIdDeleteErrors, DeleteJobApiJobsJobIdDeleteResponses, DetectToolsApiDetectToolsGetData, DetectToolsApiDetectToolsGetResponses, DisableGpuAccelerationApiAsrGpuDisablePostData, DisableGpuAccelerationApiAsrGpuDisablePostResponses, DisarmManualIdentityApiManualDisarmPostData, DisarmManualIdentityApiManualDisarmPostErrors, DisarmManualIdentityApiManualDisarmPostResponses, DismissTvdbSuggestionApiShowsTmdbIdTvdbSuggestionDismissPostData, DismissTvdbSuggestionApiShowsTmdbIdTvdbSuggestionDismissPostErrors, DismissTvdbSuggestionApiShowsTmdbIdTvdbSuggestionDismissPostResponses, DownloadBugReportBundleApiDiagnosticsReportJobIdBundleGetData, DownloadBugReportBundleApiDiagnosticsReportJobIdBundleGetErrors, DownloadBugReportBundleApiDiagnosticsReportJobIdBundleGetResponses, EjectJobDiscApiJobsJobIdEjectPostData, EjectJobDiscApiJobsJobIdEjectPostErrors, EjectJobDiscApiJobsJobIdEjectPostResponses, EnableGpuAccelerationApiAsrGpuEnablePostData, EnableGpuAccelerationApiAsrGpuEnablePostResponses, EnhanceContributionApiContributionsJobIdEnhancePostData, EnhanceContributionApiContributionsJobIdEnhancePostErrors, EnhanceContributionApiContributionsJobIdEnhancePostResponses, ExportContributionApiContributionsJobIdExportPostData, ExportContributionApiContributionsJobIdExportPostErrors, ExportContributionApiContributionsJobIdExportPostResponses, ExportSettingsApiConfigExportGetData, ExportSettingsApiConfigExportGetErrors, ExportSettingsApiConfigExportGetResponses, FetchCoverApiContributionsJobIdFetchCoverPostData, FetchCoverApiContributionsJobIdFetchCoverPostErrors, FetchCoverApiContributionsJobIdFetchCoverPostResponses, FileMovieAsExtrasApiJobsJobIdReviewFileAsExtrasPostData, FileMovieAsExtrasApiJobsJobIdReviewFileAsExtrasPostErrors, FileMovieAsExtrasApiJobsJobIdReviewFileAsExtrasPostResponses, FlagDiscdbApiJobsJobIdFlagDiscdbPostData, FlagDiscdbApiJobsJobIdFlagDiscdbPostErrors, FlagDiscdbApiJobsJobIdFlagDiscdbPostResponses, ForgetFingerprintContributionApiFingerprintContributionsContribIdDeleteData, ForgetFingerprintContributionApiFingerprintContributionsContribIdDeleteErrors, ForgetFingerprintContributionApiFingerprintContributionsContribIdDeleteResponses, ForgetFingerprintOnServerApiFingerprintForgetPostData, ForgetFingerprintOnServerApiFingerprintForgetPostResponses, GenerateBugReportApiDiagnosticsReportGetData, GenerateBugReportApiDiagnosticsReportGetErrors, GenerateBugReportApiDiagnosticsReportGetResponses, GetAsrStatusApiAsrStatusGetData, GetAsrStatusApiAsrStatusGetResponses, GetConfigApiConfigGetData, GetConfigApiConfigGetResponses, GetJobApiJobsJobIdGetData, GetJobApiJobsJobIdGetErrors, GetJobApiJobsJobIdGetResponses, GetJobDetailApiJobsJobIdDetailGetData, GetJobDetailApiJobsJobIdDetailGetErrors, GetJobDetailApiJobsJobIdDetailGetResponses, GetJobHistoryApiJobsHistoryGetData, GetJobHistoryApiJobsHistoryGetErrors, GetJobHistoryApiJobsHistoryGetResponses, GetJobPosterApiJobsJobIdPosterGetData, GetJobPosterApiJobsJobIdPosterGetErrors, GetJobPosterApiJobsJobIdPosterGetResponses, GetJobRecoveryApiJobsJobIdRecoveryGetData, GetJobRecoveryApiJobsJobIdRecoveryGetErrors, GetJobRecoveryApiJobsJobIdRecoveryGetResponses, GetJobStatsApiJobsStatsGetData, GetJobStatsApiJobsStatsGetErrors, GetJobStatsApiJobsStatsGetResponses, GetJobTitlesApiJobsJobIdTitlesGetData, GetJobTitlesApiJobsJobIdTitlesGetErrors, GetJobTitlesApiJobsJobIdTitlesGetResponses, GetNetworkInfoApiNetworkInfoGetData, GetNetworkInfoApiNetworkInfoGetResponses, GetOrphanedStagingApiStagingOrphanedGetData, GetOrphanedStagingApiStagingOrphanedGetResponses, GetParkedDiscsApiParkedDiscsGetData, GetParkedDiscsApiParkedDiscsGetResponses, GetRecentLogsApiDiagnosticsLogsGetData, GetRecentLogsApiDiagnosticsLogsGetErrors, GetRecentLogsApiDiagnosticsLogsGetResponses, GetReviewPlanApiJobsJobIdReviewPlanGetData, GetReviewPlanApiJobsJobIdReviewPlanGetErrors, GetReviewPlanApiJobsJobIdReviewPlanGetResponses, GetSeasonRosterApiJobsJobIdSeasonRosterGetData, GetSeasonRosterApiJobsJobIdSeasonRosterGetErrors, GetSeasonRosterApiJobsJobIdSeasonRosterGetResponses, GetShowOrderingApiShowsTmdbIdOrderingGetData, GetShowOrderingApiShowsTmdbIdOrderingGetErrors, GetShowOrderingApiShowsTmdbIdOrderingGetResponses, GetStagingSizeApiStagingSizeGetData, GetStagingSizeApiStagingSizeGetResponses, GetUpdateStatusApiUpdatesStatusGetData, GetUpdateStatusApiUpdatesStatusGetResponses, HealthCheckHealthGetData, HealthCheckHealthGetResponses, ImportBrowseApiImportBrowseGetData, ImportBrowseApiImportBrowseGetErrors, ImportBrowseApiImportBrowseGetResponses, ImportFromStagingApiStagingImportPostData, ImportFromStagingApiStagingImportPostErrors, ImportFromStagingApiStagingImportPostResponses, ImportPreviewApiImportPreviewPostData, ImportPreviewApiImportPreviewPostErrors, ImportPreviewApiImportPreviewPostResponses, ImportStartApiImportStartPostData, ImportStartApiImportStartPostErrors, ImportStartApiImportStartPostResponses, ListArmedDrivesApiManualArmedGetData, ListArmedDrivesApiManualArmedGetResponses, ListContributionsApiContributionsGetData, ListContributionsApiContributionsGetResponses, ListDrivesApiDrivesGetData, ListDrivesApiDrivesGetResponses, ListFingerprintContributionsApiFingerprintContributionsGetData, ListFingerprintContributionsApiFingerprintContributionsGetErrors, ListFingerprintContributionsApiFingerprintContributionsGetResponses, ListJobsApiJobsGetData, ListJobsApiJobsGetResponses, ListLocalModelsApiAiLocalModelsGetData, ListLocalModelsApiAiLocalModelsGetErrors, ListLocalModelsApiAiLocalModelsGetResponses, LlmMatchStatusApiJobsJobIdTitlesTitleIdLlmMatchGetData, LlmMatchStatusApiJobsJobIdTitlesTitleIdLlmMatchGetErrors, LlmMatchStatusApiJobsJobIdTitlesTitleIdLlmMatchGetResponses, LlmMatchTitleApiJobsJobIdTitlesTitleIdLlmMatchPostData, LlmMatchTitleApiJobsJobIdTitlesTitleIdLlmMatchPostErrors, LlmMatchTitleApiJobsJobIdTitlesTitleIdLlmMatchPostResponses, OpenJobStagingApiJobsJobIdOpenStagingPostData, OpenJobStagingApiJobsJobIdOpenStagingPostErrors, OpenJobStagingApiJobsJobIdOpenStagingPostResponses, PreviewManualSubtitlesApiJobsJobIdSubtitlesPreviewPostData, PreviewManualSubtitlesApiJobsJobIdSubtitlesPreviewPostErrors, PreviewManualSubtitlesApiJobsJobIdSubtitlesPreviewPostResponses, PreviewSettingsImportApiConfigImportPreviewPostData, PreviewSettingsImportApiConfigImportPreviewPostResponses, ProcessMatchedTitlesApiJobsJobIdProcessMatchedPostData, ProcessMatchedTitlesApiJobsJobIdProcessMatchedPostErrors, ProcessMatchedTitlesApiJobsJobIdProcessMatchedPostResponses, ReassignEpisodeApiJobsJobIdTitlesTitleIdReassignPostData, ReassignEpisodeApiJobsJobIdTitlesTitleIdReassignPostErrors, ReassignEpisodeApiJobsJobIdTitlesTitleIdReassignPostResponses, ReIdentifyJobApiJobsJobIdReIdentifyPostData, ReIdentifyJobApiJobsJobIdReIdentifyPostErrors, ReIdentifyJobApiJobsJobIdReIdentifyPostResponses, RematchConflictApiJobsJobIdRematchConflictPostData, RematchConflictApiJobsJobIdRematchConflictPostErrors, RematchConflictApiJobsJobIdRematchConflictPostResponses, RematchJobApiJobsJobIdRematchPostData, RematchJobApiJobsJobIdRematchPostErrors, RematchJobApiJobsJobIdRematchPostResponses, RematchTitleApiJobsJobIdTitlesTitleIdRematchPostData, RematchTitleApiJobsJobIdTitlesTitleIdRematchPostErrors, RematchTitleApiJobsJobIdTitlesTitleIdRematchPostResponses, RemoveTvdbApiKeyApiConfigTvdbApiKeyDeleteData, RemoveTvdbApiKeyApiConfigTvdbApiKeyDeleteResponses, ReripTitleApiJobsJobIdTitlesTitleIdReripPostData, ReripTitleApiJobsJobIdTitlesTitleIdReripPostErrors, ReripTitleApiJobsJobIdTitlesTitleIdReripPostResponses, ResetAllJobsApiSimulateResetAllJobsDeleteData, ResetAllJobsApiSimulateResetAllJobsDeleteResponses, RestartBackendApiRestartPostData, RestartBackendApiRestartPostResponses, RestartForUpdateApiUpdatesRestartPostData, RestartForUpdateApiUpdatesRestartPostResponses, RestartStatusApiRestartStatusGetData, RestartStatusApiRestartStatusGetResponses, RetryJobFromStagingApiJobsJobIdRetryFromStagingPostData, RetryJobFromStagingApiJobsJobIdRetryFromStagingPostErrors, RetryJobFromStagingApiJobsJobIdRetryFromStagingPostResponses, RetrySubtitleDownloadApiJobsJobIdRetrySubtitlesPostData, RetrySubtitleDownloadApiJobsJobIdRetrySubtitlesPostErrors, RetrySubtitleDownloadApiJobsJobIdRetrySubtitlesPostResponses, RootGetData, RootGetResponses, RotateContributionPseudonymApiFingerprintContributionsRotatePseudonymPostData, RotateContributionPseudonymApiFingerprintContributionsRotatePseudonymPostResponses, SetDiscEpisodesApiJobsJobIdDiscEpisodesPutData, SetDiscEpisodesApiJobsJobIdDiscEpisodesPutErrors, SetDiscEpisodesApiJobsJobIdDiscEpisodesPutResponses, SetJobEpisodeNamespaceApiJobsJobIdEpisodeNamespacePostData, SetJobEpisodeNamespaceApiJobsJobIdEpisodeNamespacePostErrors, SetJobEpisodeNamespaceApiJobsJobIdEpisodeNamespacePostResponses, SetJobNameApiJobsJobIdSetNamePostData, SetJobNameApiJobsJobIdSetNamePostErrors, SetJobNameApiJobsJobIdSetNamePostResponses, SetShowOrderingApiShowsTmdbIdOrderingPutData, SetShowOrderingApiShowsTmdbIdOrderingPutErrors, SetShowOrderingApiShowsTmdbIdOrderingPutResponses, SimulateAdvanceJobApiSimulateAdvanceJobJobIdPostData, SimulateAdvanceJobApiSimulateAdvanceJobJobIdPostErrors, SimulateAdvanceJobApiSimulateAdvanceJobJobIdPostResponses, SimulateFailJobApiSimulateFailJobJobIdPostData, SimulateFailJobApiSimulateFailJobJobIdPostErrors, SimulateFailJobApiSimulateFailJobJobIdPostResponses, SimulateInsertDiscApiSimulateInsertDiscPostData, SimulateInsertDiscApiSimulateInsertDiscPostErrors, SimulateInsertDiscApiSimulateInsertDiscPostResponses, SimulateInsertDiscFromStagingApiSimulateInsertDiscFromStagingPostData, SimulateInsertDiscFromStagingApiSimulateInsertDiscFromStagingPostErrors, SimulateInsertDiscFromStagingApiSimulateInsertDiscFromStagingPostResponses, SimulateRemoveDiscApiSimulateRemoveDiscPostData, SimulateRemoveDiscApiSimulateRemoveDiscPostErrors, SimulateRemoveDiscApiSimulateRemoveDiscPostResponses, SimulateSeedIncompleteRipApiSimulateSeedIncompleteRipPostData, SimulateSeedIncompleteRipApiSimulateSeedIncompleteRipPostErrors, SimulateSeedIncompleteRipApiSimulateSeedIncompleteRipPostResponses, SimulateStepJobApiSimulateStepJobJobIdPostData, SimulateStepJobApiSimulateStepJobJobIdPostErrors, SimulateStepJobApiSimulateStepJobJobIdPostResponses, SkipContributionApiContributionsJobIdSkipPostData, SkipContributionApiContributionsJobIdSkipPostErrors, SkipContributionApiContributionsJobIdSkipPostResponses, SkipRipTitleApiJobsJobIdTitlesTitleIdSkipRipPostData, SkipRipTitleApiJobsJobIdTitlesTitleIdSkipRipPostErrors, SkipRipTitleApiJobsJobIdTitlesTitleIdSkipRipPostResponses, SkipTitleApiJobsJobIdTitlesTitleIdSkipPostData, SkipTitleApiJobsJobIdTitlesTitleIdSkipPostErrors, SkipTitleApiJobsJobIdTitlesTitleIdSkipPostResponses, SkipUpdateVersionApiUpdatesSkipPostData, SkipUpdateVersionApiUpdatesSkipPostErrors, SkipUpdateVersionApiUpdatesSkipPostResponses, StartJobApiJobsJobIdStartPostData, StartJobApiJobsJobIdStartPostErrors, StartJobApiJobsJobIdStartPostResponses, StopRipTitleApiJobsJobIdTitlesTitleIdStopRipPostData, StopRipTitleApiJobsJobIdTitlesTitleIdStopRipPostErrors, StopRipTitleApiJobsJobIdTitlesTitleIdStopRipPostResponses, StreamTitleMediaApiJobsJobIdTitlesTitleIdMediaGetData, StreamTitleMediaApiJobsJobIdTitlesTitleIdMediaGetErrors, StreamTitleMediaApiJobsJobIdTitlesTitleIdMediaGetResponses, SubmitContributionApiContributionsJobIdSubmitPostData, SubmitContributionApiContributionsJobIdSubmitPostErrors, SubmitContributionApiContributionsJobIdSubmitPostResponses, SubmitReleaseGroupEndpointApiContributionsReleaseGroupReleaseGroupIdSubmitPostData, SubmitReleaseGroupEndpointApiContributionsReleaseGroupReleaseGroupIdSubmitPostErrors, SubmitReleaseGroupEndpointApiContributionsReleaseGroupReleaseGroupIdSubmitPostResponses, SubmitReviewApiJobsJobIdReviewPostData, SubmitReviewApiJobsJobIdReviewPostErrors, SubmitReviewApiJobsJobIdReviewPostResponses, SubmitReviewBatchApiJobsJobIdReviewBatchPostData, SubmitReviewBatchApiJobsJobIdReviewBatchPostErrors, SubmitReviewBatchApiJobsJobIdReviewBatchPostResponses, TestDiscordWebhookApiValidateDiscordWebhookPostData, TestDiscordWebhookApiValidateDiscordWebhookPostResponses, TestMatchApiTestMatchPostData, TestMatchApiTestMatchPostErrors, TestMatchApiTestMatchPostResponses, TestSubtitlesApiTestSubtitlesPostData, TestSubtitlesApiTestSubtitlesPostErrors, TestSubtitlesApiTestSubtitlesPostResponses, TestTranscribeApiTestTranscribePostData, TestTranscribeApiTestTranscribePostErrors, TestTranscribeApiTestTranscribePostResponses, TitlePlaylistApiJobsJobIdTitlesTitleIdPlaylistM3uGetData, TitlePlaylistApiJobsJobIdTitlesTitleIdPlaylistM3uGetErrors, TitlePlaylistApiJobsJobIdTitlesTitleIdPlaylistM3uGetResponses, TmdbSearchApiTmdbSearchGetData, TmdbSearchApiTmdbSearchGetErrors, TmdbSearchApiTmdbSearchGetResponses, TmdbShowSeasonsApiTmdbTvTmdbIdSeasonsGetData, TmdbShowSeasonsApiTmdbTvTmdbIdSeasonsGetErrors, TmdbShowSeasonsApiTmdbTvTmdbIdSeasonsGetResponses, TriggerRealScanApiSimulateTriggerRealScanPostData, TriggerRealScanApiSimulateTriggerRealScanPostErrors, TriggerRealScanApiSimulateTriggerRealScanPostResponses, UnskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPostData, UnskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPostErrors, UnskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPostResponses, UpcLookupApiContributionsJobIdUpcLookupPostData, UpcLookupApiContributionsJobIdUpcLookupPostErrors, UpcLookupApiContributionsJobIdUpcLookupPostResponses, UpdateConfigApiConfigPutData, UpdateConfigApiConfigPutErrors, UpdateConfigApiConfigPutResponses, ValidateAiApiValidateAiPostData, ValidateAiApiValidateAiPostErrors, ValidateAiApiValidateAiPostResponses, ValidateDiscordTemplateEndpointApiValidateDiscordTemplatePostData, ValidateDiscordTemplateEndpointApiValidateDiscordTemplatePostErrors, ValidateDiscordTemplateEndpointApiValidateDiscordTemplatePostResponses, ValidateFfmpegApiValidateFfmpegPostData, ValidateFfmpegApiValidateFfmpegPostErrors, ValidateFfmpegApiValidateFfmpegPostResponses, ValidateFpcalcApiValidateFpcalcPostData, ValidateFpcalcApiValidateFpcalcPostErrors, ValidateFpcalcApiValidateFpcalcPostResponses, ValidateMakemkvApiValidateMakemkvPostData, ValidateMakemkvApiValidateMakemkvPostErrors, ValidateMakemkvApiValidateMakemkvPostResponses, ValidateOpensubtitlesApiValidateOpensubtitlesPostData, ValidateOpensubtitlesApiValidateOpensubtitlesPostErrors, ValidateOpensubtitlesApiValidateOpensubtitlesPostResponses, ValidatePathApiValidatePathPostData, ValidatePathApiValidatePathPostErrors, ValidatePathApiValidatePathPostResponses, ValidateTmdbApiValidateTmdbPostData, ValidateTmdbApiValidateTmdbPostErrors, ValidateTmdbApiValidateTmdbPostResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -19,6 +19,470 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
 };
 
 /**
+ * Root
+ *
+ * Root endpoint - API status (dev mode only, no bundled frontend).
+ */
+export const rootGet = <ThrowOnError extends boolean = false>(options?: Options<RootGetData, ThrowOnError>): RequestResult<RootGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<RootGetResponses, unknown, ThrowOnError>({ url: '/', ...options });
+
+/**
+ * List Local Models
+ *
+ * List the models a local AI server currently offers.
+ *
+ * Both Ollama and LM Studio expose the OpenAI-compatible ``GET /v1/models``,
+ * so one implementation serves both, shared with ``validate_ai``'s pre-flight
+ * check via ``_fetch_local_model_ids``. Gated to the host (or an opted-in LAN)
+ * for the same reason as validate_ai: it triggers an outbound request the
+ * caller can provoke without owning the destination.
+ *
+ * Doubles as a reachability check, which is why the wizard does not need a
+ * separate Test button for the local case.
+ */
+export const listLocalModelsApiAiLocalModelsGet = <ThrowOnError extends boolean = false>(options: Options<ListLocalModelsApiAiLocalModelsGetData, ThrowOnError>): RequestResult<ListLocalModelsApiAiLocalModelsGetResponses, ListLocalModelsApiAiLocalModelsGetErrors, ThrowOnError> => (options.client ?? client).get<ListLocalModelsApiAiLocalModelsGetResponses, ListLocalModelsApiAiLocalModelsGetErrors, ThrowOnError>({ url: '/api/ai/local-models', ...options });
+
+/**
+ * Get Asr Status
+ *
+ * Resolved ASR backend for the dashboard badge + GPU-acceleration settings (no secrets).
+ *
+ * ``device`` is the *effective* device (what the model actually loads on), so the badge
+ * can't claim CUDA while silently running on CPU. The ``gpu_*`` fields drive the opt-in
+ * download toggle in settings.
+ */
+export const getAsrStatusApiAsrStatusGet = <ThrowOnError extends boolean = false>(options?: Options<GetAsrStatusApiAsrStatusGetData, ThrowOnError>): RequestResult<GetAsrStatusApiAsrStatusGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetAsrStatusApiAsrStatusGetResponses, unknown, ThrowOnError>({ url: '/api/asr-status', ...options });
+
+/**
+ * Disable Gpu Acceleration
+ *
+ * Disable GPU ASR (revert to CPU on the next restart). The cached libraries are kept.
+ */
+export const disableGpuAccelerationApiAsrGpuDisablePost = <ThrowOnError extends boolean = false>(options?: Options<DisableGpuAccelerationApiAsrGpuDisablePostData, ThrowOnError>): RequestResult<DisableGpuAccelerationApiAsrGpuDisablePostResponses, unknown, ThrowOnError> => (options?.client ?? client).post<DisableGpuAccelerationApiAsrGpuDisablePostResponses, unknown, ThrowOnError>({ url: '/api/asr/gpu/disable', ...options });
+
+/**
+ * Enable Gpu Acceleration
+ *
+ * Enable GPU ASR: download the CUDA runtime if needed, then arm it for the next restart.
+ *
+ * Rejected when the platform/hardware can't use CUDA. The ~1.2 GB cuDNN/cuBLAS download
+ * runs in the background (progress via /api/asr-status + the ``gpu_status`` WS message);
+ * activation takes effect on the next backend restart (registration must precede the first
+ * model load, especially on Linux).
+ */
+export const enableGpuAccelerationApiAsrGpuEnablePost = <ThrowOnError extends boolean = false>(options?: Options<EnableGpuAccelerationApiAsrGpuEnablePostData, ThrowOnError>): RequestResult<EnableGpuAccelerationApiAsrGpuEnablePostResponses, unknown, ThrowOnError> => (options?.client ?? client).post<EnableGpuAccelerationApiAsrGpuEnablePostResponses, unknown, ThrowOnError>({ url: '/api/asr/gpu/enable', ...options });
+
+/**
+ * Get Config
+ *
+ * Get current configuration from database.
+ *
+ * Sensitive fields (API keys) are redacted for security.
+ */
+export const getConfigApiConfigGet = <ThrowOnError extends boolean = false>(options?: Options<GetConfigApiConfigGetData, ThrowOnError>): RequestResult<GetConfigApiConfigGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetConfigApiConfigGetResponses, unknown, ThrowOnError>({ url: '/api/config', ...options });
+
+/**
+ * Update Config
+ *
+ * Update configuration and persist to database.
+ */
+export const updateConfigApiConfigPut = <ThrowOnError extends boolean = false>(options: Options<UpdateConfigApiConfigPutData, ThrowOnError>): RequestResult<UpdateConfigApiConfigPutResponses, UpdateConfigApiConfigPutErrors, ThrowOnError> => (options.client ?? client).put<UpdateConfigApiConfigPutResponses, UpdateConfigApiConfigPutErrors, ThrowOnError>({
+    url: '/api/config',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Export Settings
+ *
+ * Download the configuration as a settings file (#731).
+ *
+ * Keys and passwords are left out unless ``include_secrets`` is set. The flag
+ * is the only thing in the URL; secret values travel in the body alone.
+ */
+export const exportSettingsApiConfigExportGet = <ThrowOnError extends boolean = false>(options?: Options<ExportSettingsApiConfigExportGetData, ThrowOnError>): RequestResult<ExportSettingsApiConfigExportGetResponses, ExportSettingsApiConfigExportGetErrors, ThrowOnError> => (options?.client ?? client).get<ExportSettingsApiConfigExportGetResponses, ExportSettingsApiConfigExportGetErrors, ThrowOnError>({ url: '/api/config/export', ...options });
+
+/**
+ * Apply Settings Import
+ *
+ * Apply the chosen keys of a settings file: ``{"file": {...}, "keys": [...]}``.
+ *
+ * Stateless: the client re-sends the file it previewed, and every selected key
+ * is validated again. Any bad key refuses the whole request and writes nothing.
+ */
+export const applySettingsImportApiConfigImportApplyPost = <ThrowOnError extends boolean = false>(options?: Options<ApplySettingsImportApiConfigImportApplyPostData, ThrowOnError>): RequestResult<ApplySettingsImportApiConfigImportApplyPostResponses, unknown, ThrowOnError> => (options?.client ?? client).post<ApplySettingsImportApiConfigImportApplyPostResponses, unknown, ThrowOnError>({ url: '/api/config/import/apply', ...options });
+
+/**
+ * Preview Settings Import
+ *
+ * Show what importing a settings file would change, field by field. Writes nothing.
+ */
+export const previewSettingsImportApiConfigImportPreviewPost = <ThrowOnError extends boolean = false>(options?: Options<PreviewSettingsImportApiConfigImportPreviewPostData, ThrowOnError>): RequestResult<PreviewSettingsImportApiConfigImportPreviewPostResponses, unknown, ThrowOnError> => (options?.client ?? client).post<PreviewSettingsImportApiConfigImportPreviewPostResponses, unknown, ThrowOnError>({ url: '/api/config/import/preview', ...options });
+
+/**
+ * Remove Tvdb Api Key
+ *
+ * Remove the saved TheTVDB key override and fall back to the built-in key.
+ *
+ * PUT /config cannot do this: a blank secret there means "keep the saved one"
+ * (#959). Returns whether a key is still configured (the built-in one).
+ */
+export const removeTvdbApiKeyApiConfigTvdbApiKeyDelete = <ThrowOnError extends boolean = false>(options?: Options<RemoveTvdbApiKeyApiConfigTvdbApiKeyDeleteData, ThrowOnError>): RequestResult<RemoveTvdbApiKeyApiConfigTvdbApiKeyDeleteResponses, unknown, ThrowOnError> => (options?.client ?? client).delete<RemoveTvdbApiKeyApiConfigTvdbApiKeyDeleteResponses, unknown, ThrowOnError>({ url: '/api/config/tvdb-api-key', ...options });
+
+/**
+ * List Contributions
+ *
+ * List completed jobs with their export status.
+ */
+export const listContributionsApiContributionsGet = <ThrowOnError extends boolean = false>(options?: Options<ListContributionsApiContributionsGetData, ThrowOnError>): RequestResult<ListContributionsApiContributionsGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListContributionsApiContributionsGetResponses, unknown, ThrowOnError>({ url: '/api/contributions', ...options });
+
+/**
+ * Create Release Group
+ *
+ * Create a release group linking multiple disc jobs.
+ */
+export const createReleaseGroupApiContributionsReleaseGroupPost = <ThrowOnError extends boolean = false>(options: Options<CreateReleaseGroupApiContributionsReleaseGroupPostData, ThrowOnError>): RequestResult<CreateReleaseGroupApiContributionsReleaseGroupPostResponses, CreateReleaseGroupApiContributionsReleaseGroupPostErrors, ThrowOnError> => (options.client ?? client).post<CreateReleaseGroupApiContributionsReleaseGroupPostResponses, CreateReleaseGroupApiContributionsReleaseGroupPostErrors, ThrowOnError>({
+    url: '/api/contributions/release-group',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Submit Release Group Endpoint
+ *
+ * Batch-submit all completed jobs in a release group to TheDiscDB.
+ */
+export const submitReleaseGroupEndpointApiContributionsReleaseGroupReleaseGroupIdSubmitPost = <ThrowOnError extends boolean = false>(options: Options<SubmitReleaseGroupEndpointApiContributionsReleaseGroupReleaseGroupIdSubmitPostData, ThrowOnError>): RequestResult<SubmitReleaseGroupEndpointApiContributionsReleaseGroupReleaseGroupIdSubmitPostResponses, SubmitReleaseGroupEndpointApiContributionsReleaseGroupReleaseGroupIdSubmitPostErrors, ThrowOnError> => (options.client ?? client).post<SubmitReleaseGroupEndpointApiContributionsReleaseGroupReleaseGroupIdSubmitPostResponses, SubmitReleaseGroupEndpointApiContributionsReleaseGroupReleaseGroupIdSubmitPostErrors, ThrowOnError>({ url: '/api/contributions/release-group/{release_group_id}/submit', ...options });
+
+/**
+ * Contribution Stats
+ *
+ * Get contribution counts for nav badge.
+ */
+export const contributionStatsApiContributionsStatsGet = <ThrowOnError extends boolean = false>(options?: Options<ContributionStatsApiContributionsStatsGetData, ThrowOnError>): RequestResult<ContributionStatsApiContributionsStatsGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ContributionStatsApiContributionsStatsGetResponses, unknown, ThrowOnError>({ url: '/api/contributions/stats', ...options });
+
+/**
+ * Enhance Contribution
+ *
+ * Add tier-3 data (UPC) and re-export.
+ */
+export const enhanceContributionApiContributionsJobIdEnhancePost = <ThrowOnError extends boolean = false>(options: Options<EnhanceContributionApiContributionsJobIdEnhancePostData, ThrowOnError>): RequestResult<EnhanceContributionApiContributionsJobIdEnhancePostResponses, EnhanceContributionApiContributionsJobIdEnhancePostErrors, ThrowOnError> => (options.client ?? client).post<EnhanceContributionApiContributionsJobIdEnhancePostResponses, EnhanceContributionApiContributionsJobIdEnhancePostErrors, ThrowOnError>({
+    url: '/api/contributions/{job_id}/enhance',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Export Contribution
+ *
+ * Manually trigger export for a specific job.
+ */
+export const exportContributionApiContributionsJobIdExportPost = <ThrowOnError extends boolean = false>(options: Options<ExportContributionApiContributionsJobIdExportPostData, ThrowOnError>): RequestResult<ExportContributionApiContributionsJobIdExportPostResponses, ExportContributionApiContributionsJobIdExportPostErrors, ThrowOnError> => (options.client ?? client).post<ExportContributionApiContributionsJobIdExportPostResponses, ExportContributionApiContributionsJobIdExportPostErrors, ThrowOnError>({ url: '/api/contributions/{job_id}/export', ...options });
+
+/**
+ * Fetch Cover
+ *
+ * Download a cover image and save it to the export directory.
+ */
+export const fetchCoverApiContributionsJobIdFetchCoverPost = <ThrowOnError extends boolean = false>(options: Options<FetchCoverApiContributionsJobIdFetchCoverPostData, ThrowOnError>): RequestResult<FetchCoverApiContributionsJobIdFetchCoverPostResponses, FetchCoverApiContributionsJobIdFetchCoverPostErrors, ThrowOnError> => (options.client ?? client).post<FetchCoverApiContributionsJobIdFetchCoverPostResponses, FetchCoverApiContributionsJobIdFetchCoverPostErrors, ThrowOnError>({
+    url: '/api/contributions/{job_id}/fetch-cover',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Assign Release Group
+ *
+ * Assign or remove a job from a release group.
+ */
+export const assignReleaseGroupApiContributionsJobIdReleaseGroupPut = <ThrowOnError extends boolean = false>(options: Options<AssignReleaseGroupApiContributionsJobIdReleaseGroupPutData, ThrowOnError>): RequestResult<AssignReleaseGroupApiContributionsJobIdReleaseGroupPutResponses, AssignReleaseGroupApiContributionsJobIdReleaseGroupPutErrors, ThrowOnError> => (options.client ?? client).put<AssignReleaseGroupApiContributionsJobIdReleaseGroupPutResponses, AssignReleaseGroupApiContributionsJobIdReleaseGroupPutErrors, ThrowOnError>({
+    url: '/api/contributions/{job_id}/release-group',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Skip Contribution
+ *
+ * Mark a job as skipped for contribution.
+ */
+export const skipContributionApiContributionsJobIdSkipPost = <ThrowOnError extends boolean = false>(options: Options<SkipContributionApiContributionsJobIdSkipPostData, ThrowOnError>): RequestResult<SkipContributionApiContributionsJobIdSkipPostResponses, SkipContributionApiContributionsJobIdSkipPostErrors, ThrowOnError> => (options.client ?? client).post<SkipContributionApiContributionsJobIdSkipPostResponses, SkipContributionApiContributionsJobIdSkipPostErrors, ThrowOnError>({ url: '/api/contributions/{job_id}/skip', ...options });
+
+/**
+ * Submit Contribution
+ *
+ * Submit a job's disc data to TheDiscDB API.
+ */
+export const submitContributionApiContributionsJobIdSubmitPost = <ThrowOnError extends boolean = false>(options: Options<SubmitContributionApiContributionsJobIdSubmitPostData, ThrowOnError>): RequestResult<SubmitContributionApiContributionsJobIdSubmitPostResponses, SubmitContributionApiContributionsJobIdSubmitPostErrors, ThrowOnError> => (options.client ?? client).post<SubmitContributionApiContributionsJobIdSubmitPostResponses, SubmitContributionApiContributionsJobIdSubmitPostErrors, ThrowOnError>({ url: '/api/contributions/{job_id}/submit', ...options });
+
+/**
+ * Upc Lookup
+ *
+ * Look up product info by UPC barcode.
+ */
+export const upcLookupApiContributionsJobIdUpcLookupPost = <ThrowOnError extends boolean = false>(options: Options<UpcLookupApiContributionsJobIdUpcLookupPostData, ThrowOnError>): RequestResult<UpcLookupApiContributionsJobIdUpcLookupPostResponses, UpcLookupApiContributionsJobIdUpcLookupPostErrors, ThrowOnError> => (options.client ?? client).post<UpcLookupApiContributionsJobIdUpcLookupPostResponses, UpcLookupApiContributionsJobIdUpcLookupPostErrors, ThrowOnError>({
+    url: '/api/contributions/{job_id}/upc-lookup',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Debug Seed Fingerprint
+ *
+ * Seed one fake pending FingerprintContribution (DEBUG only).
+ *
+ * Tags it with the current pseudonym so the upload/forget flow treats it as a
+ * real local contribution. Lets E2E tests deterministically trigger the JIT
+ * disclosure modal without depending on the rip+match+chromaprint pipeline.
+ */
+export const debugSeedFingerprintApiDebugFingerprintSeedPost = <ThrowOnError extends boolean = false>(options?: Options<DebugSeedFingerprintApiDebugFingerprintSeedPostData, ThrowOnError>): RequestResult<DebugSeedFingerprintApiDebugFingerprintSeedPostResponses, unknown, ThrowOnError> => (options?.client ?? client).post<DebugSeedFingerprintApiDebugFingerprintSeedPostResponses, unknown, ThrowOnError>({ url: '/api/debug/fingerprint/seed', ...options });
+
+/**
+ * Debug Drain Uploader
+ *
+ * Force a full uploader drain (DEBUG only).
+ *
+ * The uploader normally drains on a long poll interval; tests call this to
+ * drain the pending queue immediately. Returns {"ok": true}.
+ */
+export const debugDrainUploaderApiDebugUploaderDrainPost = <ThrowOnError extends boolean = false>(options?: Options<DebugDrainUploaderApiDebugUploaderDrainPostData, ThrowOnError>): RequestResult<DebugDrainUploaderApiDebugUploaderDrainPostResponses, unknown, ThrowOnError> => (options?.client ?? client).post<DebugDrainUploaderApiDebugUploaderDrainPostResponses, unknown, ThrowOnError>({ url: '/api/debug/uploader/drain', ...options });
+
+/**
+ * Detect Tools
+ *
+ * Auto-detect MakeMKV, FFmpeg, and fpcalc installations.
+ *
+ * Detection shells out to the tools (blocking), so each detector runs off the
+ * event loop. MakeMKV is additionally bounded by a deadline: its version probe
+ * enumerates optical drives and can block for seconds on a busy drive, so it
+ * must never gate the quick ffmpeg/fpcalc ``-version`` results.
+ */
+export const detectToolsApiDetectToolsGet = <ThrowOnError extends boolean = false>(options?: Options<DetectToolsApiDetectToolsGetData, ThrowOnError>): RequestResult<DetectToolsApiDetectToolsGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<DetectToolsApiDetectToolsGetResponses, unknown, ThrowOnError>({ url: '/api/detect-tools', ...options });
+
+/**
+ * Get Recent Logs
+ *
+ * Return the last N lines from the engram log file, sanitized.
+ */
+export const getRecentLogsApiDiagnosticsLogsGet = <ThrowOnError extends boolean = false>(options?: Options<GetRecentLogsApiDiagnosticsLogsGetData, ThrowOnError>): RequestResult<GetRecentLogsApiDiagnosticsLogsGetResponses, GetRecentLogsApiDiagnosticsLogsGetErrors, ThrowOnError> => (options?.client ?? client).get<GetRecentLogsApiDiagnosticsLogsGetResponses, GetRecentLogsApiDiagnosticsLogsGetErrors, ThrowOnError>({ url: '/api/diagnostics/logs', ...options });
+
+/**
+ * Generate Bug Report
+ *
+ * Generate a sanitized bug report with optional job context.
+ */
+export const generateBugReportApiDiagnosticsReportGet = <ThrowOnError extends boolean = false>(options?: Options<GenerateBugReportApiDiagnosticsReportGetData, ThrowOnError>): RequestResult<GenerateBugReportApiDiagnosticsReportGetResponses, GenerateBugReportApiDiagnosticsReportGetErrors, ThrowOnError> => (options?.client ?? client).get<GenerateBugReportApiDiagnosticsReportGetResponses, GenerateBugReportApiDiagnosticsReportGetErrors, ThrowOnError>({ url: '/api/diagnostics/report', ...options });
+
+/**
+ * Download Bug Report Bundle
+ *
+ * Download a sanitized diagnostic bundle (.zip) for a single job.
+ *
+ * Bundles the full job + per-track detail, the job's tagged log lines, the
+ * subtitle cache/coverage status for the series, and the raw MakeMKV scan
+ * logs — everything run through the same sanitization as the inline report.
+ */
+export const downloadBugReportBundleApiDiagnosticsReportJobIdBundleGet = <ThrowOnError extends boolean = false>(options: Options<DownloadBugReportBundleApiDiagnosticsReportJobIdBundleGetData, ThrowOnError>): RequestResult<DownloadBugReportBundleApiDiagnosticsReportJobIdBundleGetResponses, DownloadBugReportBundleApiDiagnosticsReportJobIdBundleGetErrors, ThrowOnError> => (options.client ?? client).get<DownloadBugReportBundleApiDiagnosticsReportJobIdBundleGetResponses, DownloadBugReportBundleApiDiagnosticsReportJobIdBundleGetErrors, ThrowOnError>({ url: '/api/diagnostics/report/{job_id}/bundle', ...options });
+
+/**
+ * List Drives
+ *
+ * List available optical drives.
+ */
+export const listDrivesApiDrivesGet = <ThrowOnError extends boolean = false>(options?: Options<ListDrivesApiDrivesGetData, ThrowOnError>): RequestResult<ListDrivesApiDrivesGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListDrivesApiDrivesGetResponses, unknown, ThrowOnError>({ url: '/api/drives', ...options });
+
+/**
+ * Bootstrap Accept
+ *
+ * Fingerprint a confirmed set of library files and enqueue contributions.
+ *
+ * The UI calls this after the user reviews the scan results and confirms
+ * (or manually corrects) each show's TMDB mapping.  For each item the
+ * endpoint:
+ *
+ * 1. Extracts a chromaprint fingerprint via fpcalc (from ``cfg.fpcalc_path``
+ * or ``detect_fpcalc()``).
+ * 2. Enqueues a ``FingerprintContribution`` row tagged ``match_source="bootstrap"``
+ * and ``match_confidence=1.0`` (filename was ground truth).
+ * 3. Per-file extraction failures are counted and do NOT abort the batch.
+ *
+ * Returns ``{"queued": N, "failed": M}``.
+ *
+ * Localhost-only: processes local library files on behalf of the user.
+ */
+export const bootstrapAcceptApiFingerprintBootstrapAcceptPost = <ThrowOnError extends boolean = false>(options: Options<BootstrapAcceptApiFingerprintBootstrapAcceptPostData, ThrowOnError>): RequestResult<BootstrapAcceptApiFingerprintBootstrapAcceptPostResponses, BootstrapAcceptApiFingerprintBootstrapAcceptPostErrors, ThrowOnError> => (options.client ?? client).post<BootstrapAcceptApiFingerprintBootstrapAcceptPostResponses, BootstrapAcceptApiFingerprintBootstrapAcceptPostErrors, ThrowOnError>({
+    url: '/api/fingerprint/bootstrap/accept',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Bootstrap Scan
+ *
+ * Walk an existing TV library and group files by show for TMDB resolution.
+ *
+ * The caller supplies the root directory of a TV library whose files are
+ * already correctly labeled with the canonical ``Show - SnnEnn.ext`` naming
+ * convention.  The endpoint:
+ *
+ * 1. Validates that the path exists and is a directory (400 otherwise).
+ * 2. Globs all ``.mkv``/``.mp4``/``.m2ts`` files under the path (excluding
+ * ``Extras`` directories).
+ * 3. Uses ``walk_library`` + ``parse_episode_filename`` to distinguish
+ * parseable episodes from unparseable files.
+ * 4. Groups parseable episodes by show name and tries ``fetch_show_id`` for
+ * each unique show (TMDB lookups are cached within the request).
+ * 5. Returns a per-show breakdown so the UI can confirm auto-resolved shows
+ * and offer a manual TMDB picker for the rest.
+ *
+ * Localhost-only: the response includes the user's local library paths.
+ */
+export const bootstrapScanApiFingerprintBootstrapScanPost = <ThrowOnError extends boolean = false>(options: Options<BootstrapScanApiFingerprintBootstrapScanPostData, ThrowOnError>): RequestResult<BootstrapScanApiFingerprintBootstrapScanPostResponses, BootstrapScanApiFingerprintBootstrapScanPostErrors, ThrowOnError> => (options.client ?? client).post<BootstrapScanApiFingerprintBootstrapScanPostResponses, BootstrapScanApiFingerprintBootstrapScanPostErrors, ThrowOnError>({
+    url: '/api/fingerprint/bootstrap/scan',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List Fingerprint Contributions
+ *
+ * Return locally-queued fingerprint contributions (Phase 1 audit log).
+ *
+ * Excludes the chromaprint blob body — only summarizes byte size — so the response
+ * stays manageable. Phase 2 adds filtering by upload status.
+ *
+ * When ``include_log=true``, the response also carries an ``audit_log`` key: the
+ * tail (last 200 entries) of the append-only JSONL upload log the uploader writes
+ * on each successful contribution — what makes "exactly what left my machine"
+ * auditable from the dashboard.
+ *
+ * Localhost-only: the response includes recent ripping activity (TMDB IDs,
+ * season/episode, timestamps), which is the user's viewing history. The
+ * `require_localhost` guard rejects LAN peers even when `allow_lan_access`
+ * has opened the bind address.
+ */
+export const listFingerprintContributionsApiFingerprintContributionsGet = <ThrowOnError extends boolean = false>(options?: Options<ListFingerprintContributionsApiFingerprintContributionsGetData, ThrowOnError>): RequestResult<ListFingerprintContributionsApiFingerprintContributionsGetResponses, ListFingerprintContributionsApiFingerprintContributionsGetErrors, ThrowOnError> => (options?.client ?? client).get<ListFingerprintContributionsApiFingerprintContributionsGetResponses, ListFingerprintContributionsApiFingerprintContributionsGetErrors, ThrowOnError>({ url: '/api/fingerprint/contributions', ...options });
+
+/**
+ * Rotate Contribution Pseudonym
+ *
+ * Generate a fresh pseudonym and re-tag all pending contributions.
+ *
+ * Already-uploaded rows retain their old pseudonym (server already has them
+ * under that identity). Pending rows get the new pseudonym so future uploads
+ * are unlinkable to past ones.
+ */
+export const rotateContributionPseudonymApiFingerprintContributionsRotatePseudonymPost = <ThrowOnError extends boolean = false>(options?: Options<RotateContributionPseudonymApiFingerprintContributionsRotatePseudonymPostData, ThrowOnError>): RequestResult<RotateContributionPseudonymApiFingerprintContributionsRotatePseudonymPostResponses, unknown, ThrowOnError> => (options?.client ?? client).post<RotateContributionPseudonymApiFingerprintContributionsRotatePseudonymPostResponses, unknown, ThrowOnError>({ url: '/api/fingerprint/contributions/rotate-pseudonym', ...options });
+
+/**
+ * Forget Fingerprint Contribution
+ *
+ * Delete a locally-queued fingerprint contribution (forget).
+ *
+ * Returns 400 if the contribution was already uploaded — the data already
+ * exists on the server and cannot be recalled from here (use /fingerprint/forget
+ * to recall server-side data). Returns 409 if the row has been attempted and is
+ * still retrying, unless `force=true` is passed.
+ *
+ * `force=true` is the escape hatch for the resilience behavior: transient upload
+ * failures keep a row pending (`upload_status=None`, `upload_attempts>0`) and
+ * retry across drains indefinitely, so without force a row stuck against a dead
+ * server could never be deleted individually. force overrides ONLY that retry
+ * guard — it never bypasses the already-uploaded (400) guard.
+ */
+export const forgetFingerprintContributionApiFingerprintContributionsContribIdDelete = <ThrowOnError extends boolean = false>(options: Options<ForgetFingerprintContributionApiFingerprintContributionsContribIdDeleteData, ThrowOnError>): RequestResult<ForgetFingerprintContributionApiFingerprintContributionsContribIdDeleteResponses, ForgetFingerprintContributionApiFingerprintContributionsContribIdDeleteErrors, ThrowOnError> => (options.client ?? client).delete<ForgetFingerprintContributionApiFingerprintContributionsContribIdDeleteResponses, ForgetFingerprintContributionApiFingerprintContributionsContribIdDeleteErrors, ThrowOnError>({ url: '/api/fingerprint/contributions/{contrib_id}', ...options });
+
+/**
+ * Forget Fingerprint On Server
+ *
+ * Server-side 'forget me': delete this install's raw contributions on the
+ * fingerprint network, wipe the local un-uploaded queue, and rotate to a fresh
+ * pseudonym + reset disclosure consent so future contributions are unlinkable
+ * to the old identity.
+ *
+ * Already-promoted canonical fingerprints cannot be recalled (the server
+ * reports canonical_unaffected) — only this pseudonym's raw rows are deleted.
+ */
+export const forgetFingerprintOnServerApiFingerprintForgetPost = <ThrowOnError extends boolean = false>(options?: Options<ForgetFingerprintOnServerApiFingerprintForgetPostData, ThrowOnError>): RequestResult<ForgetFingerprintOnServerApiFingerprintForgetPostResponses, unknown, ThrowOnError> => (options?.client ?? client).post<ForgetFingerprintOnServerApiFingerprintForgetPostResponses, unknown, ThrowOnError>({ url: '/api/fingerprint/forget', ...options });
+
+/**
+ * Import Browse
+ *
+ * Read-only directory listing for the manual-import picker.
+ *
+ * Guarded by require_localhost_or_lan: reachable from the host machine always,
+ * and from LAN peers only when the user has enabled allow_lan_access (so
+ * headless/Docker deployments accessed from another device can import). Returns
+ * directory names with a shallow direct-child
+ * video count, plus selectable video files (``app.core.media_formats``). The
+ * wire names ``mkv_count`` and ``type: "mkv"`` predate non-MKV import and are
+ * kept for compatibility; they cover every importable container. Never returns
+ * file contents. Empty
+ * path returns the drive roots (Windows) or / and home (POSIX).
+ *
+ * A directory holding BDMV/VIDEO_TS and a .iso file are reported as their own
+ * types: they are scanned and extracted through the normal pipeline rather
+ * than filed like ready-made videos.
+ */
+export const importBrowseApiImportBrowseGet = <ThrowOnError extends boolean = false>(options?: Options<ImportBrowseApiImportBrowseGetData, ThrowOnError>): RequestResult<ImportBrowseApiImportBrowseGetResponses, ImportBrowseApiImportBrowseGetErrors, ThrowOnError> => (options?.client ?? client).get<ImportBrowseApiImportBrowseGetResponses, ImportBrowseApiImportBrowseGetErrors, ThrowOnError>({ url: '/api/import/browse', ...options });
+
+/**
+ * Import Preview
+ *
+ * Scan a path and return the import units, loose files, and totals.
+ *
+ * Filesystem-only (no network); safe to call on each folder selection.
+ */
+export const importPreviewApiImportPreviewPost = <ThrowOnError extends boolean = false>(options: Options<ImportPreviewApiImportPreviewPostData, ThrowOnError>): RequestResult<ImportPreviewApiImportPreviewPostResponses, ImportPreviewApiImportPreviewPostErrors, ThrowOnError> => (options.client ?? client).post<ImportPreviewApiImportPreviewPostResponses, ImportPreviewApiImportPreviewPostErrors, ThrowOnError>({
+    url: '/api/import/preview',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Import Start
+ *
+ * Create one import job per (show, season) unit from a chosen path.
+ *
+ * Each job gets an explicit file manifest, so nested Disc/ files import
+ * correctly. Remembers the path and destination as the next defaults.
+ */
+export const importStartApiImportStartPost = <ThrowOnError extends boolean = false>(options: Options<ImportStartApiImportStartPostData, ThrowOnError>): RequestResult<ImportStartApiImportStartPostResponses, ImportStartApiImportStartPostErrors, ThrowOnError> => (options.client ?? client).post<ImportStartApiImportStartPostResponses, ImportStartApiImportStartPostErrors, ThrowOnError>({
+    url: '/api/import/start',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * List Jobs
  *
  * List active disc jobs (excludes cleared/archived jobs).
@@ -33,6 +497,46 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
 export const listJobsApiJobsGet = <ThrowOnError extends boolean = false>(options?: Options<ListJobsApiJobsGetData, ThrowOnError>): RequestResult<ListJobsApiJobsGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListJobsApiJobsGetResponses, unknown, ThrowOnError>({ url: '/api/jobs', ...options });
 
 /**
+ * Clear Completed Jobs
+ *
+ * Soft-delete all completed and failed jobs (moves to history).
+ */
+export const clearCompletedJobsApiJobsCompletedDelete = <ThrowOnError extends boolean = false>(options?: Options<ClearCompletedJobsApiJobsCompletedDeleteData, ThrowOnError>): RequestResult<ClearCompletedJobsApiJobsCompletedDeleteResponses, unknown, ThrowOnError> => (options?.client ?? client).delete<ClearCompletedJobsApiJobsCompletedDeleteResponses, unknown, ThrowOnError>({ url: '/api/jobs/completed', ...options });
+
+/**
+ * Get Job History
+ *
+ * Get job history with pagination and filtering.
+ *
+ * ``q`` is a case-insensitive text search (label, titles, episode codes,
+ * error text) applied before paging, so it spans every page.
+ *
+ * Defaults to finished jobs (completed/failed), which is what "history" means
+ * to a user. An explicit ``state`` is honoured for *any* state, and
+ * ``include_all_states=true`` drops the filter entirely - together these make
+ * history a guaranteed backstop: every job ever created is reachable from
+ * here, including a REVIEW_NEEDED job that has been parked for weeks.
+ */
+export const getJobHistoryApiJobsHistoryGet = <ThrowOnError extends boolean = false>(options?: Options<GetJobHistoryApiJobsHistoryGetData, ThrowOnError>): RequestResult<GetJobHistoryApiJobsHistoryGetResponses, GetJobHistoryApiJobsHistoryGetErrors, ThrowOnError> => (options?.client ?? client).get<GetJobHistoryApiJobsHistoryGetResponses, GetJobHistoryApiJobsHistoryGetErrors, ThrowOnError>({ url: '/api/jobs/history', ...options });
+
+/**
+ * Get Job Stats
+ *
+ * Get job analytics for the same job set ``/jobs/history`` would list.
+ *
+ * Takes the History filters so the summary tiles describe exactly the rows
+ * the table shows (see ``_history_filters``), not every job ever created.
+ */
+export const getJobStatsApiJobsStatsGet = <ThrowOnError extends boolean = false>(options?: Options<GetJobStatsApiJobsStatsGetData, ThrowOnError>): RequestResult<GetJobStatsApiJobsStatsGetResponses, GetJobStatsApiJobsStatsGetErrors, ThrowOnError> => (options?.client ?? client).get<GetJobStatsApiJobsStatsGetResponses, GetJobStatsApiJobsStatsGetErrors, ThrowOnError>({ url: '/api/jobs/stats', ...options });
+
+/**
+ * Delete Job
+ *
+ * Soft-delete a single completed or failed job (moves to history).
+ */
+export const deleteJobApiJobsJobIdDelete = <ThrowOnError extends boolean = false>(options: Options<DeleteJobApiJobsJobIdDeleteData, ThrowOnError>): RequestResult<DeleteJobApiJobsJobIdDeleteResponses, DeleteJobApiJobsJobIdDeleteErrors, ThrowOnError> => (options.client ?? client).delete<DeleteJobApiJobsJobIdDeleteResponses, DeleteJobApiJobsJobIdDeleteErrors, ThrowOnError>({ url: '/api/jobs/{job_id}', ...options });
+
+/**
  * Get Job
  *
  * Get a specific job by ID.
@@ -40,11 +544,209 @@ export const listJobsApiJobsGet = <ThrowOnError extends boolean = false>(options
 export const getJobApiJobsJobIdGet = <ThrowOnError extends boolean = false>(options: Options<GetJobApiJobsJobIdGetData, ThrowOnError>): RequestResult<GetJobApiJobsJobIdGetResponses, GetJobApiJobsJobIdGetErrors, ThrowOnError> => (options.client ?? client).get<GetJobApiJobsJobIdGetResponses, GetJobApiJobsJobIdGetErrors, ThrowOnError>({ url: '/api/jobs/{job_id}', ...options });
 
 /**
+ * Advance Job
+ *
+ * Force a stuck job forward to its next resting state.
+ *
+ * Reconciles tracks still ripping/matching (ripped-but-unmatched → review,
+ * no-file → failed), then organizes whatever matched and lands the job in
+ * completed or review_needed. The manual counterpart to the stale-job watchdog.
+ */
+export const advanceJobApiJobsJobIdAdvancePost = <ThrowOnError extends boolean = false>(options: Options<AdvanceJobApiJobsJobIdAdvancePostData, ThrowOnError>): RequestResult<AdvanceJobApiJobsJobIdAdvancePostResponses, AdvanceJobApiJobsJobIdAdvancePostErrors, ThrowOnError> => (options.client ?? client).post<AdvanceJobApiJobsJobIdAdvancePostResponses, AdvanceJobApiJobsJobIdAdvancePostErrors, ThrowOnError>({ url: '/api/jobs/{job_id}/advance', ...options });
+
+/**
+ * Cancel Job
+ *
+ * Cancel a running job.
+ */
+export const cancelJobApiJobsJobIdCancelPost = <ThrowOnError extends boolean = false>(options: Options<CancelJobApiJobsJobIdCancelPostData, ThrowOnError>): RequestResult<CancelJobApiJobsJobIdCancelPostResponses, CancelJobApiJobsJobIdCancelPostErrors, ThrowOnError> => (options.client ?? client).post<CancelJobApiJobsJobIdCancelPostResponses, CancelJobApiJobsJobIdCancelPostErrors, ThrowOnError>({ url: '/api/jobs/{job_id}/cancel', ...options });
+
+/**
+ * Get Job Detail
+ *
+ * Get full job detail with titles for history drill-down.
+ */
+export const getJobDetailApiJobsJobIdDetailGet = <ThrowOnError extends boolean = false>(options: Options<GetJobDetailApiJobsJobIdDetailGetData, ThrowOnError>): RequestResult<GetJobDetailApiJobsJobIdDetailGetResponses, GetJobDetailApiJobsJobIdDetailGetErrors, ThrowOnError> => (options.client ?? client).get<GetJobDetailApiJobsJobIdDetailGetResponses, GetJobDetailApiJobsJobIdDetailGetErrors, ThrowOnError>({ url: '/api/jobs/{job_id}/detail', ...options });
+
+/**
+ * Set Disc Episodes
+ *
+ * Set the episodes printed on a TV disc, so matching considers only those.
+ *
+ * Tracks matched after this use the range; ones already matched keep their
+ * match (re-match them from review to apply it).
+ */
+export const setDiscEpisodesApiJobsJobIdDiscEpisodesPut = <ThrowOnError extends boolean = false>(options: Options<SetDiscEpisodesApiJobsJobIdDiscEpisodesPutData, ThrowOnError>): RequestResult<SetDiscEpisodesApiJobsJobIdDiscEpisodesPutResponses, SetDiscEpisodesApiJobsJobIdDiscEpisodesPutErrors, ThrowOnError> => (options.client ?? client).put<SetDiscEpisodesApiJobsJobIdDiscEpisodesPutResponses, SetDiscEpisodesApiJobsJobIdDiscEpisodesPutErrors, ThrowOnError>({
+    url: '/api/jobs/{job_id}/disc-episodes',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Eject Job Disc
+ *
+ * Release the disc without cancelling the job.
+ *
+ * While RIPPING: stops MakeMKV, ejects, and lets the job continue. Tracks
+ * that finished ripping still match and organize; tracks that did not are
+ * parked in review as re-rippable. While IDENTIFYING: ejects and cancels,
+ * because nothing has been produced to salvage.
+ *
+ * ``ejected`` reports whether the tray actually opened. False means the rip
+ * was still stopped but the user must remove the disc by hand.
+ */
+export const ejectJobDiscApiJobsJobIdEjectPost = <ThrowOnError extends boolean = false>(options: Options<EjectJobDiscApiJobsJobIdEjectPostData, ThrowOnError>): RequestResult<EjectJobDiscApiJobsJobIdEjectPostResponses, EjectJobDiscApiJobsJobIdEjectPostErrors, ThrowOnError> => (options.client ?? client).post<EjectJobDiscApiJobsJobIdEjectPostResponses, EjectJobDiscApiJobsJobIdEjectPostErrors, ThrowOnError>({ url: '/api/jobs/{job_id}/eject', ...options });
+
+/**
+ * Set Job Episode Namespace
+ *
+ * Switch numbering, re-download references in it, and re-match. No re-rip.
+ *
+ * Only allowed in review: the re-match resets every title to QUEUED, which
+ * would strand a finished job's history rows, race in-flight TMDB matches
+ * while MATCHING, and race finalization while ORGANIZING.
+ *
+ * The show's preference moves with the job, so later discs start in the
+ * chosen numbering. Already-organized files are never renamed.
+ *
+ * Asking for the numbering the job already uses is a retry (#936): after a
+ * failed cycle the user re-picks the selected ordering, and it re-downloads
+ * and re-matches without rewriting the numbering, its crosswalk or the
+ * show's preference.
+ */
+export const setJobEpisodeNamespaceApiJobsJobIdEpisodeNamespacePost = <ThrowOnError extends boolean = false>(options: Options<SetJobEpisodeNamespaceApiJobsJobIdEpisodeNamespacePostData, ThrowOnError>): RequestResult<SetJobEpisodeNamespaceApiJobsJobIdEpisodeNamespacePostResponses, SetJobEpisodeNamespaceApiJobsJobIdEpisodeNamespacePostErrors, ThrowOnError> => (options.client ?? client).post<SetJobEpisodeNamespaceApiJobsJobIdEpisodeNamespacePostResponses, SetJobEpisodeNamespaceApiJobsJobIdEpisodeNamespacePostErrors, ThrowOnError>({
+    url: '/api/jobs/{job_id}/episode-namespace',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Flag Discdb
+ *
+ * Flag a DiscDB title match as incorrect.
+ */
+export const flagDiscdbApiJobsJobIdFlagDiscdbPost = <ThrowOnError extends boolean = false>(options: Options<FlagDiscdbApiJobsJobIdFlagDiscdbPostData, ThrowOnError>): RequestResult<FlagDiscdbApiJobsJobIdFlagDiscdbPostResponses, FlagDiscdbApiJobsJobIdFlagDiscdbPostErrors, ThrowOnError> => (options.client ?? client).post<FlagDiscdbApiJobsJobIdFlagDiscdbPostResponses, FlagDiscdbApiJobsJobIdFlagDiscdbPostErrors, ThrowOnError>({
+    url: '/api/jobs/{job_id}/flag-discdb',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Open Job Staging
+ *
+ * Open a job's staging folder in the host's file manager.
+ *
+ * Host-only: a LAN peer would be opening a window on someone else's screen.
+ * The path is read from the job row, never from the request.
+ */
+export const openJobStagingApiJobsJobIdOpenStagingPost = <ThrowOnError extends boolean = false>(options: Options<OpenJobStagingApiJobsJobIdOpenStagingPostData, ThrowOnError>): RequestResult<OpenJobStagingApiJobsJobIdOpenStagingPostResponses, OpenJobStagingApiJobsJobIdOpenStagingPostErrors, ThrowOnError> => (options.client ?? client).post<OpenJobStagingApiJobsJobIdOpenStagingPostResponses, OpenJobStagingApiJobsJobIdOpenStagingPostErrors, ThrowOnError>({ url: '/api/jobs/{job_id}/open-staging', ...options });
+
+/**
  * Get Job Poster
  *
  * Get the TMDB poster URL for a job.
  */
 export const getJobPosterApiJobsJobIdPosterGet = <ThrowOnError extends boolean = false>(options: Options<GetJobPosterApiJobsJobIdPosterGetData, ThrowOnError>): RequestResult<GetJobPosterApiJobsJobIdPosterGetResponses, GetJobPosterApiJobsJobIdPosterGetErrors, ThrowOnError> => (options.client ?? client).get<GetJobPosterApiJobsJobIdPosterGetResponses, GetJobPosterApiJobsJobIdPosterGetErrors, ThrowOnError>({ url: '/api/jobs/{job_id}/poster', ...options });
+
+/**
+ * Process Matched Titles
+ *
+ * Process all matched titles for a job without waiting for unresolved ones.
+ *
+ * The review UI submits each pending selection via POST /review before calling
+ * this endpoint. Resolving the last unresolved title makes apply_review finalize
+ * the job inline, so by the time this runs the job may already be ORGANIZING or
+ * COMPLETED. Treat those as benign no-ops rather than an error, otherwise the UI
+ * surfaces a spurious "not awaiting review" failure and stays stuck on the
+ * review screen even though apply_review already handled the titles.
+ *
+ * The ``organized``/``conflicts``/``unresolved`` counts report work done by THIS
+ * call. They are 0 here because apply_review did the organizing (and emitted its
+ * own broadcasts); this is not the cumulative total for the job.
+ */
+export const processMatchedTitlesApiJobsJobIdProcessMatchedPost = <ThrowOnError extends boolean = false>(options: Options<ProcessMatchedTitlesApiJobsJobIdProcessMatchedPostData, ThrowOnError>): RequestResult<ProcessMatchedTitlesApiJobsJobIdProcessMatchedPostResponses, ProcessMatchedTitlesApiJobsJobIdProcessMatchedPostErrors, ThrowOnError> => (options.client ?? client).post<ProcessMatchedTitlesApiJobsJobIdProcessMatchedPostResponses, ProcessMatchedTitlesApiJobsJobIdProcessMatchedPostErrors, ThrowOnError>({ url: '/api/jobs/{job_id}/process-matched', ...options });
+
+/**
+ * Re Identify Job
+ *
+ * Re-identify a disc with user-corrected title, content type, and optional TMDB ID.
+ *
+ * Accepted while RIPPING too (walk-away B5): a mid-rip answer updates the
+ * metadata and dispatches parked titles without interrupting the rip.
+ */
+export const reIdentifyJobApiJobsJobIdReIdentifyPost = <ThrowOnError extends boolean = false>(options: Options<ReIdentifyJobApiJobsJobIdReIdentifyPostData, ThrowOnError>): RequestResult<ReIdentifyJobApiJobsJobIdReIdentifyPostResponses, ReIdentifyJobApiJobsJobIdReIdentifyPostErrors, ThrowOnError> => (options.client ?? client).post<ReIdentifyJobApiJobsJobIdReIdentifyPostResponses, ReIdentifyJobApiJobsJobIdReIdentifyPostErrors, ThrowOnError>({
+    url: '/api/jobs/{job_id}/re-identify',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Job Recovery
+ *
+ * What a failed job can still do: retry from staging, and why not (#713).
+ */
+export const getJobRecoveryApiJobsJobIdRecoveryGet = <ThrowOnError extends boolean = false>(options: Options<GetJobRecoveryApiJobsJobIdRecoveryGetData, ThrowOnError>): RequestResult<GetJobRecoveryApiJobsJobIdRecoveryGetResponses, GetJobRecoveryApiJobsJobIdRecoveryGetErrors, ThrowOnError> => (options.client ?? client).get<GetJobRecoveryApiJobsJobIdRecoveryGetResponses, GetJobRecoveryApiJobsJobIdRecoveryGetErrors, ThrowOnError>({ url: '/api/jobs/{job_id}/recovery', ...options });
+
+/**
+ * Rematch Job
+ *
+ * Re-match all titles for a job.
+ */
+export const rematchJobApiJobsJobIdRematchPost = <ThrowOnError extends boolean = false>(options: Options<RematchJobApiJobsJobIdRematchPostData, ThrowOnError>): RequestResult<RematchJobApiJobsJobIdRematchPostResponses, RematchJobApiJobsJobIdRematchPostErrors, ThrowOnError> => (options.client ?? client).post<RematchJobApiJobsJobIdRematchPostResponses, RematchJobApiJobsJobIdRematchPostErrors, ThrowOnError>({
+    url: '/api/jobs/{job_id}/rematch',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Rematch Conflict
+ *
+ * Deep re-match every title currently claiming ``episode_code``.
+ *
+ * Re-runs the audio matcher with stricter parameters (denser sampling + a
+ * higher vote requirement) for each contested title so a same-episode
+ * collision can resolve either way.
+ */
+export const rematchConflictApiJobsJobIdRematchConflictPost = <ThrowOnError extends boolean = false>(options: Options<RematchConflictApiJobsJobIdRematchConflictPostData, ThrowOnError>): RequestResult<RematchConflictApiJobsJobIdRematchConflictPostResponses, RematchConflictApiJobsJobIdRematchConflictPostErrors, ThrowOnError> => (options.client ?? client).post<RematchConflictApiJobsJobIdRematchConflictPostResponses, RematchConflictApiJobsJobIdRematchConflictPostErrors, ThrowOnError>({
+    url: '/api/jobs/{job_id}/rematch-conflict',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Retry Job From Staging
+ *
+ * Run a failed job's ripped files through the import pipeline as a new job.
+ *
+ * The failed job stays FAILED; the retry is a separate job pre-filled with its
+ * identity. It reads only files already in staging, never the disc.
+ */
+export const retryJobFromStagingApiJobsJobIdRetryFromStagingPost = <ThrowOnError extends boolean = false>(options: Options<RetryJobFromStagingApiJobsJobIdRetryFromStagingPostData, ThrowOnError>): RequestResult<RetryJobFromStagingApiJobsJobIdRetryFromStagingPostResponses, RetryJobFromStagingApiJobsJobIdRetryFromStagingPostErrors, ThrowOnError> => (options.client ?? client).post<RetryJobFromStagingApiJobsJobIdRetryFromStagingPostResponses, RetryJobFromStagingApiJobsJobIdRetryFromStagingPostErrors, ThrowOnError>({ url: '/api/jobs/{job_id}/retry-from-staging', ...options });
+
+/**
+ * Retry Subtitle Download
+ *
+ * Retry subtitle download for a job that failed.
+ */
+export const retrySubtitleDownloadApiJobsJobIdRetrySubtitlesPost = <ThrowOnError extends boolean = false>(options: Options<RetrySubtitleDownloadApiJobsJobIdRetrySubtitlesPostData, ThrowOnError>): RequestResult<RetrySubtitleDownloadApiJobsJobIdRetrySubtitlesPostResponses, RetrySubtitleDownloadApiJobsJobIdRetrySubtitlesPostErrors, ThrowOnError> => (options.client ?? client).post<RetrySubtitleDownloadApiJobsJobIdRetrySubtitlesPostResponses, RetrySubtitleDownloadApiJobsJobIdRetrySubtitlesPostErrors, ThrowOnError>({ url: '/api/jobs/{job_id}/retry-subtitles', ...options });
 
 /**
  * Submit Review
@@ -91,6 +793,17 @@ export const submitReviewBatchApiJobsJobIdReviewBatchPost = <ThrowOnError extend
 });
 
 /**
+ * File Movie As Extras
+ *
+ * File every kept title of a movie job under the movie's Extras/ (#813).
+ *
+ * The review's answer for a disc with no feature on it, such as a bonus disc
+ * that identified as the film. Completes the job; the movie's own file is
+ * never touched.
+ */
+export const fileMovieAsExtrasApiJobsJobIdReviewFileAsExtrasPost = <ThrowOnError extends boolean = false>(options: Options<FileMovieAsExtrasApiJobsJobIdReviewFileAsExtrasPostData, ThrowOnError>): RequestResult<FileMovieAsExtrasApiJobsJobIdReviewFileAsExtrasPostResponses, FileMovieAsExtrasApiJobsJobIdReviewFileAsExtrasPostErrors, ThrowOnError> => (options.client ?? client).post<FileMovieAsExtrasApiJobsJobIdReviewFileAsExtrasPostResponses, FileMovieAsExtrasApiJobsJobIdReviewFileAsExtrasPostErrors, ThrowOnError>({ url: '/api/jobs/{job_id}/review/file-as-extras', ...options });
+
+/**
  * Get Season Roster
  *
  * Season episode list with per-episode coverage for the review UI.
@@ -101,11 +814,62 @@ export const submitReviewBatchApiJobsJobIdReviewBatchPost = <ThrowOnError extend
 export const getSeasonRosterApiJobsJobIdSeasonRosterGet = <ThrowOnError extends boolean = false>(options: Options<GetSeasonRosterApiJobsJobIdSeasonRosterGetData, ThrowOnError>): RequestResult<GetSeasonRosterApiJobsJobIdSeasonRosterGetResponses, GetSeasonRosterApiJobsJobIdSeasonRosterGetErrors, ThrowOnError> => (options.client ?? client).get<GetSeasonRosterApiJobsJobIdSeasonRosterGetResponses, GetSeasonRosterApiJobsJobIdSeasonRosterGetErrors, ThrowOnError>({ url: '/api/jobs/{job_id}/season-roster', ...options });
 
 /**
+ * Set Job Name
+ *
+ * Set a user-provided name for a disc with unreadable volume label and resume the pipeline.
+ *
+ * Accepted while RIPPING too (walk-away B5): the non-blocking identity CTA can
+ * be answered mid-rip — metadata updates and parked titles dispatch without
+ * interrupting the rip.
+ */
+export const setJobNameApiJobsJobIdSetNamePost = <ThrowOnError extends boolean = false>(options: Options<SetJobNameApiJobsJobIdSetNamePostData, ThrowOnError>): RequestResult<SetJobNameApiJobsJobIdSetNamePostResponses, SetJobNameApiJobsJobIdSetNamePostErrors, ThrowOnError> => (options.client ?? client).post<SetJobNameApiJobsJobIdSetNamePostResponses, SetJobNameApiJobsJobIdSetNamePostErrors, ThrowOnError>({
+    url: '/api/jobs/{job_id}/set-name',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * Start Job
  *
  * Start ripping a disc.
  */
 export const startJobApiJobsJobIdStartPost = <ThrowOnError extends boolean = false>(options: Options<StartJobApiJobsJobIdStartPostData, ThrowOnError>): RequestResult<StartJobApiJobsJobIdStartPostResponses, StartJobApiJobsJobIdStartPostErrors, ThrowOnError> => (options.client ?? client).post<StartJobApiJobsJobIdStartPostResponses, StartJobApiJobsJobIdStartPostErrors, ThrowOnError>({ url: '/api/jobs/{job_id}/start', ...options });
+
+/**
+ * Commit Manual Subtitles
+ *
+ * Write the user-confirmed subset of previewed files into the subtitle
+ * cache. Re-validates independently of the preview step (see ``commit_files``).
+ */
+export const commitManualSubtitlesApiJobsJobIdSubtitlesCommitPost = <ThrowOnError extends boolean = false>(options: Options<CommitManualSubtitlesApiJobsJobIdSubtitlesCommitPostData, ThrowOnError>): RequestResult<CommitManualSubtitlesApiJobsJobIdSubtitlesCommitPostResponses, CommitManualSubtitlesApiJobsJobIdSubtitlesCommitPostErrors, ThrowOnError> => (options.client ?? client).post<CommitManualSubtitlesApiJobsJobIdSubtitlesCommitPostResponses, CommitManualSubtitlesApiJobsJobIdSubtitlesCommitPostErrors, ThrowOnError>({
+    url: '/api/jobs/{job_id}/subtitles/commit',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Preview Manual Subtitles
+ *
+ * Classify a batch of user-supplied .srt files before import.
+ *
+ * Read-only — does not write anything. See ``classify_files`` for the
+ * per-file status logic (ready / already_covered / unparseable /
+ * invalid_content / duplicate).
+ */
+export const previewManualSubtitlesApiJobsJobIdSubtitlesPreviewPost = <ThrowOnError extends boolean = false>(options: Options<PreviewManualSubtitlesApiJobsJobIdSubtitlesPreviewPostData, ThrowOnError>): RequestResult<PreviewManualSubtitlesApiJobsJobIdSubtitlesPreviewPostResponses, PreviewManualSubtitlesApiJobsJobIdSubtitlesPreviewPostErrors, ThrowOnError> => (options.client ?? client).post<PreviewManualSubtitlesApiJobsJobIdSubtitlesPreviewPostResponses, PreviewManualSubtitlesApiJobsJobIdSubtitlesPreviewPostErrors, ThrowOnError>({
+    url: '/api/jobs/{job_id}/subtitles/preview',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * Get Job Titles
@@ -116,3 +880,667 @@ export const startJobApiJobsJobIdStartPost = <ThrowOnError extends boolean = fal
  * disc was ripped (see ``app.services.prior_rips``).
  */
 export const getJobTitlesApiJobsJobIdTitlesGet = <ThrowOnError extends boolean = false>(options: Options<GetJobTitlesApiJobsJobIdTitlesGetData, ThrowOnError>): RequestResult<GetJobTitlesApiJobsJobIdTitlesGetResponses, GetJobTitlesApiJobsJobIdTitlesGetErrors, ThrowOnError> => (options.client ?? client).get<GetJobTitlesApiJobsJobIdTitlesGetResponses, GetJobTitlesApiJobsJobIdTitlesGetErrors, ThrowOnError>({ url: '/api/jobs/{job_id}/titles', ...options });
+
+/**
+ * Amend Title
+ *
+ * Reassign a track on a COMPLETED job (episode / extra / discard).
+ *
+ * Moves the organized library file, updates the title, and reconciles the
+ * fingerprint network. Only valid for completed jobs — jobs still in review use
+ * the existing review/reassign flow.
+ */
+export const amendTitleApiJobsJobIdTitlesTitleIdAmendPost = <ThrowOnError extends boolean = false>(options: Options<AmendTitleApiJobsJobIdTitlesTitleIdAmendPostData, ThrowOnError>): RequestResult<AmendTitleApiJobsJobIdTitlesTitleIdAmendPostResponses, AmendTitleApiJobsJobIdTitlesTitleIdAmendPostErrors, ThrowOnError> => (options.client ?? client).post<AmendTitleApiJobsJobIdTitlesTitleIdAmendPostResponses, AmendTitleApiJobsJobIdTitlesTitleIdAmendPostErrors, ThrowOnError>({
+    url: '/api/jobs/{job_id}/titles/{title_id}/amend',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Llm Match Status
+ *
+ * Whether a background AI match is running for the title, and its last outcome.
+ */
+export const llmMatchStatusApiJobsJobIdTitlesTitleIdLlmMatchGet = <ThrowOnError extends boolean = false>(options: Options<LlmMatchStatusApiJobsJobIdTitlesTitleIdLlmMatchGetData, ThrowOnError>): RequestResult<LlmMatchStatusApiJobsJobIdTitlesTitleIdLlmMatchGetResponses, LlmMatchStatusApiJobsJobIdTitlesTitleIdLlmMatchGetErrors, ThrowOnError> => (options.client ?? client).get<LlmMatchStatusApiJobsJobIdTitlesTitleIdLlmMatchGetResponses, LlmMatchStatusApiJobsJobIdTitlesTitleIdLlmMatchGetErrors, ThrowOnError>({ url: '/api/jobs/{job_id}/titles/{title_id}/llm-match', ...options });
+
+/**
+ * Llm Match Title
+ *
+ * Return the saved suggestion, or run matching with the current AI settings.
+ *
+ * ``force=true`` replaces a saved suggestion on success. Overlapping requests
+ * for the same title share one attempt, including forced retries and failures.
+ * ``season`` supplies the season for a job that has none (#935); see
+ * ``_match_and_persist_llm_suggestion``.
+ *
+ * By default the request is held until matching ends, which can take minutes
+ * of transcription. With ``background=true`` it returns 202 at once; progress
+ * arrives as ``title_activity`` messages and the outcome, with the status and
+ * body this request would otherwise have answered, as ``llm_match_result``
+ * (also readable with ``GET`` on this path).
+ */
+export const llmMatchTitleApiJobsJobIdTitlesTitleIdLlmMatchPost = <ThrowOnError extends boolean = false>(options: Options<LlmMatchTitleApiJobsJobIdTitlesTitleIdLlmMatchPostData, ThrowOnError>): RequestResult<LlmMatchTitleApiJobsJobIdTitlesTitleIdLlmMatchPostResponses, LlmMatchTitleApiJobsJobIdTitlesTitleIdLlmMatchPostErrors, ThrowOnError> => (options.client ?? client).post<LlmMatchTitleApiJobsJobIdTitlesTitleIdLlmMatchPostResponses, LlmMatchTitleApiJobsJobIdTitlesTitleIdLlmMatchPostErrors, ThrowOnError>({ url: '/api/jobs/{job_id}/titles/{title_id}/llm-match', ...options });
+
+/**
+ * Stream Title Media
+ *
+ * Stream a ripped track for playback in an external player.
+ *
+ * Serves the raw file untouched (a rip is MKV; a manual import may be MP4 or
+ * a transport stream). Browsers cannot decode disc-native codecs (MPEG-2/HEVC
+ * video, DTS/TrueHD/AC3 audio), so this is consumed by VLC/MPV
+ * and friends via the companion playlist endpoint, not by a <video> element.
+ * Starlette's FileResponse implements Range/206/416, so seeking works without
+ * any handling here.
+ */
+export const streamTitleMediaApiJobsJobIdTitlesTitleIdMediaGet = <ThrowOnError extends boolean = false>(options: Options<StreamTitleMediaApiJobsJobIdTitlesTitleIdMediaGetData, ThrowOnError>): RequestResult<StreamTitleMediaApiJobsJobIdTitlesTitleIdMediaGetResponses, StreamTitleMediaApiJobsJobIdTitlesTitleIdMediaGetErrors, ThrowOnError> => (options.client ?? client).get<StreamTitleMediaApiJobsJobIdTitlesTitleIdMediaGetResponses, StreamTitleMediaApiJobsJobIdTitlesTitleIdMediaGetErrors, ThrowOnError>({ url: '/api/jobs/{job_id}/titles/{title_id}/media', ...options });
+
+/**
+ * Title Playlist
+ *
+ * Return a one-entry .m3u pointing at this track's media URL.
+ *
+ * The browser downloads this and the OS hands it to whatever owns .m3u,
+ * which is how the track reaches a native player.
+ *
+ * The media URL is built from the *request* URL, so it carries the host the
+ * dashboard was actually reached on. Deriving it from settings.host instead
+ * would emit ``localhost`` for every remote user: correct on the backend
+ * machine, broken everywhere else, and invisible in local testing.
+ *
+ * Dev-mode note: Vite's dev proxy sets ``changeOrigin: true``
+ * (``frontend/vite.config.ts``), which rewrites the ``Host`` header seen
+ * here to ``localhost:<backend port>``. So in dev this playlist's media URL
+ * points at the backend origin while the frontend's own copied stream URL
+ * uses the Vite origin — both work, but they visibly disagree, which is a
+ * ``changeOrigin`` artifact of the dev proxy, not a bug. Production serves
+ * the dashboard and the API from one origin, so this does not occur there.
+ */
+export const titlePlaylistApiJobsJobIdTitlesTitleIdPlaylistM3uGet = <ThrowOnError extends boolean = false>(options: Options<TitlePlaylistApiJobsJobIdTitlesTitleIdPlaylistM3uGetData, ThrowOnError>): RequestResult<TitlePlaylistApiJobsJobIdTitlesTitleIdPlaylistM3uGetResponses, TitlePlaylistApiJobsJobIdTitlesTitleIdPlaylistM3uGetErrors, ThrowOnError> => (options.client ?? client).get<TitlePlaylistApiJobsJobIdTitlesTitleIdPlaylistM3uGetResponses, TitlePlaylistApiJobsJobIdTitlesTitleIdPlaylistM3uGetErrors, ThrowOnError>({ url: '/api/jobs/{job_id}/titles/{title_id}/playlist.m3u', ...options });
+
+/**
+ * Reassign Episode
+ *
+ * Manually reassign an episode for a title.
+ */
+export const reassignEpisodeApiJobsJobIdTitlesTitleIdReassignPost = <ThrowOnError extends boolean = false>(options: Options<ReassignEpisodeApiJobsJobIdTitlesTitleIdReassignPostData, ThrowOnError>): RequestResult<ReassignEpisodeApiJobsJobIdTitlesTitleIdReassignPostResponses, ReassignEpisodeApiJobsJobIdTitlesTitleIdReassignPostErrors, ThrowOnError> => (options.client ?? client).post<ReassignEpisodeApiJobsJobIdTitlesTitleIdReassignPostResponses, ReassignEpisodeApiJobsJobIdTitlesTitleIdReassignPostErrors, ThrowOnError>({
+    url: '/api/jobs/{job_id}/titles/{title_id}/reassign',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Rematch Title
+ *
+ * Re-match a single title with optional source preference.
+ */
+export const rematchTitleApiJobsJobIdTitlesTitleIdRematchPost = <ThrowOnError extends boolean = false>(options: Options<RematchTitleApiJobsJobIdTitlesTitleIdRematchPostData, ThrowOnError>): RequestResult<RematchTitleApiJobsJobIdTitlesTitleIdRematchPostResponses, RematchTitleApiJobsJobIdTitlesTitleIdRematchPostErrors, ThrowOnError> => (options.client ?? client).post<RematchTitleApiJobsJobIdTitlesTitleIdRematchPostResponses, RematchTitleApiJobsJobIdTitlesTitleIdRematchPostErrors, ThrowOnError>({
+    url: '/api/jobs/{job_id}/titles/{title_id}/rematch',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Rerip Title
+ *
+ * Manually re-rip a single rip-failed title using the disc in the drive.
+ */
+export const reripTitleApiJobsJobIdTitlesTitleIdReripPost = <ThrowOnError extends boolean = false>(options: Options<ReripTitleApiJobsJobIdTitlesTitleIdReripPostData, ThrowOnError>): RequestResult<ReripTitleApiJobsJobIdTitlesTitleIdReripPostResponses, ReripTitleApiJobsJobIdTitlesTitleIdReripPostErrors, ThrowOnError> => (options.client ?? client).post<ReripTitleApiJobsJobIdTitlesTitleIdReripPostResponses, ReripTitleApiJobsJobIdTitlesTitleIdReripPostErrors, ThrowOnError>({ url: '/api/jobs/{job_id}/titles/{title_id}/rerip', ...options });
+
+/**
+ * Skip Title
+ *
+ * Skip a single track stuck in ripping/matching, without forcing the whole job.
+ */
+export const skipTitleApiJobsJobIdTitlesTitleIdSkipPost = <ThrowOnError extends boolean = false>(options: Options<SkipTitleApiJobsJobIdTitlesTitleIdSkipPostData, ThrowOnError>): RequestResult<SkipTitleApiJobsJobIdTitlesTitleIdSkipPostResponses, SkipTitleApiJobsJobIdTitlesTitleIdSkipPostErrors, ThrowOnError> => (options.client ?? client).post<SkipTitleApiJobsJobIdTitlesTitleIdSkipPostResponses, SkipTitleApiJobsJobIdTitlesTitleIdSkipPostErrors, ThrowOnError>({
+    url: '/api/jobs/{job_id}/titles/{title_id}/skip',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Skip Rip Title
+ *
+ * Skip a queued/not-yet-ripped title so MakeMKV does not rip it.
+ */
+export const skipRipTitleApiJobsJobIdTitlesTitleIdSkipRipPost = <ThrowOnError extends boolean = false>(options: Options<SkipRipTitleApiJobsJobIdTitlesTitleIdSkipRipPostData, ThrowOnError>): RequestResult<SkipRipTitleApiJobsJobIdTitlesTitleIdSkipRipPostResponses, SkipRipTitleApiJobsJobIdTitlesTitleIdSkipRipPostErrors, ThrowOnError> => (options.client ?? client).post<SkipRipTitleApiJobsJobIdTitlesTitleIdSkipRipPostResponses, SkipRipTitleApiJobsJobIdTitlesTitleIdSkipRipPostErrors, ThrowOnError>({ url: '/api/jobs/{job_id}/titles/{title_id}/skip-rip', ...options });
+
+/**
+ * Stop Rip Title
+ *
+ * Stop the title being ripped now, discard it, and move on to the next.
+ *
+ * Opt-in: refused unless the ``stop_track_enabled`` setting is on.
+ */
+export const stopRipTitleApiJobsJobIdTitlesTitleIdStopRipPost = <ThrowOnError extends boolean = false>(options: Options<StopRipTitleApiJobsJobIdTitlesTitleIdStopRipPostData, ThrowOnError>): RequestResult<StopRipTitleApiJobsJobIdTitlesTitleIdStopRipPostResponses, StopRipTitleApiJobsJobIdTitlesTitleIdStopRipPostErrors, ThrowOnError> => (options.client ?? client).post<StopRipTitleApiJobsJobIdTitlesTitleIdStopRipPostResponses, StopRipTitleApiJobsJobIdTitlesTitleIdStopRipPostErrors, ThrowOnError>({ url: '/api/jobs/{job_id}/titles/{title_id}/stop-rip', ...options });
+
+/**
+ * Unskip Rip Title
+ *
+ * Reverse a skip while the title's file has not been written yet.
+ */
+export const unskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPost = <ThrowOnError extends boolean = false>(options: Options<UnskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPostData, ThrowOnError>): RequestResult<UnskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPostResponses, UnskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPostErrors, ThrowOnError> => (options.client ?? client).post<UnskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPostResponses, UnskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPostErrors, ThrowOnError>({ url: '/api/jobs/{job_id}/titles/{title_id}/unskip-rip', ...options });
+
+/**
+ * Arm Manual Identity
+ *
+ * Arm a drive with a user-asserted identity for the next disc inserted.
+ *
+ * Rejects with 409 when the drive already holds a non-terminal job: that disc
+ * is already being worked on, and the caller should edit that job's identity
+ * instead of arming for a disc that will not be inserted.
+ */
+export const armManualIdentityApiManualArmPost = <ThrowOnError extends boolean = false>(options: Options<ArmManualIdentityApiManualArmPostData, ThrowOnError>): RequestResult<ArmManualIdentityApiManualArmPostResponses, ArmManualIdentityApiManualArmPostErrors, ThrowOnError> => (options.client ?? client).post<ArmManualIdentityApiManualArmPostResponses, ArmManualIdentityApiManualArmPostErrors, ThrowOnError>({
+    url: '/api/manual/arm',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List Armed Drives
+ *
+ * Snapshot every currently-armed drive.
+ *
+ * Lets the dashboard restore its ``ArmedDriveCard``s on page load and after a
+ * WebSocket reconnect (the ``drive_armed`` push only carries live deltas), the
+ * same way ``GET /api/parked-discs`` reseeds parked discs.
+ */
+export const listArmedDrivesApiManualArmedGet = <ThrowOnError extends boolean = false>(options?: Options<ListArmedDrivesApiManualArmedGetData, ThrowOnError>): RequestResult<ListArmedDrivesApiManualArmedGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListArmedDrivesApiManualArmedGetResponses, unknown, ThrowOnError>({ url: '/api/manual/armed', ...options });
+
+/**
+ * Disarm Manual Identity
+ *
+ * Clear a drive's armed identity. Idempotent.
+ */
+export const disarmManualIdentityApiManualDisarmPost = <ThrowOnError extends boolean = false>(options: Options<DisarmManualIdentityApiManualDisarmPostData, ThrowOnError>): RequestResult<DisarmManualIdentityApiManualDisarmPostResponses, DisarmManualIdentityApiManualDisarmPostErrors, ThrowOnError> => (options.client ?? client).post<DisarmManualIdentityApiManualDisarmPostResponses, DisarmManualIdentityApiManualDisarmPostErrors, ThrowOnError>({
+    url: '/api/manual/disarm',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Network Info
+ *
+ * Report whether the dashboard is reachable on the LAN and at what URL.
+ *
+ * ``active_lan_bound`` reflects the address uvicorn actually bound this
+ * session; when it disagrees with ``lan_access_enabled`` the UI shows a
+ * "restart to apply" notice.
+ */
+export const getNetworkInfoApiNetworkInfoGet = <ThrowOnError extends boolean = false>(options?: Options<GetNetworkInfoApiNetworkInfoGetData, ThrowOnError>): RequestResult<GetNetworkInfoApiNetworkInfoGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetNetworkInfoApiNetworkInfoGetResponses, unknown, ThrowOnError>({ url: '/api/network/info', ...options });
+
+/**
+ * Get Parked Discs
+ *
+ * Discs detected while first-run setup was incomplete (pipeline parked).
+ *
+ * Seeds the dashboard banner on page load; live changes ride the
+ * ``parked_discs`` WebSocket broadcast.
+ */
+export const getParkedDiscsApiParkedDiscsGet = <ThrowOnError extends boolean = false>(options?: Options<GetParkedDiscsApiParkedDiscsGetData, ThrowOnError>): RequestResult<GetParkedDiscsApiParkedDiscsGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetParkedDiscsApiParkedDiscsGetResponses, unknown, ThrowOnError>({ url: '/api/parked-discs', ...options });
+
+/**
+ * Restart Backend
+ *
+ * Relaunch a packaged build so startup-only settings apply (#722).
+ *
+ * Same guards as ``/updates/restart``: packaged builds only, and never while a
+ * disc operation is running. The relaunch runs after the response is sent.
+ */
+export const restartBackendApiRestartPost = <ThrowOnError extends boolean = false>(options?: Options<RestartBackendApiRestartPostData, ThrowOnError>): RequestResult<RestartBackendApiRestartPostResponses, unknown, ThrowOnError> => (options?.client ?? client).post<RestartBackendApiRestartPostResponses, unknown, ThrowOnError>({ url: '/api/restart', ...options });
+
+/**
+ * Restart Status
+ *
+ * Whether Engram can restart itself, and whether a job is in the way (#722).
+ */
+export const restartStatusApiRestartStatusGet = <ThrowOnError extends boolean = false>(options?: Options<RestartStatusApiRestartStatusGetData, ThrowOnError>): RequestResult<RestartStatusApiRestartStatusGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<RestartStatusApiRestartStatusGetResponses, unknown, ThrowOnError>({ url: '/api/restart/status', ...options });
+
+/**
+ * Get Show Ordering
+ *
+ * Return a show's effective output ordering and whether it's an explicit override.
+ */
+export const getShowOrderingApiShowsTmdbIdOrderingGet = <ThrowOnError extends boolean = false>(options: Options<GetShowOrderingApiShowsTmdbIdOrderingGetData, ThrowOnError>): RequestResult<GetShowOrderingApiShowsTmdbIdOrderingGetResponses, GetShowOrderingApiShowsTmdbIdOrderingGetErrors, ThrowOnError> => (options.client ?? client).get<GetShowOrderingApiShowsTmdbIdOrderingGetResponses, GetShowOrderingApiShowsTmdbIdOrderingGetErrors, ThrowOnError>({ url: '/api/shows/{tmdb_id}/ordering', ...options });
+
+/**
+ * Set Show Ordering
+ *
+ * Set (upsert) a show's output ordering preference.
+ *
+ * Divergence is a property of the show, so ordering is stored per show (by
+ * tmdb_id) and applied to future organizes — not threaded through individual
+ * review decisions. Resolves and caches the episode-group id eagerly.
+ */
+export const setShowOrderingApiShowsTmdbIdOrderingPut = <ThrowOnError extends boolean = false>(options: Options<SetShowOrderingApiShowsTmdbIdOrderingPutData, ThrowOnError>): RequestResult<SetShowOrderingApiShowsTmdbIdOrderingPutResponses, SetShowOrderingApiShowsTmdbIdOrderingPutErrors, ThrowOnError> => (options.client ?? client).put<SetShowOrderingApiShowsTmdbIdOrderingPutResponses, SetShowOrderingApiShowsTmdbIdOrderingPutErrors, ThrowOnError>({
+    url: '/api/shows/{tmdb_id}/ordering',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Dismiss Tvdb Suggestion
+ *
+ * Stop suggesting TheTVDB numbering for this show.
+ */
+export const dismissTvdbSuggestionApiShowsTmdbIdTvdbSuggestionDismissPost = <ThrowOnError extends boolean = false>(options: Options<DismissTvdbSuggestionApiShowsTmdbIdTvdbSuggestionDismissPostData, ThrowOnError>): RequestResult<DismissTvdbSuggestionApiShowsTmdbIdTvdbSuggestionDismissPostResponses, DismissTvdbSuggestionApiShowsTmdbIdTvdbSuggestionDismissPostErrors, ThrowOnError> => (options.client ?? client).post<DismissTvdbSuggestionApiShowsTmdbIdTvdbSuggestionDismissPostResponses, DismissTvdbSuggestionApiShowsTmdbIdTvdbSuggestionDismissPostErrors, ThrowOnError>({ url: '/api/shows/{tmdb_id}/tvdb-suggestion/dismiss', ...options });
+
+/**
+ * Simulate Advance Job
+ *
+ * Manually advance a job to the next state. Only available in debug mode.
+ */
+export const simulateAdvanceJobApiSimulateAdvanceJobJobIdPost = <ThrowOnError extends boolean = false>(options: Options<SimulateAdvanceJobApiSimulateAdvanceJobJobIdPostData, ThrowOnError>): RequestResult<SimulateAdvanceJobApiSimulateAdvanceJobJobIdPostResponses, SimulateAdvanceJobApiSimulateAdvanceJobJobIdPostErrors, ThrowOnError> => (options.client ?? client).post<SimulateAdvanceJobApiSimulateAdvanceJobJobIdPostResponses, SimulateAdvanceJobApiSimulateAdvanceJobJobIdPostErrors, ThrowOnError>({ url: '/api/simulate/advance-job/{job_id}', ...options });
+
+/**
+ * Simulate Fail Job
+ *
+ * Transition a job to FAILED via the state machine, firing terminal callbacks. DEBUG only.
+ */
+export const simulateFailJobApiSimulateFailJobJobIdPost = <ThrowOnError extends boolean = false>(options: Options<SimulateFailJobApiSimulateFailJobJobIdPostData, ThrowOnError>): RequestResult<SimulateFailJobApiSimulateFailJobJobIdPostResponses, SimulateFailJobApiSimulateFailJobJobIdPostErrors, ThrowOnError> => (options.client ?? client).post<SimulateFailJobApiSimulateFailJobJobIdPostResponses, SimulateFailJobApiSimulateFailJobJobIdPostErrors, ThrowOnError>({ url: '/api/simulate/fail-job/{job_id}', ...options });
+
+/**
+ * Simulate Insert Disc
+ *
+ * Simulate a disc insertion. Only available in debug mode.
+ */
+export const simulateInsertDiscApiSimulateInsertDiscPost = <ThrowOnError extends boolean = false>(options: Options<SimulateInsertDiscApiSimulateInsertDiscPostData, ThrowOnError>): RequestResult<SimulateInsertDiscApiSimulateInsertDiscPostResponses, SimulateInsertDiscApiSimulateInsertDiscPostErrors, ThrowOnError> => (options.client ?? client).post<SimulateInsertDiscApiSimulateInsertDiscPostResponses, SimulateInsertDiscApiSimulateInsertDiscPostErrors, ThrowOnError>({
+    url: '/api/simulate/insert-disc',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Simulate Insert Disc From Staging
+ *
+ * Simulate disc insertion using real MKV files from a staging directory.
+ * Simulates ripping per track with progress updates.
+ * Only available in debug mode.
+ */
+export const simulateInsertDiscFromStagingApiSimulateInsertDiscFromStagingPost = <ThrowOnError extends boolean = false>(options: Options<SimulateInsertDiscFromStagingApiSimulateInsertDiscFromStagingPostData, ThrowOnError>): RequestResult<SimulateInsertDiscFromStagingApiSimulateInsertDiscFromStagingPostResponses, SimulateInsertDiscFromStagingApiSimulateInsertDiscFromStagingPostErrors, ThrowOnError> => (options.client ?? client).post<SimulateInsertDiscFromStagingApiSimulateInsertDiscFromStagingPostResponses, SimulateInsertDiscFromStagingApiSimulateInsertDiscFromStagingPostErrors, ThrowOnError>({ url: '/api/simulate/insert-disc-from-staging', ...options });
+
+/**
+ * Simulate Remove Disc
+ *
+ * Simulate a disc removal. Only available in debug mode.
+ */
+export const simulateRemoveDiscApiSimulateRemoveDiscPost = <ThrowOnError extends boolean = false>(options?: Options<SimulateRemoveDiscApiSimulateRemoveDiscPostData, ThrowOnError>): RequestResult<SimulateRemoveDiscApiSimulateRemoveDiscPostResponses, SimulateRemoveDiscApiSimulateRemoveDiscPostErrors, ThrowOnError> => (options?.client ?? client).post<SimulateRemoveDiscApiSimulateRemoveDiscPostResponses, SimulateRemoveDiscApiSimulateRemoveDiscPostErrors, ThrowOnError>({ url: '/api/simulate/remove-disc', ...options });
+
+/**
+ * Reset All Jobs
+ *
+ * Delete ALL jobs and titles regardless of state. Debug mode only.
+ */
+export const resetAllJobsApiSimulateResetAllJobsDelete = <ThrowOnError extends boolean = false>(options?: Options<ResetAllJobsApiSimulateResetAllJobsDeleteData, ThrowOnError>): RequestResult<ResetAllJobsApiSimulateResetAllJobsDeleteResponses, unknown, ThrowOnError> => (options?.client ?? client).delete<ResetAllJobsApiSimulateResetAllJobsDeleteResponses, unknown, ThrowOnError>({ url: '/api/simulate/reset-all-jobs', ...options });
+
+/**
+ * Simulate Seed Incomplete Rip
+ *
+ * Seed a REVIEW_NEEDED job with one incomplete_rip title. Debug mode only.
+ */
+export const simulateSeedIncompleteRipApiSimulateSeedIncompleteRipPost = <ThrowOnError extends boolean = false>(options?: Options<SimulateSeedIncompleteRipApiSimulateSeedIncompleteRipPostData, ThrowOnError>): RequestResult<SimulateSeedIncompleteRipApiSimulateSeedIncompleteRipPostResponses, SimulateSeedIncompleteRipApiSimulateSeedIncompleteRipPostErrors, ThrowOnError> => (options?.client ?? client).post<SimulateSeedIncompleteRipApiSimulateSeedIncompleteRipPostResponses, SimulateSeedIncompleteRipApiSimulateSeedIncompleteRipPostErrors, ThrowOnError>({ url: '/api/simulate/seed-incomplete-rip', ...options });
+
+/**
+ * Simulate Step Job
+ *
+ * Advance a job via the state machine, firing terminal callbacks (Discord, etc). DEBUG only.
+ */
+export const simulateStepJobApiSimulateStepJobJobIdPost = <ThrowOnError extends boolean = false>(options: Options<SimulateStepJobApiSimulateStepJobJobIdPostData, ThrowOnError>): RequestResult<SimulateStepJobApiSimulateStepJobJobIdPostResponses, SimulateStepJobApiSimulateStepJobJobIdPostErrors, ThrowOnError> => (options.client ?? client).post<SimulateStepJobApiSimulateStepJobJobIdPostResponses, SimulateStepJobApiSimulateStepJobJobIdPostErrors, ThrowOnError>({ url: '/api/simulate/step-job/{job_id}', ...options });
+
+/**
+ * Trigger Real Scan
+ *
+ * Trigger a real disc scan and rip pipeline. Only available in debug mode.
+ *
+ * This fires the same event as a physical disc insertion, using the real
+ * MakeMKV extractor to scan and rip the disc currently in the drive.
+ */
+export const triggerRealScanApiSimulateTriggerRealScanPost = <ThrowOnError extends boolean = false>(options?: Options<TriggerRealScanApiSimulateTriggerRealScanPostData, ThrowOnError>): RequestResult<TriggerRealScanApiSimulateTriggerRealScanPostResponses, TriggerRealScanApiSimulateTriggerRealScanPostErrors, ThrowOnError> => (options?.client ?? client).post<TriggerRealScanApiSimulateTriggerRealScanPostResponses, TriggerRealScanApiSimulateTriggerRealScanPostErrors, ThrowOnError>({ url: '/api/simulate/trigger-real-scan', ...options });
+
+/**
+ * Import From Staging
+ *
+ * Import pre-ripped video files from a staging directory.
+ *
+ * Creates a real job that skips the ripping phase and proceeds
+ * directly to identification, matching, and organization.
+ * Available in all modes (no DEBUG required).
+ *
+ * A blocked import (``{"status": "blocked", "reason": "already_imported", ...}``)
+ * cannot be forced through this endpoint; there is no ``force`` parameter here.
+ * Per-unit ``force_keys`` overrides are only available on
+ * ``POST /api/import/start``.
+ */
+export const importFromStagingApiStagingImportPost = <ThrowOnError extends boolean = false>(options: Options<ImportFromStagingApiStagingImportPostData, ThrowOnError>): RequestResult<ImportFromStagingApiStagingImportPostResponses, ImportFromStagingApiStagingImportPostErrors, ThrowOnError> => (options.client ?? client).post<ImportFromStagingApiStagingImportPostResponses, ImportFromStagingApiStagingImportPostErrors, ThrowOnError>({
+    url: '/api/staging/import',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Cleanup Job Staging
+ *
+ * Delete staging files for a specific job.
+ */
+export const cleanupJobStagingApiStagingJobJobIdDelete = <ThrowOnError extends boolean = false>(options: Options<CleanupJobStagingApiStagingJobJobIdDeleteData, ThrowOnError>): RequestResult<CleanupJobStagingApiStagingJobJobIdDeleteResponses, CleanupJobStagingApiStagingJobJobIdDeleteErrors, ThrowOnError> => (options.client ?? client).delete<CleanupJobStagingApiStagingJobJobIdDeleteResponses, CleanupJobStagingApiStagingJobJobIdDeleteErrors, ThrowOnError>({ url: '/api/staging/job/{job_id}', ...options });
+
+/**
+ * Cleanup Orphaned Staging
+ *
+ * Delete all orphaned staging directories.
+ */
+export const cleanupOrphanedStagingApiStagingOrphanedDelete = <ThrowOnError extends boolean = false>(options?: Options<CleanupOrphanedStagingApiStagingOrphanedDeleteData, ThrowOnError>): RequestResult<CleanupOrphanedStagingApiStagingOrphanedDeleteResponses, unknown, ThrowOnError> => (options?.client ?? client).delete<CleanupOrphanedStagingApiStagingOrphanedDeleteResponses, unknown, ThrowOnError>({ url: '/api/staging/orphaned', ...options });
+
+/**
+ * Get Orphaned Staging
+ *
+ * Find staging directories that don't belong to active jobs.
+ */
+export const getOrphanedStagingApiStagingOrphanedGet = <ThrowOnError extends boolean = false>(options?: Options<GetOrphanedStagingApiStagingOrphanedGetData, ThrowOnError>): RequestResult<GetOrphanedStagingApiStagingOrphanedGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetOrphanedStagingApiStagingOrphanedGetResponses, unknown, ThrowOnError>({ url: '/api/staging/orphaned', ...options });
+
+/**
+ * Get Staging Size
+ *
+ * Get total staging directory size and per-job breakdown.
+ */
+export const getStagingSizeApiStagingSizeGet = <ThrowOnError extends boolean = false>(options?: Options<GetStagingSizeApiStagingSizeGetData, ThrowOnError>): RequestResult<GetStagingSizeApiStagingSizeGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetStagingSizeApiStagingSizeGetResponses, unknown, ThrowOnError>({ url: '/api/staging/size', ...options });
+
+/**
+ * Test Match
+ *
+ * Match an MKV file against cached subtitles to identify the episode.
+ *
+ * Requires subtitles to already be cached (run /api/test/subtitles first).
+ */
+export const testMatchApiTestMatchPost = <ThrowOnError extends boolean = false>(options: Options<TestMatchApiTestMatchPostData, ThrowOnError>): RequestResult<TestMatchApiTestMatchPostResponses, TestMatchApiTestMatchPostErrors, ThrowOnError> => (options.client ?? client).post<TestMatchApiTestMatchPostResponses, TestMatchApiTestMatchPostErrors, ThrowOnError>({
+    url: '/api/test/match',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Test Subtitles
+ *
+ * Download subtitles for a TV show season via Addic7ed + TMDB.
+ *
+ * This is a slow operation (~3s per episode due to rate limiting).
+ */
+export const testSubtitlesApiTestSubtitlesPost = <ThrowOnError extends boolean = false>(options: Options<TestSubtitlesApiTestSubtitlesPostData, ThrowOnError>): RequestResult<TestSubtitlesApiTestSubtitlesPostResponses, TestSubtitlesApiTestSubtitlesPostErrors, ThrowOnError> => (options.client ?? client).post<TestSubtitlesApiTestSubtitlesPostResponses, TestSubtitlesApiTestSubtitlesPostErrors, ThrowOnError>({
+    url: '/api/test/subtitles',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Test Transcribe
+ *
+ * Transcribe an audio chunk from a video file using Whisper ASR.
+ *
+ * CPU/GPU-bound operation. First call has cold-start cost for model loading.
+ */
+export const testTranscribeApiTestTranscribePost = <ThrowOnError extends boolean = false>(options: Options<TestTranscribeApiTestTranscribePostData, ThrowOnError>): RequestResult<TestTranscribeApiTestTranscribePostResponses, TestTranscribeApiTestTranscribePostErrors, ThrowOnError> => (options.client ?? client).post<TestTranscribeApiTestTranscribePostResponses, TestTranscribeApiTestTranscribePostErrors, ThrowOnError>({
+    url: '/api/test/transcribe',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Tmdb Search
+ *
+ * Search TMDB for TV shows and movies. Returns merged results.
+ */
+export const tmdbSearchApiTmdbSearchGet = <ThrowOnError extends boolean = false>(options: Options<TmdbSearchApiTmdbSearchGetData, ThrowOnError>): RequestResult<TmdbSearchApiTmdbSearchGetResponses, TmdbSearchApiTmdbSearchGetErrors, ThrowOnError> => (options.client ?? client).get<TmdbSearchApiTmdbSearchGetResponses, TmdbSearchApiTmdbSearchGetErrors, ThrowOnError>({ url: '/api/tmdb/search', ...options });
+
+/**
+ * Tmdb Show Seasons
+ *
+ * The season numbers TMDB lists for a show (0 is specials).
+ *
+ * Lets the identify dialog flag a show that has no season the disc names, such
+ * as a one-season miniseries offered for a "Season 3" disc of the same-name
+ * series. ``season_numbers`` is null when TMDB can't be reached; the details
+ * come from the shared show-details cache.
+ */
+export const tmdbShowSeasonsApiTmdbTvTmdbIdSeasonsGet = <ThrowOnError extends boolean = false>(options: Options<TmdbShowSeasonsApiTmdbTvTmdbIdSeasonsGetData, ThrowOnError>): RequestResult<TmdbShowSeasonsApiTmdbTvTmdbIdSeasonsGetResponses, TmdbShowSeasonsApiTmdbTvTmdbIdSeasonsGetErrors, ThrowOnError> => (options.client ?? client).get<TmdbShowSeasonsApiTmdbTvTmdbIdSeasonsGetResponses, TmdbShowSeasonsApiTmdbTvTmdbIdSeasonsGetErrors, ThrowOnError>({ url: '/api/tmdb/tv/{tmdb_id}/seasons', ...options });
+
+/**
+ * Restart For Update
+ *
+ * Schedule update application after response is sent.
+ *
+ * Returns 200 immediately; actual restart happens in a BackgroundTask so the
+ * response has time to reach the client before the process exits/exec's.
+ */
+export const restartForUpdateApiUpdatesRestartPost = <ThrowOnError extends boolean = false>(options?: Options<RestartForUpdateApiUpdatesRestartPostData, ThrowOnError>): RequestResult<RestartForUpdateApiUpdatesRestartPostResponses, unknown, ThrowOnError> => (options?.client ?? client).post<RestartForUpdateApiUpdatesRestartPostResponses, unknown, ThrowOnError>({ url: '/api/updates/restart', ...options });
+
+/**
+ * Skip Update Version
+ *
+ * Persist user's choice to skip a specific version.
+ */
+export const skipUpdateVersionApiUpdatesSkipPost = <ThrowOnError extends boolean = false>(options: Options<SkipUpdateVersionApiUpdatesSkipPostData, ThrowOnError>): RequestResult<SkipUpdateVersionApiUpdatesSkipPostResponses, SkipUpdateVersionApiUpdatesSkipPostErrors, ThrowOnError> => (options.client ?? client).post<SkipUpdateVersionApiUpdatesSkipPostResponses, SkipUpdateVersionApiUpdatesSkipPostErrors, ThrowOnError>({
+    url: '/api/updates/skip',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Update Status
+ *
+ * Get current update check state.
+ */
+export const getUpdateStatusApiUpdatesStatusGet = <ThrowOnError extends boolean = false>(options?: Options<GetUpdateStatusApiUpdatesStatusGetData, ThrowOnError>): RequestResult<GetUpdateStatusApiUpdatesStatusGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetUpdateStatusApiUpdatesStatusGetResponses, unknown, ThrowOnError>({ url: '/api/updates/status', ...options });
+
+/**
+ * Validate Ai
+ *
+ * Verify an AI provider credential with one real, tiny completion.
+ *
+ * Deliberately routed through the same ``complete_json`` the episode matcher
+ * uses, rather than a bespoke auth ping: a ping would exercise a different
+ * endpoint, without the structured-output convention, and could therefore pass
+ * while real matching fails. Gated to the host (or an opted-in LAN) because,
+ * unlike the other validators, this one makes a real outbound request — to a
+ * paid hosted API for a remote provider, or to whatever local server the user
+ * pointed it at.
+ */
+export const validateAiApiValidateAiPost = <ThrowOnError extends boolean = false>(options: Options<ValidateAiApiValidateAiPostData, ThrowOnError>): RequestResult<ValidateAiApiValidateAiPostResponses, ValidateAiApiValidateAiPostErrors, ThrowOnError> => (options.client ?? client).post<ValidateAiApiValidateAiPostResponses, ValidateAiApiValidateAiPostErrors, ThrowOnError>({
+    url: '/api/validate/ai',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Validate Discord Template Endpoint
+ *
+ * Validate a Discord notification template string (chevron/mustache syntax).
+ *
+ * Live per-keystroke check for ConfigWizard; PUT /api/config re-validates via
+ * the same underlying function before persisting, so this is UX-only — it
+ * can't be bypassed to skip the real enforcement.
+ */
+export const validateDiscordTemplateEndpointApiValidateDiscordTemplatePost = <ThrowOnError extends boolean = false>(options: Options<ValidateDiscordTemplateEndpointApiValidateDiscordTemplatePostData, ThrowOnError>): RequestResult<ValidateDiscordTemplateEndpointApiValidateDiscordTemplatePostResponses, ValidateDiscordTemplateEndpointApiValidateDiscordTemplatePostErrors, ThrowOnError> => (options.client ?? client).post<ValidateDiscordTemplateEndpointApiValidateDiscordTemplatePostResponses, ValidateDiscordTemplateEndpointApiValidateDiscordTemplatePostErrors, ThrowOnError>({
+    url: '/api/validate/discord-template',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Test Discord Webhook
+ *
+ * Post a sample notification so the user can confirm the saved webhook works.
+ *
+ * Takes NO request body on purpose. An earlier revision accepted a URL so the
+ * user could test before saving, but that made an HTTP request body the target
+ * of a server-side request, which is server-side request forgery however
+ * carefully the value is validated first. Testing only the persisted value
+ * also answers the more useful question: the saved webhook is the one real
+ * notifications will use, so a test of an unsaved string can pass and still
+ * leave the user with a broken configuration.
+ *
+ * Builds the sample through the real build_embed path, so a passing test
+ * exercises the production builder rather than a stub, and posts with
+ * ``raise_on_error=True`` so a rejection by Discord (revoked webhook, deleted
+ * channel) reports as invalid. Without that flag notify_discord swallows the
+ * failure and the button would cheerfully report success for a dead URL, which
+ * is the one thing it exists to rule out.
+ *
+ * Gated to the host (or an opted-in LAN) for the same reason as the AI
+ * validator: it is the one validator that triggers an outbound request the
+ * caller can provoke without owning the destination.
+ */
+export const testDiscordWebhookApiValidateDiscordWebhookPost = <ThrowOnError extends boolean = false>(options?: Options<TestDiscordWebhookApiValidateDiscordWebhookPostData, ThrowOnError>): RequestResult<TestDiscordWebhookApiValidateDiscordWebhookPostResponses, unknown, ThrowOnError> => (options?.client ?? client).post<TestDiscordWebhookApiValidateDiscordWebhookPostResponses, unknown, ThrowOnError>({ url: '/api/validate/discord-webhook', ...options });
+
+/**
+ * Validate Ffmpeg
+ *
+ * Validate FFmpeg installation. Empty path = check PATH.
+ */
+export const validateFfmpegApiValidateFfmpegPost = <ThrowOnError extends boolean = false>(options: Options<ValidateFfmpegApiValidateFfmpegPostData, ThrowOnError>): RequestResult<ValidateFfmpegApiValidateFfmpegPostResponses, ValidateFfmpegApiValidateFfmpegPostErrors, ThrowOnError> => (options.client ?? client).post<ValidateFfmpegApiValidateFfmpegPostResponses, ValidateFfmpegApiValidateFfmpegPostErrors, ThrowOnError>({
+    url: '/api/validate/ffmpeg',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Validate Fpcalc
+ *
+ * Validate a user-supplied fpcalc binary path.
+ */
+export const validateFpcalcApiValidateFpcalcPost = <ThrowOnError extends boolean = false>(options: Options<ValidateFpcalcApiValidateFpcalcPostData, ThrowOnError>): RequestResult<ValidateFpcalcApiValidateFpcalcPostResponses, ValidateFpcalcApiValidateFpcalcPostErrors, ThrowOnError> => (options.client ?? client).post<ValidateFpcalcApiValidateFpcalcPostResponses, ValidateFpcalcApiValidateFpcalcPostErrors, ThrowOnError>({
+    url: '/api/validate/fpcalc',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Validate Makemkv
+ *
+ * Validate MakeMKV installation by checking path and running without arguments.
+ */
+export const validateMakemkvApiValidateMakemkvPost = <ThrowOnError extends boolean = false>(options: Options<ValidateMakemkvApiValidateMakemkvPostData, ThrowOnError>): RequestResult<ValidateMakemkvApiValidateMakemkvPostResponses, ValidateMakemkvApiValidateMakemkvPostErrors, ThrowOnError> => (options.client ?? client).post<ValidateMakemkvApiValidateMakemkvPostResponses, ValidateMakemkvApiValidateMakemkvPostErrors, ThrowOnError>({
+    url: '/api/validate/makemkv',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Validate Opensubtitles
+ *
+ * Log in to OpenSubtitles with the entered (or saved) credentials (#723).
+ *
+ * Tells the failure modes apart, because each has a different fix: a wrong
+ * username or password (401), a rejected API key (403), a rate limit (429), an
+ * exhausted daily download quota (login succeeds but ``remaining_downloads`` is
+ * 0), and a network problem. Gated like the AI test since it makes a real
+ * outbound request with the user's credentials. The password and key are only
+ * ever sent to OpenSubtitles; nothing here echoes or logs them, and provider
+ * error bodies are not relayed because they can quote the submitted values.
+ */
+export const validateOpensubtitlesApiValidateOpensubtitlesPost = <ThrowOnError extends boolean = false>(options: Options<ValidateOpensubtitlesApiValidateOpensubtitlesPostData, ThrowOnError>): RequestResult<ValidateOpensubtitlesApiValidateOpensubtitlesPostResponses, ValidateOpensubtitlesApiValidateOpensubtitlesPostErrors, ThrowOnError> => (options.client ?? client).post<ValidateOpensubtitlesApiValidateOpensubtitlesPostResponses, ValidateOpensubtitlesApiValidateOpensubtitlesPostErrors, ThrowOnError>({
+    url: '/api/validate/opensubtitles',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Validate Path
+ *
+ * Check that a library/staging folder exists and Engram can write to it.
+ *
+ * Settings paths are the ones most likely to be quietly wrong — a typo, an
+ * offline NAS, a Docker volume owned by another uid — and the failure otherwise
+ * surfaces as an organize error hours later, after a full rip. The write test is
+ * a real touch/unlink, because on network shares and container mounts the
+ * permission bits regularly disagree with what the server can actually do.
+ *
+ * Gated like the other side-effecting validators in this module: the caller
+ * chooses the path, and the answer reports existence, writability and free
+ * space after really touching and unlinking a probe file there.
+ */
+export const validatePathApiValidatePathPost = <ThrowOnError extends boolean = false>(options: Options<ValidatePathApiValidatePathPostData, ThrowOnError>): RequestResult<ValidatePathApiValidatePathPostResponses, ValidatePathApiValidatePathPostErrors, ThrowOnError> => (options.client ?? client).post<ValidatePathApiValidatePathPostResponses, ValidatePathApiValidatePathPostErrors, ThrowOnError>({
+    url: '/api/validate/path',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Validate Tmdb
+ *
+ * Validate a TMDB API key by making a lightweight configuration request.
+ */
+export const validateTmdbApiValidateTmdbPost = <ThrowOnError extends boolean = false>(options: Options<ValidateTmdbApiValidateTmdbPostData, ThrowOnError>): RequestResult<ValidateTmdbApiValidateTmdbPostResponses, ValidateTmdbApiValidateTmdbPostErrors, ThrowOnError> => (options.client ?? client).post<ValidateTmdbApiValidateTmdbPostResponses, ValidateTmdbApiValidateTmdbPostErrors, ThrowOnError>({
+    url: '/api/validate/tmdb',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Health Check
+ *
+ * Health check endpoint.
+ */
+export const healthCheckHealthGet = <ThrowOnError extends boolean = false>(options?: Options<HealthCheckHealthGetData, ThrowOnError>): RequestResult<HealthCheckHealthGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<HealthCheckHealthGetResponses, unknown, ThrowOnError>({ url: '/health', ...options });
