@@ -43,6 +43,7 @@ import {
 import { episodeLabel, episodeOptions } from './episodeOptions';
 import { IdentityStep } from './IdentityStep';
 import { MovieConfirm } from './MovieConfirm';
+import { progressText, seasonProgress } from './seasonProgress';
 import { TrackRow, type TrackControl } from './TrackRow';
 
 /** Track states that have a file on disk to look at. */
@@ -142,6 +143,15 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
     const decidable = isTv && reviewing ? plan.tracks.filter(isDecidable) : [];
     const decidableIds = new Set(decidable.map((t) => t.title_id));
     const picked = decidable.filter((t) => selected.has(t.title_id));
+    // How far along the season is, with the choices as they stand.
+    const progress =
+        isTv && reviewing
+            ? seasonProgress(
+                  episodes,
+                  activeSeason,
+                  decidable.map((track) => codeFor(track, choices)),
+              )
+            : null;
     const setCodes = (tracks: ReviewTrack[], code: (track: ReviewTrack) => Code | null) =>
         setChoices((prev) => {
             const next = new Map(prev);
@@ -419,6 +429,15 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                     </select>
                     <span className="text-muted">The episode lists below follow this season.</span>
                 </label>
+            )}
+            {progress && activeSeason != null && (
+                <div className="border-t border-line/60 px-4 py-3 text-sm break-words text-muted" data-season-progress>
+                    {progressText(progress, activeSeason).map((line, i) => (
+                        <p key={line} className={i === 0 ? 'text-ink' : line.includes('filed again') ? 'text-warn' : undefined}>
+                            {line}
+                        </p>
+                    ))}
+                </div>
             )}
             {isTv && reviewing && roster && !roster.available && (
                 <p className="border-t border-line/60 px-4 py-3 text-sm break-words text-muted">
