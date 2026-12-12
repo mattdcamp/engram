@@ -216,6 +216,9 @@ class DiscJob(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     completed_at: datetime | None = Field(default=None)  # When job reached terminal state
     cleared_at: datetime | None = Field(default=None)  # Soft-delete: hidden from dashboard
+    # Removed from History by the user. Hides the record from /jobs/history and
+    # the stats; never touches library files. Only terminal jobs can be removed.
+    history_removed_at: datetime | None = Field(default=None)
     error_message: str | None = None
     destination_mode: str = Field(
         default="library", sa_column_kwargs={"server_default": text("'library'")}
@@ -253,6 +256,12 @@ class DiscJob(SQLModel, table=True):
     # evidence), "ai", "feature_seconds", "words", "excerpt", "checked_at"}. Set at
     # the movie finalize, cleared by a re-identify. None = never checked.
     dialogue_check_json: str | None = None
+    # What Engram identified the disc as on its own, kept the first time a person
+    # corrects the identity (re-identify, or an edit from History), JSON:
+    # {"title", "tmdb_id", "tmdb_name", "year", "content_type", "season",
+    # "source", "confidence", "recorded_at"}. None = never corrected since this
+    # was recorded (or corrected before it was, so Engram's pick is unknown).
+    auto_identity_json: str | None = None
     # Which episode numbering this job's matched_episode codes, references and
     # filenames use (TheTVDB spec 2026-10-08). "tmdb" is the canonical default;
     # "tvdb" means TheTVDB official order. server_default so rows that predate
@@ -386,6 +395,11 @@ class DiscTitle(SQLModel, table=True):
     # stays CANONICAL (aired order); these only describe the filename projection.
     episode_ordering: str | None = Field(default=None)  # e.g. "dvd"; None = aired/default
     episode_group_id: str | None = Field(default=None)  # TMDB group id used, if any
+    # Engram's own assignment for this track, kept the first time a person
+    # decides it (review, reassign, amend, an edit from History), JSON:
+    # {"matched_episode", "confidence", "source", "is_extra", "edition", "state",
+    # "recorded_at"}. None = no manual decision recorded.
+    auto_choice_json: str | None = Field(default=None)
 
     def audio_language_list(self) -> list[str | None] | None:
         """The scan's audio languages, or None when unknown or unreadable."""

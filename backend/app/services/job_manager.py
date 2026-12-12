@@ -2875,6 +2875,9 @@ class JobManager:
             if not title or title.job_id != job_id:
                 raise ValueError(f"Title {title_id} not found for job {job_id}")
 
+            from app.services.choice_record import record_auto_choice
+
+            record_auto_choice(title)  # Engram's pick, before the user's replaces it
             title.matched_episode = episode_code
             title.match_confidence = 1.0
             title.match_source = source
@@ -2942,6 +2945,10 @@ class JobManager:
             current = Path(title.organized_to)
             if not current.exists():
                 raise ValueError(f"Organized file is missing: {current}")
+
+            from app.services.choice_record import record_auto_choice
+
+            record_auto_choice(title)  # Engram's pick, before the user's replaces it
 
             show = job.tmdb_name or job.detected_title or job.volume_label
             tmdb_id = str(job.tmdb_id) if job.tmdb_id else None

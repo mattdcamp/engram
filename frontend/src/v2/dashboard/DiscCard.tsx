@@ -132,7 +132,7 @@ export function DiscCard({ job, summary }: { job: Job; summary?: DiscSummary }) 
                             ? `Already filed${shortDate(repeat.earlier_at) ? ` on ${shortDate(repeat.earlier_at)}` : ''} as ${repeat.earlier_name}: ${repeat.tracks_in_library} of ${repeat.total_tracks} tracks are in the library. `
                             : `Ripped before${shortDate(repeat.earlier_at) ? ` on ${shortDate(repeat.earlier_at)}` : ''} as ${repeat.earlier_name}, but none of it was filed. `}
                         <Link
-                            to="/review/$jobId"
+                            to="/history/$jobId"
                             params={{ jobId: repeat.earlier_job_id }}
                             className="font-medium underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                         >

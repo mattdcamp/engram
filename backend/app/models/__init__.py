@@ -10,6 +10,7 @@ from app.models.disc_job import (
     TitleState,
 )
 from app.models.fingerprint import DiscContribution, FingerprintContribution
+from app.models.history_edit import HistoryEdit
 from app.models.show_ordering import ShowOrderingPreference
 from app.models.ui_preference import UiPreference
 
@@ -23,6 +24,7 @@ __all__ = [
     "AppConfig",
     "DiscContribution",
     "FingerprintContribution",
+    "HistoryEdit",
     "ShowOrderingPreference",
     "UiPreference",
 ]

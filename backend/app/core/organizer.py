@@ -706,14 +706,99 @@ def _move_extras(extras: list[Path], extras_dir: Path) -> dict[str, Path]:
     mapping: dict[str, Path] = {}
     i = 1
     for extra in extras:
-        while _existing_media(extras_dir / f"Extra {i}{library_suffix(extra)}") is not None:
-            i += 1
-        extra_dest = extras_dir / f"Extra {i}{library_suffix(extra)}"
+        extra_dest = next_free_movie_extra(extras_dir, library_suffix(extra), start=i)
         logger.info(f"Moving extra: {extra.name} -> {extra_dest}")
         move_media_file(extra, extra_dest)
         mapping[extra.name] = extra_dest
-        i += 1
+        i = int(extra_dest.stem.rsplit(" ", 1)[1]) + 1
     return mapping
+
+
+def next_free_movie_extra(
+    extras_dir: Path, suffix: str, *, start: int = 1, taken: set[Path] | None = None
+) -> Path:
+    """The first ``Extra N`` slot in a movie's ``Extras/`` that nothing occupies.
+
+    ``taken`` holds paths already promised to other files (an edit planning
+    several moves at once) so two of them are never given the same slot.
+    """
+    i = start
+    while True:
+        candidate = extras_dir / f"Extra {i}{suffix}"
+        if _existing_media(candidate) is None and (taken is None or candidate not in taken):
+            return candidate
+        i += 1
+
+
+def _movie_folder_name(movie_name: str, year: int | None, tmdb_id, already_clean: bool, cfg):
+    # Clean the movie name unless the caller says it is already canonical.
+    # clean_movie_name is built for volume labels (THE_SOCIAL_NETWORK) and would
+    # corrupt a TMDB title (Spider-Man -> Spider Man, Se7en -> Se7En).
+    clean_name = movie_name if already_clean else clean_movie_name(movie_name)
+    return clean_name, format_movie_folder(cfg.naming_movie_format, clean_name, year, tmdb_id)
+
+
+def movie_destination(
+    library_path: Path | str,
+    movie_name: str,
+    year: int | None,
+    suffix: str,
+    *,
+    tmdb_id: str | int | None = None,
+    edition: str | None = None,
+    already_clean: bool = False,
+    cfg=None,
+) -> Path:
+    """The library path ``organize_movie`` files a movie's feature at. Touches no files.
+
+    The one place the movie folder and filename rules live, shared with
+    after-the-fact edits from History (see ``tv_episode_destination``).
+    """
+    if cfg is None:
+        from app.services.config_service import get_config_sync
+
+        cfg = get_config_sync()
+    clean_name, folder_name = _movie_folder_name(movie_name, year, tmdb_id, already_clean, cfg)
+    # A blank filename format (the default) means "reuse the folder format", which
+    # is exactly the pre-#576 behavior: the folder name was used verbatim as the
+    # filename. Inheriting rather than hardcoding a shape keeps a customized folder
+    # format propagating to the file instead of the two silently disagreeing.
+    file_fmt = (getattr(cfg, "naming_movie_file_format", "") or "").strip()
+    if not file_fmt:
+        # Inherit the folder format. Fall back to the bare title when that is
+        # itself blank, so a cleared folder format cannot leave the filename with
+        # nothing but an edition tag ("{edition-Final Cut}.mkv").
+        file_fmt = (cfg.naming_movie_format or "").strip() or "{title}"
+        # Plex reads the edition tag off the FILE, so an inherited format still
+        # earns the tag when there is an edition. Appended only when one exists,
+        # so a no-edition movie stays byte-identical to its folder name.
+        if edition:
+            file_fmt = file_fmt + " {{edition-{edition}}}"
+    file_stem = format_movie_filename(file_fmt, clean_name, year, tmdb_id, edition)
+    # `format_movie_filename` has no blank-format guard of its own because blank
+    # means "inherit", which is resolved above. But the INHERITED format can itself
+    # be blank (a user who cleared naming_movie_format), which would otherwise file
+    # the movie as a bare ".mkv". Fall back to the folder name, which has its own
+    # guard and degrades to the bare title.
+    return Path(library_path) / folder_name / f"{file_stem or folder_name}{suffix}"
+
+
+def movie_extras_dir(
+    library_path: Path | str,
+    movie_name: str,
+    year: int | None,
+    *,
+    tmdb_id: str | int | None = None,
+    already_clean: bool = False,
+    cfg=None,
+) -> Path:
+    """A movie's ``Extras/`` folder, named exactly as ``organize_movie`` names it."""
+    if cfg is None:
+        from app.services.config_service import get_config_sync
+
+        cfg = get_config_sync()
+    _, folder_name = _movie_folder_name(movie_name, year, tmdb_id, already_clean, cfg)
+    return Path(library_path) / folder_name / "Extras"
 
 
 def organize_movie_extras(
@@ -743,11 +828,14 @@ def organize_movie_extras(
     if error:
         return {"success": False, "extras_dir": None, "moved": {}, "error": error}
 
-    clean_name = movie_name if already_clean else clean_movie_name(movie_name)
-    folder_name = format_movie_folder(
-        get_config_sync().naming_movie_format, clean_name, year, tmdb_id
+    extras_dir = movie_extras_dir(
+        library_path,
+        movie_name,
+        year,
+        tmdb_id=tmdb_id,
+        already_clean=already_clean,
+        cfg=get_config_sync(),
     )
-    extras_dir = library_path / folder_name / "Extras"
     moved: dict[str, Path] = {}
     try:
         for f in files:
@@ -831,42 +919,19 @@ def organize_movie(
                 ),
             }
 
-    # Clean the movie name unless the caller says it is already canonical.
-    # clean_movie_name is built for volume labels (THE_SOCIAL_NETWORK) and would
-    # corrupt a TMDB title (Spider-Man -> Spider Man, Se7en -> Se7En).
-    clean_name = movie_name if already_clean else clean_movie_name(movie_name)
-
-    # Load naming formats from config
     cfg = get_config_sync()
-    folder_name = format_movie_folder(cfg.naming_movie_format, clean_name, year, tmdb_id)
-    # A blank filename format (the default) means "reuse the folder format", which
-    # is exactly the pre-#576 behavior: the folder name was used verbatim as the
-    # filename. Inheriting rather than hardcoding a shape keeps a customized folder
-    # format propagating to the file instead of the two silently disagreeing.
-    file_fmt = (getattr(cfg, "naming_movie_file_format", "") or "").strip()
-    if not file_fmt:
-        # Inherit the folder format. Fall back to the bare title when that is
-        # itself blank, so a cleared folder format cannot leave the filename with
-        # nothing but an edition tag ("{edition-Final Cut}.mkv").
-        file_fmt = (cfg.naming_movie_format or "").strip() or "{title}"
-        # Plex reads the edition tag off the FILE, so an inherited format still
-        # earns the tag when there is an edition. Appended only when one exists,
-        # so a no-edition movie stays byte-identical to its folder name.
-        if edition:
-            file_fmt = file_fmt + " {{edition-{edition}}}"
-    file_stem = format_movie_filename(file_fmt, clean_name, year, tmdb_id, edition)
-    # `format_movie_filename` has no blank-format guard of its own because blank
-    # means "inherit", which is resolved above. But the INHERITED format can itself
-    # be blank (a user who cleared naming_movie_format), which would otherwise file
-    # the movie as a bare ".mkv". Fall back to the folder name, which has its own
-    # guard and degrades to the bare title.
-    file_name = f"{file_stem or folder_name}{library_suffix(main_file)}"
-
-    # Create destination directory
-    dest_dir = library_path / folder_name
+    dest_file = movie_destination(
+        library_path,
+        movie_name,
+        year,
+        library_suffix(main_file),
+        tmdb_id=tmdb_id,
+        edition=edition,
+        already_clean=already_clean,
+        cfg=cfg,
+    )
+    dest_dir = dest_file.parent
     dest_dir.mkdir(parents=True, exist_ok=True)
-
-    dest_file = dest_dir / file_name
 
     logger.info(f"Moving main movie: {main_file.name} -> {dest_file}")
 
@@ -1000,78 +1065,43 @@ class MovieOrganizer:
 movie_organizer = MovieOrganizer()
 
 
-def organize_tv_episode(
-    source_file: Path,
+def tv_episode_destination(
     show_name: str,
     episode_code: str,
-    library_path: Path | None = None,
-    conflict_resolution: str = "ask",
+    suffix: str,
+    library_path: Path | str,
     *,
     year: int | None = None,
     tmdb_id: str | None = None,
     ordering: str = "aired",
-    episode_group_id: str | None = None,
     episode_namespace: str | None = None,
-) -> dict:
-    """Organize a ripped TV episode into the library.
+    cfg=None,
+) -> Path:
+    """The library path ``organize_tv_episode`` files ``episode_code`` at.
 
-    Args:
-        source_file: Path to the MKV file to move
-        show_name: Name of the TV show (e.g., "The Office")
-        episode_code: CANONICAL (TMDB aired-order) episode code (e.g., "S01E01").
-            Always the canonical identity — never a projected number. May be a
-            multi-episode code ("S01E01-E03") when one track holds several
-            episodes (segment-format shows); the file is then named with the
-            Plex/Jellyfin range form so both scanners resolve every episode.
-        library_path: Override for library path (defaults to settings)
-        conflict_resolution: How to handle file conflicts: "ask", "overwrite", "rename", "skip"
-        tmdb_id: Show's TMDB id; required to project a non-aired ordering.
-        ordering: Output ordering for the FILENAME only ("aired" = identity).
-            The canonical episode_code is unchanged; only the on-disk numbers
-            are projected, so matched_episode and the fingerprint key stay
-            canonical (#200).
-        episode_group_id: Resolved TMDB group id for ``ordering`` (unused here;
-            accepted so callers can pass the resolver's full result for audit).
-        year: First-air year used for same-name show disambiguation in the folder
-            name (e.g. Frasier 1993 vs 2023). Only affects the show folder when
-            the configured ``naming_tv_show_format`` includes ``{year}``.
-        episode_namespace: The job's episode numbering (``tmdb`` | ``tvdb``). Only read
-            when the episode format uses ``{episode_title}``, so the title comes from the
-            same catalogue as ``episode_code``. ``None`` keeps the ambient namespace.
+    The one place the TV episode naming rules live (show folder, season folder,
+    episode filename, ordering projection, ``{episode_title}``), shared by the
+    organizer and by after-the-fact edits from History, so an edit renames a
+    file to exactly the path a fresh organize would have produced. ``suffix`` is
+    the media file's extension (``library_suffix``). Touches no files.
 
-    Returns:
-        dict with 'success', 'final_path', 'error' keys
+    Raises ValueError for an episode code that does not parse.
     """
-    # Imported function-locally to avoid a circular import with config_service.
     from app.core.episode_codes import parse_episode_code
-    from app.services.config_service import get_config_sync
 
-    if library_path is None:
-        library_path = Path(get_config_sync().library_tv_path)
+    if cfg is None:
+        from app.services.config_service import get_config_sync
 
-    # Validate library path
-    if not library_path or str(library_path) in ("", ".", "./library/tv"):
-        return {
-            "success": False,
-            "final_path": None,
-            "error": "Library path not configured. Please set TV Library path in Settings.",
-        }
+        cfg = get_config_sync()
 
     # Parse episode code to extract the season and its episode number(s). Anchored
     # parsing: a multi-episode code yields every part, so a combined track can
     # never be silently filed under its first episode alone.
     parsed = parse_episode_code(episode_code)
     if not parsed:
-        return {
-            "success": False,
-            "final_path": None,
-            "error": f"Invalid episode code format: {episode_code}",
-        }
+        raise ValueError(f"Invalid episode code format: {episode_code}")
 
     season_num, episode_nums = parsed
-
-    # Load naming format from config
-    cfg = get_config_sync()
 
     # Project the CANONICAL (aired) number to the chosen output ordering for the
     # filename only (#200). This is the one and only projection seam: matched_episode
@@ -1131,13 +1161,88 @@ def organize_tv_episode(
         extra_episodes=out_episodes[1:],
         episode_title=episode_title,
     )
-    filename = f"{ep_stem}{library_suffix(source_file)}"
+    filename = f"{ep_stem}{suffix}"
 
     # Build destination path. The show folder may carry year/tmdb-id so same-name
     # shows (Frasier 1993 vs 2023) coexist; default "{show}" == bare clean_show.
-    library_path = Path(library_path)
-    dest_dir = library_path / show_folder / season_folder
-    dest_file = dest_dir / filename
+    return Path(library_path) / show_folder / season_folder / filename
+
+
+def organize_tv_episode(
+    source_file: Path,
+    show_name: str,
+    episode_code: str,
+    library_path: Path | None = None,
+    conflict_resolution: str = "ask",
+    *,
+    year: int | None = None,
+    tmdb_id: str | None = None,
+    ordering: str = "aired",
+    episode_group_id: str | None = None,
+    episode_namespace: str | None = None,
+) -> dict:
+    """Organize a ripped TV episode into the library.
+
+    Args:
+        source_file: Path to the MKV file to move
+        show_name: Name of the TV show (e.g., "The Office")
+        episode_code: CANONICAL (TMDB aired-order) episode code (e.g., "S01E01").
+            Always the canonical identity — never a projected number. May be a
+            multi-episode code ("S01E01-E03") when one track holds several
+            episodes (segment-format shows); the file is then named with the
+            Plex/Jellyfin range form so both scanners resolve every episode.
+        library_path: Override for library path (defaults to settings)
+        conflict_resolution: How to handle file conflicts: "ask", "overwrite", "rename", "skip"
+        tmdb_id: Show's TMDB id; required to project a non-aired ordering.
+        ordering: Output ordering for the FILENAME only ("aired" = identity).
+            The canonical episode_code is unchanged; only the on-disk numbers
+            are projected, so matched_episode and the fingerprint key stay
+            canonical (#200).
+        episode_group_id: Resolved TMDB group id for ``ordering`` (unused here;
+            accepted so callers can pass the resolver's full result for audit).
+        year: First-air year used for same-name show disambiguation in the folder
+            name (e.g. Frasier 1993 vs 2023). Only affects the show folder when
+            the configured ``naming_tv_show_format`` includes ``{year}``.
+        episode_namespace: The job's episode numbering (``tmdb`` | ``tvdb``). Only read
+            when the episode format uses ``{episode_title}``, so the title comes from the
+            same catalogue as ``episode_code``. ``None`` keeps the ambient namespace.
+
+    Returns:
+        dict with 'success', 'final_path', 'error' keys
+    """
+    # Imported function-locally to avoid a circular import with config_service.
+    from app.services.config_service import get_config_sync
+
+    if library_path is None:
+        library_path = Path(get_config_sync().library_tv_path)
+
+    # Validate library path
+    if not library_path or str(library_path) in ("", ".", "./library/tv"):
+        return {
+            "success": False,
+            "final_path": None,
+            "error": "Library path not configured. Please set TV Library path in Settings.",
+        }
+
+    try:
+        dest_file = tv_episode_destination(
+            show_name,
+            episode_code,
+            library_suffix(source_file),
+            library_path,
+            year=year,
+            tmdb_id=tmdb_id,
+            ordering=ordering,
+            episode_namespace=episode_namespace,
+            cfg=get_config_sync(),
+        )
+    except ValueError:
+        return {
+            "success": False,
+            "final_path": None,
+            "error": f"Invalid episode code format: {episode_code}",
+        }
+    dest_dir = dest_file.parent
 
     logger.info(f"Organizing TV episode: {source_file.name} -> {dest_file}")
 
@@ -1160,6 +1265,43 @@ def organize_tv_episode(
     except Exception as e:
         logger.exception(f"Error organizing TV episode {source_file}")
         return {"success": False, "final_path": None, "error": str(e)}
+
+
+def tv_extra_destination(
+    show_name: str,
+    season: int,
+    suffix: str,
+    library_path: Path | str,
+    *,
+    disc_number: int = 1,
+    extra_index: int = 1,
+    title_index: int | None = None,
+    year: int | None = None,
+    tmdb_id: str | None = None,
+    cfg=None,
+) -> Path:
+    """The library path ``organize_tv_extras`` files a TV extra at. Touches no files.
+
+    Shared with after-the-fact edits from History (see ``tv_episode_destination``).
+    """
+    if cfg is None:
+        from app.services.config_service import get_config_sync
+
+        cfg = get_config_sync()
+
+    # Clean and sanitize names
+    clean_show = sanitize_filename(show_name.strip())
+    # Use the SAME disambiguated show folder as organize_tv_episode so an extra
+    # and its episodes land under one show folder (TV-organize-paths-sync hazard).
+    show_folder = format_tv_show_folder(cfg.naming_tv_show_format, clean_show, year, tmdb_id)
+    season_folder = format_season_folder(cfg.naming_season_format, season)
+
+    if title_index is not None:
+        extra_name = f"{clean_show} Disc {disc_number} Extra t{title_index:02d}{suffix}"
+    else:
+        extra_name = f"{clean_show} Disc {disc_number} Extra {extra_index}{suffix}"
+
+    return Path(library_path) / show_folder / season_folder / "Extras" / extra_name
 
 
 def organize_tv_extras(
@@ -1206,26 +1348,19 @@ def organize_tv_extras(
             "error": "Library path not configured. Please set TV Library path in Settings.",
         }
 
-    # Load naming format from config
-    cfg = get_config_sync()
-
-    # Clean and sanitize names
-    clean_show = sanitize_filename(show_name.strip())
-    # Use the SAME disambiguated show folder as organize_tv_episode so an extra
-    # and its episodes land under one show folder (TV-organize-paths-sync hazard).
-    show_folder = format_tv_show_folder(cfg.naming_tv_show_format, clean_show, year, tmdb_id)
-    season_folder = format_season_folder(cfg.naming_season_format, season)
-
-    suffix = library_suffix(source_file)
-    if title_index is not None:
-        extra_name = f"{clean_show} Disc {disc_number} Extra t{title_index:02d}{suffix}"
-    else:
-        extra_name = f"{clean_show} Disc {disc_number} Extra {extra_index}{suffix}"
-
-    # Build destination path
-    library_path = Path(library_path)
-    dest_dir = library_path / show_folder / season_folder / "Extras"
-    dest_file = dest_dir / extra_name
+    dest_file = tv_extra_destination(
+        show_name,
+        season,
+        library_suffix(source_file),
+        library_path,
+        disc_number=disc_number,
+        extra_index=extra_index,
+        title_index=title_index,
+        year=year,
+        tmdb_id=tmdb_id,
+        cfg=get_config_sync(),
+    )
+    dest_dir = dest_file.parent
 
     logger.info(f"Organizing TV extra: {source_file.name} -> {dest_file}")
 

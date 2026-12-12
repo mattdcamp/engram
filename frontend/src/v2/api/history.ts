@@ -1,0 +1,126 @@
+/**
+ * History's server data: the paged list (infinite scroll), one disc's record,
+ * removing records, and edits after filing. Screens use these names, never the
+ * generated client directly.
+ */
+import type { InfiniteData } from '@tanstack/react-query';
+// Sets the client's base URL, which is part of every query key.
+import './queries';
+import {
+    applyHistoryEditApiHistoryJobIdEditApplyPostMutation,
+    getHistoryDetailApiHistoryJobIdGetOptions,
+    getHistoryDetailApiHistoryJobIdGetQueryKey,
+    getJobHistoryApiJobsHistoryGetInfiniteOptions,
+    previewHistoryEditApiHistoryJobIdEditPreviewPostMutation,
+    removeFromHistoryApiHistoryJobIdDeleteMutation,
+    removeManyFromHistoryApiHistoryRemovePostMutation,
+    tmdbSearchApiTmdbSearchGetOptions,
+} from './generated/@tanstack/react-query.gen';
+import type { GetJobHistoryApiJobsHistoryGetData, HistoryJobResponse } from './generated/types.gen';
+
+export type {
+    EditApplyResponse as EditResult,
+    EditPlanResponse as EditPlan,
+    EditRequest,
+    HistoryDetailResponse as HistoryDetail,
+    HistoryEditResponse as HistoryEdit,
+    HistoryJobResponse as HistoryJob,
+    HistoryPick,
+    HistoryTrackResponse as HistoryTrack,
+    IdentityPick,
+    ProblemResponse as EditProblem,
+} from './generated/types.gen';
+
+/** How many discs one page of the list holds. A shorter page is the last. */
+export const HISTORY_PAGE_SIZE = 30;
+
+export type HistoryOutcomeFilter = 'filed' | 'failed' | 'cancelled';
+export type HistoryTypeFilter = 'movie' | 'tv';
+
+/** The list's search and filters, as kept in the page address. */
+export interface HistoryFilters {
+    q?: string;
+    type?: HistoryTypeFilter;
+    outcome?: HistoryOutcomeFilter;
+    from?: string;
+    to?: string;
+}
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Read the filters from the address, dropping anything malformed. */
+export function parseHistoryFilters(search: Record<string, unknown>): HistoryFilters {
+    const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v : undefined);
+    const filters: HistoryFilters = {};
+    const q = text(search.q);
+    if (q) filters.q = q.slice(0, 200);
+    if (search.type === 'movie' || search.type === 'tv') filters.type = search.type;
+    if (search.outcome === 'filed' || search.outcome === 'failed' || search.outcome === 'cancelled') {
+        filters.outcome = search.outcome;
+    }
+    const from = text(search.from);
+    if (from && DATE.test(from)) filters.from = from;
+    const to = text(search.to);
+    if (to && DATE.test(to)) filters.to = to;
+    return filters;
+}
+
+function historyQueryParams(filters: HistoryFilters): NonNullable<GetJobHistoryApiJobsHistoryGetData['query']> {
+    return {
+        per_page: HISTORY_PAGE_SIZE,
+        ...(filters.q ? { q: filters.q } : {}),
+        ...(filters.type ? { content_type: filters.type } : {}),
+        ...(filters.outcome ? { outcome: filters.outcome } : {}),
+        ...(filters.from ? { date_from: filters.from } : {}),
+        ...(filters.to ? { date_to: filters.to } : {}),
+    };
+}
+
+/** Everything ripped, newest first, a page at a time; the server searches and filters. */
+export const historyListQuery = (filters: HistoryFilters) => ({
+    ...getJobHistoryApiJobsHistoryGetInfiniteOptions({ query: historyQueryParams(filters) }),
+    initialPageParam: 1,
+    getNextPageParam: (last: HistoryJobResponse[], pages: HistoryJobResponse[][]) =>
+        last.length < HISTORY_PAGE_SIZE ? undefined : pages.length + 1,
+});
+
+export type HistoryPages = InfiniteData<HistoryJobResponse[]>;
+
+/** Every cached History list, whatever its filters (to refresh after a change). */
+export const isHistoryListKey = (queryKey: readonly unknown[]): boolean =>
+    (queryKey[0] as { _id?: string } | undefined)?._id === 'getJobHistoryApiJobsHistoryGet';
+
+/** One disc's History record: tracks, choices, earlier rips, edits. */
+export const historyDetailQuery = (jobId: number) =>
+    getHistoryDetailApiHistoryJobIdGetOptions({ path: { job_id: jobId } });
+export const historyDetailKey = (jobId: number) =>
+    getHistoryDetailApiHistoryJobIdGetQueryKey({ path: { job_id: jobId } });
+
+/** Remove one disc from History (the record only; library files stay). */
+export const removeFromHistoryMutation = () => removeFromHistoryApiHistoryJobIdDeleteMutation();
+/** Remove several discs from History (the records only). */
+export const removeManyFromHistoryMutation = () => removeManyFromHistoryApiHistoryRemovePostMutation();
+
+/** What an edit would do (every move, every problem). Changes nothing. */
+export const previewEditMutation = () => previewHistoryEditApiHistoryJobIdEditPreviewPostMutation();
+/** Carry out exactly the previewed edit. */
+export const applyEditMutation = () => applyHistoryEditApiHistoryJobIdEditApplyPostMutation();
+
+export interface TmdbResult {
+    tmdb_id: number;
+    name: string;
+    type: 'tv' | 'movie';
+    year: string;
+    poster_path?: string | null;
+}
+
+/** TMDB titles matching a search (the same search v1's re-identify uses). */
+export const tmdbSearchQuery = (query: string) => ({
+    ...tmdbSearchApiTmdbSearchGetOptions({ query: { query } }),
+    enabled: query.trim().length >= 2,
+    staleTime: 5 * 60_000,
+    select: (data: unknown): TmdbResult[] => {
+        const results = (data as { results?: unknown } | null)?.results;
+        return Array.isArray(results) ? (results as TmdbResult[]) : [];
+    },
+});

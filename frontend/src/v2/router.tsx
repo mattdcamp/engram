@@ -7,6 +7,7 @@ import {
     lazyRouteComponent,
     notFound,
 } from '@tanstack/react-router';
+import { historyDetailQuery, historyListQuery, parseHistoryFilters } from './api/history';
 import { importDefaultsQuery } from './api/importing';
 import { preferencesQuery } from './api/preferences';
 import { jobsQuery, reviewPlanQuery } from './api/queries';
@@ -86,7 +87,41 @@ const importRoute = createRoute({
     component: lazyRouteComponent(() => import('./importing/ImportScreen'), 'Import'),
 });
 
-export const routeTree = rootRoute.addChildren([homeRoute, queueRoute, reviewRoute, settingsRoute, importRoute]);
+const historyRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/history',
+    validateSearch: parseHistoryFilters,
+    loaderDeps: ({ search }) => search,
+    loader: ({ context, deps }) =>
+        context.queryClient.ensureInfiniteQueryData({ ...historyListQuery(deps), revalidateIfStale: true }),
+    component: lazyRouteComponent(() => import('./history/HistoryList'), 'HistoryList'),
+});
+
+const historyDetailRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/history/$jobId',
+    params: {
+        parse: ({ jobId }) => {
+            const id = Number(jobId);
+            if (!Number.isInteger(id) || id <= 0) throw notFound();
+            return { jobId: id };
+        },
+        stringify: ({ jobId }) => ({ jobId: String(jobId) }),
+    },
+    loader: ({ context, params }) =>
+        context.queryClient.ensureQueryData({ ...historyDetailQuery(params.jobId), revalidateIfStale: true }),
+    component: lazyRouteComponent(() => import('./history/HistoryDetail'), 'HistoryDetail'),
+});
+
+export const routeTree = rootRoute.addChildren([
+    homeRoute,
+    queueRoute,
+    reviewRoute,
+    settingsRoute,
+    importRoute,
+    historyRoute,
+    historyDetailRoute,
+]);
 
 /** `history` is for tests; the app uses the browser's. */
 export function createAppRouter(queryClient: QueryClient, history?: RouterHistory) {

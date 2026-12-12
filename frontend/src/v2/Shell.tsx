@@ -20,6 +20,13 @@ function Frame() {
         { id: 'go.home', name: 'Go to discs', section: 'Go to', keywords: 'home dashboard', perform: () => void navigate({ to: '/' }) },
         { id: 'go.review', name: 'Go to the review queue', section: 'Go to', perform: () => void navigate({ to: '/review' }) },
         { id: 'go.import', name: 'Go to import', section: 'Go to', perform: () => void navigate({ to: '/import' }) },
+        {
+            id: 'go.history',
+            name: 'Go to history',
+            section: 'Go to',
+            keywords: 'ripped filed past',
+            perform: () => void navigate({ to: '/history' }),
+        },
         { id: 'go.settings', name: 'Go to settings', section: 'Go to', perform: () => void navigate({ to: '/settings' }) },
         {
             id: 'go.current-interface',
@@ -49,6 +56,9 @@ function Frame() {
                         </Link>
                         <Link to="/import" className="text-muted hover:text-ink [&.active]:text-ink">
                             Import
+                        </Link>
+                        <Link to="/history" className="text-muted hover:text-ink [&.active]:text-ink">
+                            History
                         </Link>
                         <Link to="/settings" className="text-muted hover:text-ink [&.active]:text-ink">
                             Settings

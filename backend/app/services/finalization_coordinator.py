@@ -2184,10 +2184,14 @@ class FinalizationCoordinator:
         applied after the clear. For TV, "skip" (keep the library copy) is
         exactly a Discard, so it becomes one and the organizer never sees it.
         """
+        from app.services.choice_record import record_auto_choice
+
         episode_code, conflict_resolution = FinalizationCoordinator._tv_skip_as_discard(
             episode_code, conflict_resolution, is_tv=is_tv
         )
         episode_code = FinalizationCoordinator._validated_decision_code(title, episode_code)
+        # Keep Engram's own assignment before the reviewer's replaces it (History).
+        record_auto_choice(title)
 
         target_moved = (
             episode_code not in (None, "", "skip")
