@@ -234,7 +234,7 @@ describe('since last time', () => {
         expect(rows[1]).toHaveTextContent('Failed');
         expect(summary).not.toHaveTextContent('Ronin');
         expect(summary).not.toHaveTextContent('finished');
-        expect(within(summary).getByRole('link', { name: 'Alien' })).toHaveAttribute('href', '/v2/history/31');
+        expect(within(summary).getByRole('link', { name: 'Alien' })).toHaveAttribute('href', '/history/31');
 
         fireEvent.click(within(summary).getByRole('button', { name: 'Dismiss' }));
         await waitFor(() => expect(screen.queryByRole('region', { name: 'Since last time' })).toBeNull());

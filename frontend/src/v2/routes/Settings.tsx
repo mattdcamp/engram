@@ -69,15 +69,15 @@ export function Settings() {
                     </Tabs.Panel>
                 ))}
             </Tabs.Root>
-            <section aria-label="Still in the current interface" className="rounded-lg border border-line px-3 py-2 text-sm">
-                <h2 className="font-medium">Still in the current interface</h2>
+            <section aria-label="Only in the old interface" className="rounded-lg border border-line px-3 py-2 text-sm">
+                <h2 className="font-medium">Only in the old interface</h2>
                 <ul className="mt-2 list-disc space-y-1 pl-5 text-muted">
                     {STILL_IN_V1.map((item) => (
                         <li key={item}>{item}</li>
                     ))}
                 </ul>
-                <a href="/" className="mt-2 inline-block font-medium text-accent hover:underline">
-                    Open the current interface
+                <a href="/v1" className="mt-2 inline-block font-medium text-accent hover:underline">
+                    Open the old interface
                 </a>
             </section>
         </div>

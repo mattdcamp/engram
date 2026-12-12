@@ -221,8 +221,8 @@ export function Drives({ jobs }: { jobs: Job[] }) {
             {parked.map((disc) => (
                 <p key={disc.drive_id} className="rounded-md bg-warn/10 px-3 py-1.5 text-sm break-words text-warn border border-warn/40">
                     Disc found in drive {disc.drive_id} ({disc.volume_label || 'no label'}). Finish setup in the{' '}
-                    <a href="/" className="font-medium underline underline-offset-2">
-                        current interface
+                    <a href="/v1" className="font-medium underline underline-offset-2">
+                        old interface
                     </a>{' '}
                     to start ripping it.
                 </p>

@@ -1,7 +1,7 @@
 import { Link, type ErrorComponentProps } from '@tanstack/react-router';
 import { errorText } from '../api/queries';
 
-/** An address that leads nowhere, such as `/v2/review/abc`. */
+/** An address that leads nowhere, such as `/review/abc`. */
 export function NotFound() {
     return (
         <div className="mx-auto max-w-md py-16 text-center">

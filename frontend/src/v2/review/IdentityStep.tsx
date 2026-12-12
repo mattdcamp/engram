@@ -25,7 +25,7 @@ import {
 } from './identity';
 
 const SEARCH_DELAY_MS = 300;
-/** Seasons offered when TMDB can't list a show's own (as the current interface does). */
+/** Seasons offered when TMDB can't list a show's own (as the old interface does). */
 const FALLBACK_SEASONS = 15;
 const POSTER_BASE = 'https://image.tmdb.org/t/p/w92';
 

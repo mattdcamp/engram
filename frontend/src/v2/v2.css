@@ -5,7 +5,7 @@
    device setting and need no `dark:` variants. */
 @import 'tailwindcss' source(none);
 @source './';
-@source '../../v2/index.html';
+@source '../../index.html';
 
 @theme {
     --color-canvas: light-dark(#f5f6f8, #0d0e11);

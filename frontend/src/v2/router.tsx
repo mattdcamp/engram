@@ -128,7 +128,6 @@ export function createAppRouter(queryClient: QueryClient, history?: RouterHistor
     return createRouter({
         routeTree,
         ...(history ? { history } : {}),
-        basepath: '/v2',
         context: { queryClient },
         defaultPreload: 'intent',
         defaultErrorComponent: RouteProblem,

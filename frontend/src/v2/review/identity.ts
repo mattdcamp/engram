@@ -56,7 +56,7 @@ export function parseAiIdentity(raw?: string | null): AiIdentity | null {
     return value && typeof value === 'object' && typeof value.status === 'string' ? value : null;
 }
 
-/** "Firefly (2002), season 1 · TV show · 87% sure", as the current interface words it. */
+/** "Firefly (2002), season 1 · TV show · 87% sure", as the old interface words it. */
 export function describeAi(ai: AiIdentity): string {
     const year = ai.year ? ` (${ai.year})` : '';
     const season = ai.content_type === 'tv' && ai.season != null ? `, season ${ai.season}` : '';

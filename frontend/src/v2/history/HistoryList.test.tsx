@@ -83,7 +83,7 @@ afterEach(() => {
     requests.length = 0;
 });
 
-async function renderHistory(path = '/v2/history') {
+async function renderHistory(path = '/history') {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
     const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: [path] }));
     render(
@@ -131,8 +131,8 @@ describe('History list', () => {
         await renderHistory();
         const note = await screen.findByText('2 files are no longer where Engram put them');
         const list = note.closest('[data-drift]') as HTMLElement;
-        expect(within(list).getByRole('link', { name: 'Firefly · S01E02' })).toHaveAttribute('href', '/v2/history/3');
-        expect(within(list).getByRole('link', { name: 'Blade Runner · extra' })).toHaveAttribute('href', '/v2/history/2');
+        expect(within(list).getByRole('link', { name: 'Firefly · S01E02' })).toHaveAttribute('href', '/history/3');
+        expect(within(list).getByRole('link', { name: 'Blade Runner · extra' })).toHaveAttribute('href', '/history/2');
         expect(list).toHaveTextContent('/library/tv/Firefly/S01E02.mkv');
     });
 
@@ -145,7 +145,7 @@ describe('History list', () => {
         await renderHistory();
         const note = await screen.findByText('1 episode was added on a weak match');
         const list = note.closest('[data-spot-checks]') as HTMLElement;
-        expect(within(list).getByRole('link', { name: 'Firefly · S01E04' })).toHaveAttribute('href', '/v2/history/3');
+        expect(within(list).getByRole('link', { name: 'Firefly · S01E04' })).toHaveAttribute('href', '/history/3');
         expect(list).toHaveTextContent('track 3, 52% sure');
         expect(list).toHaveTextContent('under 75% sure');
     });

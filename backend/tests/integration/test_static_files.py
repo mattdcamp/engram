@@ -143,24 +143,39 @@ def test_no_brand_dir_is_a_no_op(tmp_path):
     assert "/brand" not in [r.path for r in app.routes]
 
 
-def test_v2_routes_get_the_v2_page_and_the_rest_the_main_page(tmp_path):
-    """Engram v2 is served under /v2 beside the current interface at /."""
+def test_v1_routes_get_the_old_page_and_the_rest_the_main_page(tmp_path):
+    """The interface has /; the old one is kept beside it under /v1."""
     from app.main import spa_index
 
     (tmp_path / "index.html").write_text("main")
-    (tmp_path / "v2").mkdir()
-    (tmp_path / "v2" / "index.html").write_text("v2")
+    (tmp_path / "v1").mkdir()
+    (tmp_path / "v1" / "index.html").write_text("old")
 
-    assert spa_index(tmp_path, "v2") == tmp_path / "v2" / "index.html"
-    assert spa_index(tmp_path, "v2/review/12") == tmp_path / "v2" / "index.html"
+    assert spa_index(tmp_path, "v1") == tmp_path / "v1" / "index.html"
+    assert spa_index(tmp_path, "v1/review/12") == tmp_path / "v1" / "index.html"
     assert spa_index(tmp_path, "review/12") == tmp_path / "index.html"
     assert spa_index(tmp_path, "") == tmp_path / "index.html"
-    # "v2x" is a main-app route, not v2.
-    assert spa_index(tmp_path, "v2x") == tmp_path / "index.html"
+    # "v1x" is a main-app route, not the old interface.
+    assert spa_index(tmp_path, "v1x") == tmp_path / "index.html"
 
 
-def test_v2_routes_fall_back_to_the_main_page_without_a_v2_build(tmp_path):
+def test_v1_routes_fall_back_to_the_main_page_without_an_old_build(tmp_path):
     from app.main import spa_index
 
     (tmp_path / "index.html").write_text("main")
-    assert spa_index(tmp_path, "v2/review/12") == tmp_path / "index.html"
+    assert spa_index(tmp_path, "v1/review/12") == tmp_path / "index.html"
+
+
+def test_v2_addresses_move_to_the_same_page_at_the_root():
+    """The interface used to live under /v2: old bookmarks still land."""
+    from app.main import moved_from_v2
+
+    assert moved_from_v2("v2") == "/"
+    assert moved_from_v2("v2/") == "/"
+    assert moved_from_v2("v2/review/12") == "/review/12"
+    assert moved_from_v2("v2/history") == "/history"
+    # Never a protocol-relative address, whatever follows the prefix.
+    assert moved_from_v2("v2//evil.example") == "/evil.example"
+    assert moved_from_v2("review/12") is None
+    assert moved_from_v2("v2x") is None
+    assert moved_from_v2("v1/review/12") is None
