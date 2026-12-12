@@ -121,6 +121,15 @@ class ConnectionManager:
         collision (re-enters review_needed with a new tmdb_id) — the modal's
         "Currently:" line then shows the previous show until the next REST poll.
         """
+        # Rip statistics start and stop measuring a job from the states broadcast
+        # here. In-memory only, and it never raises; guarded anyway so measuring
+        # can never get in the way of an update.
+        try:
+            from app.services.rip_stats import rip_stats
+
+            rip_stats.observe_job_update(job_id, state, progress)
+        except Exception:  # noqa: BLE001 - statistics are optional
+            pass
         data: dict = {
             "type": "job_update",
             "job_id": job_id,

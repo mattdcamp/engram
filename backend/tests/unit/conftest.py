@@ -297,6 +297,13 @@ async def isolate_database(monkeypatch):
     # than cancelling) is deliberate; leaked tasks may be bound to a closed loop.
     _clear_per_job_singleton_state(_jm_inst)
 
+    # Rip statistics measure any job broadcast as ripping; start every test with
+    # nothing measured and no sampler task (a leaked one is bound to a closed
+    # loop, and job ids restart at 1 with each fresh in-memory DB).
+    _rip_stats = importlib.import_module("app.services.rip_stats").rip_stats
+    _rip_stats.forget()
+    _rip_stats._task = None
+
     yield
 
     try:
