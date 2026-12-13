@@ -342,6 +342,40 @@ export type ChangeResponse = {
 };
 
 /**
+ * ComparisonResponse
+ *
+ * The rip beside the library copy it would replace.
+ */
+export type ComparisonResponse = {
+    /**
+     * Basis
+     *
+     * What decided the verdict.
+     */
+    basis: 'duration' | 'resolution' | 'hdr' | 'size' | 'equal' | null;
+    /**
+     * Complete
+     *
+     * False while a file is still to be read (capped per request): ask again.
+     */
+    complete: boolean;
+    /**
+     * Differences
+     *
+     * The facts that differ.
+     */
+    differences: Array<'duration' | 'resolution' | 'hdr' | 'video_codec' | 'size' | 'audio' | 'subtitles'>;
+    library: MediaFactsResponse;
+    rip: MediaFactsResponse;
+    /**
+     * Verdict
+     *
+     * The rip relative to the library copy. ``different``: the lengths are more than a few percent apart, so probably another cut. Null: too little known.
+     */
+    verdict: 'better' | 'worse' | 'same' | 'different' | null;
+};
+
+/**
  * ConfigResponse
  *
  * Response model for configuration.
@@ -1197,6 +1231,10 @@ export type DestinationDecision = {
  * DestinationResponse
  */
 export type DestinationResponse = {
+    /**
+     * When ``exists``: the library copy beside this rip, with a verdict.
+     */
+    comparison?: ComparisonResponse | null;
     /**
      * Exists
      *
@@ -2720,6 +2758,78 @@ export type MatchRequest = {
      * Video Path
      */
     video_path: string;
+};
+
+/**
+ * MediaFactsResponse
+ *
+ * What is known about one file. Null: not known (the file couldn't be read).
+ */
+export type MediaFactsResponse = {
+    /**
+     * Audio Channels
+     */
+    audio_channels: number | null;
+    /**
+     * Audio Codec
+     *
+     * The default (else first) audio stream's codec.
+     */
+    audio_codec: string | null;
+    /**
+     * Audio Tracks
+     */
+    audio_tracks: number | null;
+    /**
+     * Duration Seconds
+     */
+    duration_seconds: number | null;
+    /**
+     * Hdr
+     *
+     * "HDR10", "HLG" or "Dolby Vision". Null is SDR when probed, else unknown.
+     */
+    hdr: string | null;
+    /**
+     * Height
+     */
+    height: number | null;
+    /**
+     * Modified At
+     *
+     * The file's modified time, ISO 8601 UTC.
+     */
+    modified_at: string | null;
+    /**
+     * Probed
+     *
+     * The file itself was read; false means only size, time and stored facts.
+     */
+    probed: boolean;
+    /**
+     * Resolution
+     *
+     * "4K", "1080p", "720p", "576p" or "480p".
+     */
+    resolution: string | null;
+    /**
+     * Size Bytes
+     */
+    size_bytes: number | null;
+    /**
+     * Subtitle Tracks
+     */
+    subtitle_tracks: number | null;
+    /**
+     * Video Codec
+     *
+     * ffprobe's codec name: "hevc", "h264", ...
+     */
+    video_codec: string | null;
+    /**
+     * Width
+     */
+    width: number | null;
 };
 
 /**
