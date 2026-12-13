@@ -56,11 +56,14 @@ def on_public_origin(scope: Scope, config: AuthConfig) -> bool:
     """
     if not config.public_url:
         return True
-    want = urlsplit(config.public_origin)
-    have = urlsplit(request_origin(scope))
-    if (want.hostname or "").lower() != (have.hostname or "").lower():
+    try:
+        want = urlsplit(config.public_origin)
+        have = urlsplit(request_origin(scope))
+        if (want.hostname or "").lower() != (have.hostname or "").lower():
+            return False
+        return _explicit_port(want) == _explicit_port(have)
+    except ValueError:  # a malformed Host header ("[::1", "x:abc")
         return False
-    return _explicit_port(want) == _explicit_port(have)
 
 
 def _explicit_port(parts) -> int | None:

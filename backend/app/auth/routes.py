@@ -63,6 +63,7 @@ MASK = "***"
 ENABLE_RETURN = "/settings?sign_in=enabled"
 ENABLE_FAILED = "/settings?sign_in=failed"
 ENABLE_DENIED = "/settings?sign_in=denied"
+ENABLE_NOT_ADMIN = "/settings?sign_in=not_admin"
 # Settings that pick the provider, client or redirect URI. Changing one while
 # sign-in is on could leave nobody able to sign in, so it must be off first.
 PROVIDER_FIELDS = ("issuer", "client_id", "client_secret", "scopes", "public_url", "groups_claim")
@@ -203,9 +204,36 @@ def _require_admin(config: AuthConfig, request: Request) -> None:
 
 def _require_owner(request: Request, code: str | None) -> None:
     """While sign-in is off: 403 unless from this machine or with the setup code."""
-    if _from_this_machine(request) or setup_code.check(code):
+    if _from_this_machine(request):
         return
+    try:
+        if setup_code.check(code):
+            return
+    except setup_code.TooManyTries as exc:
+        raise HTTPException(
+            status_code=429, detail="Too many wrong setup codes. Wait a minute and try again."
+        ) from exc
     raise HTTPException(status_code=403, detail=NEEDS_SETUP_CODE)
+
+
+def _public_url_fit(public_url: str) -> bool:
+    """Whether sign-in may be turned on with this public URL.
+
+    It must be set, for every caller, so that cookies and the redirect URI
+    don't depend on whichever host the enable request came in on. It must be
+    https, unless its own host is this machine (a purely local install).
+    """
+    if not public_url:
+        return False
+    from urllib.parse import urlsplit
+
+    from app.api.guards import is_loopback
+
+    parts = urlsplit(public_url)
+    host = (parts.hostname or "").lower()
+    if parts.scheme == "https":
+        return True
+    return is_loopback(host) or host == "localhost" or host.endswith(".localhost")
 
 
 def _settings_view(config: AuthConfig, request: Request) -> AuthSettings:
@@ -243,9 +271,10 @@ def _set_session_cookie(response, value: str, request: Request, config: AuthConf
 
 
 def _clear_flow_cookie(response, request: Request, config: AuthConfig) -> None:
+    name, path = sessions.flow_cookie(request.scope, config)
     response.delete_cookie(
-        sessions.FLOW_COOKIE,
-        path=sessions.FLOW_COOKIE_PATH,
+        name,
+        path=path,
         httponly=True,
         secure=is_https(request.scope, config),
         samesite="lax",
@@ -275,11 +304,12 @@ def _flow_redirect(url: str, cookie: str, request: Request, config: AuthConfig, 
         response = JSONResponse({"redirect": url})
     else:
         response = RedirectResponse(url, status_code=302)
+    name, path = sessions.flow_cookie(request.scope, config)
     response.set_cookie(
-        sessions.FLOW_COOKIE,
+        name,
         cookie,
         max_age=sessions.FLOW_MAX_AGE,
-        path=sessions.FLOW_COOKIE_PATH,
+        path=path,
         httponly=True,
         secure=is_https(request.scope, config),
         samesite="lax",
@@ -378,7 +408,7 @@ async def callback(request: Request):
     # Never makes a secret: /login and /enable made one before sending the
     # browser off, so without one there is no flow to finish.
     secret = auth_config.existing_session_secret()
-    raw_flow = request.cookies.get(sessions.FLOW_COOKIE)
+    raw_flow = request.cookies.get(sessions.flow_cookie(request.scope, config)[0])
     flow = sessions.load_flow(secret, raw_flow) if secret and raw_flow else None
     mode = (flow or {}).get("mode", "sign-in")
     enabling = mode == "enable"
@@ -393,13 +423,15 @@ async def callback(request: Request):
         return _failed(failed, request, config)
 
     client = provider.client_for(config)
+    # The nonce sent with this sign-in, read before Authlib clears the state.
+    nonce = provider.flow_nonce(flow, request.query_params.get("state"))
     request.scope["session"] = flow
     try:
         metadata = await provider.checked_metadata(client, config)
-        token = await client.authorize_access_token(
-            request, claims_options=provider.id_token_claims_options(metadata, config)
-        )
-        claims = await provider.claims_from_token(client, config, token)
+        claims_options = provider.id_token_claims_options(metadata, config)
+        token = await client.authorize_access_token(request, claims_options=claims_options)
+        verified = await provider.verify_id_token(client, token, nonce, claims_options)
+        claims = await provider.claims_from_token(client, config, token, verified)
     except Exception as exc:  # noqa: BLE001 — every failure ends the same way
         logger.warning("Sign-in failed at the callback: %s", sanitize_log_value(repr(exc))[:300])
         return _failed(failed, request, config)
@@ -417,6 +449,13 @@ async def callback(request: Request):
     if enabling:
         if "enabled" in config.locked:
             return _failed(failed, request, config)
+        if not config.is_admin(groups):
+            # Whoever turns it on must be able to change it (and turn it off) later.
+            logger.warning(
+                "Sign-in not turned on: %s isn't in the admin groups",
+                sanitize_log_value(str(claims.get("sub")))[:100],
+            )
+            return _failed(ENABLE_NOT_ADMIN, request, config)
         await auth_config.write(auth_enabled=True)
         # On in memory first, from the value just written: if reading the
         # settings back fails, the switch still matches the database (on).
@@ -664,11 +703,12 @@ async def enable(request: Request, body: EnableRequest | None = None):
     if not config.complete:
         raise HTTPException(status_code=400, detail="Set the issuer and the client ID first.")
     _require_owner(request, body.setup_code)
-    if not _from_this_machine(request) and not config.public_url.startswith("https://"):
+    if not _public_url_fit(config.public_url):
         raise HTTPException(
             status_code=409,
-            detail="Set the public URL to the https:// address Engram is opened at first. "
-            "Sign-in cookies need https (except on Engram's own machine).",
+            detail="Set the public URL to the https:// address people open Engram at first "
+            "(http is fine only for an address on this machine, such as http://localhost:8000). "
+            "Cookies and the provider's redirect use it.",
         )
     if not on_public_origin(request.scope, config):
         raise HTTPException(

@@ -39,6 +39,8 @@ SESSION_COOKIE = "engram_session"
 SECURE_SESSION_COOKIE = "__Host-" + SESSION_COOKIE
 FLOW_COOKIE = "engram_auth_flow"
 FLOW_COOKIE_PATH = "/api/auth"
+# The flow cookie follows the same rule; __Host- needs Path=/.
+SECURE_FLOW_COOKIE = "__Host-" + FLOW_COOKIE
 FLOW_MAX_AGE = 600
 _SESSION_SALT = "engram-session"
 _FLOW_SALT = "engram-auth-flow"
@@ -51,6 +53,13 @@ CACHE_SECONDS = 10.0
 def session_cookie_name(scope, config: AuthConfig) -> str:
     """The session cookie's name for this request: the only one read or written for it."""
     return SECURE_SESSION_COOKIE if is_https(scope, config) else SESSION_COOKIE
+
+
+def flow_cookie(scope, config: AuthConfig) -> tuple[str, str]:
+    """The flow cookie's (name, path) for this request: the only one read or written for it."""
+    if is_https(scope, config):
+        return SECURE_FLOW_COOKIE, "/"
+    return FLOW_COOKIE, FLOW_COOKIE_PATH
 
 
 @dataclass(frozen=True)

@@ -46,6 +46,7 @@ REMOTE = ("203.0.113.5", 50123)
 LOOPBACK = ("127.0.0.1", 50124)
 # On https the session cookie has the __Host- prefix.
 COOKIE = "__Host-engram_session"
+FLOW = "__Host-engram_auth_flow"
 
 _KEY = RSAKey.generate_key(2048, parameters={"kid": "k1", "use": "sig", "alg": "RS256"})
 # Same key id, different key: a forged signature.
@@ -81,6 +82,8 @@ class FakeProvider:
         self.metadata_changes: dict = {}
         self.discovery_redirect: str | None = None
         self.seen: list[str] = []  # every URL asked for, host included
+        self.extra_token_fields: dict = {}  # added to the token response as is
+        self.dns: dict[str, list[str]] = {}  # host name -> addresses it "resolves" to
         inner = Starlette(
             routes=[
                 Route("/application/o/engram/.well-known/openid-configuration", self.discovery),
@@ -177,6 +180,7 @@ class FakeProvider:
         access_token = secrets.token_urlsafe(16)
         self.access_tokens[access_token] = grant["claims"]
         answer = {"access_token": access_token, "token_type": "Bearer", "expires_in": 300}
+        answer.update(self.extra_token_fields)
         if id_token is not None:
             answer["id_token"] = id_token
         return JSONResponse(answer)
@@ -188,6 +192,10 @@ class FakeProvider:
             return None
         if mode == "wrong_iss":
             claims["iss"] = "https://evil.test/application/o/engram/"
+        elif mode == "multi_aud":
+            claims["aud"] = [CLIENT_ID, "another-client"]
+        elif mode == "multi_aud_azp":
+            claims.update(aud=[CLIENT_ID, "another-client"], azp=CLIENT_ID)
         elif mode == "wrong_aud":
             # (azp names this client, so only the audience is wrong)
             claims.update(aud="another-client", azp=CLIENT_ID)
@@ -239,6 +247,11 @@ async def fake(monkeypatch):
         monkeypatch.delenv(env, raising=False)
     fp = FakeProvider()
     provider.set_transport_for_tests(httpx2.ASGITransport(app=fp.app))
+
+    async def fake_resolve(host: str) -> list[str]:
+        return fp.dns.get(host, [])
+
+    monkeypatch.setattr(provider, "_resolve", fake_resolve)
     auth_config.reset_for_tests()
     sessions.clear_cache()
     setup_code.reset_for_tests()
@@ -376,8 +389,8 @@ class TestSignIn:
             assert start.headers["location"].startswith(
                 "https://auth.test/application/o/authorize/"
             )
-            flow = set_cookies(start)["engram_auth_flow"]
-            assert "Path=/api/auth" in flow and "HttpOnly" in flow and "Secure" in flow
+            flow = set_cookies(start)[FLOW]
+            assert "Path=/;" in flow + ";" and "HttpOnly" in flow and "Secure" in flow
             assert "samesite=lax" in flow.lower()
             query = parse_qs(urlsplit(start.headers["location"]).query)
             assert query["redirect_uri"] == ["https://rips.test/api/auth/callback"]
@@ -916,7 +929,7 @@ class TestCookieFlags:
         await configure(auth_public_base_url="https://rips.test")
         async with client(base="http://rips.test") as c:
             start = await c.get("/api/auth/login")
-            assert "Secure" in set_cookies(start)["engram_auth_flow"]
+            assert "Secure" in set_cookies(start)[FLOW]
             query = parse_qs(urlsplit(start.headers["location"]).query)
             assert query["redirect_uri"] == ["https://rips.test/api/auth/callback"]
 
@@ -1018,7 +1031,12 @@ class TestSettingsGuards:
                 r = await c.post("/api/auth/setup-code")
                 assert r.status_code == 200
                 assert "code" not in {k.lower() for k in r.json()} - {"detail"}
-                await c.post("/api/auth/setup-code")
+                for _ in range(5):  # asking again within the minute: no new line
+                    assert (await c.post("/api/auth/setup-code")).status_code == 200
+                later = setup_code._now() + setup_code.LOG_INTERVAL_SECONDS + 1
+                with pytest.MonkeyPatch.context() as mp:
+                    mp.setattr(setup_code, "_now", lambda: later)
+                    await c.post("/api/auth/setup-code")
         logged = [rec.getMessage() for rec in caplog.records if "setup code" in rec.getMessage()]
         assert len(logged) == 2
         code = logged[0].split("code: ")[1].split(" ")[0]
@@ -1026,11 +1044,29 @@ class TestSettingsGuards:
         assert code not in r.text  # only the log has it
         assert setup_code.check(code)
 
-    async def test_five_wrong_codes_use_it_up(self, fake):
+    async def test_wrong_codes_slow_guessing_but_never_burn_the_code(self, fake, monkeypatch):
         code = a_code()
+        now = setup_code._now()
+        monkeypatch.setattr(setup_code, "_now", lambda: now)
         for _ in range(setup_code.MAX_FAILURES):
             assert not setup_code.check("AAAA-AAAA")
-        assert not setup_code.check(code)
+        with pytest.raises(setup_code.TooManyTries):
+            setup_code.check(code)  # even the right one, for the rest of the minute
+        later = now + setup_code.FAILURE_WINDOW_SECONDS + 1
+        monkeypatch.setattr(setup_code, "_now", lambda: later)
+        assert setup_code.check(code)  # the owner's code still works
+
+    async def test_too_many_wrong_codes_answer_429(self, fake):
+        await configure(enabled=False)
+        async with client() as c:
+            for _ in range(setup_code.MAX_FAILURES):
+                r = await c.put(
+                    "/api/auth/settings", json={"client_id": "x", "setup_code": "AAAA-AAAA"}
+                )
+                assert r.status_code == 403
+            r = await c.put("/api/auth/settings", json={"client_id": "x", "setup_code": a_code()})
+            assert r.status_code == 429 and "minute" in r.json()["detail"]
+        assert auth_config.current().client_id == CLIENT_ID
 
     async def test_codes_expire(self, fake, monkeypatch):
         code = a_code()
@@ -1321,8 +1357,21 @@ class TestPublicUrlAndCookiePrefix:
             r = await c.post("/api/auth/enable", json=enable_body())
             assert r.status_code == 409 and "https" in r.json()["detail"]
 
-    async def test_this_machine_may_turn_it_on_over_http(self, fake):
+    async def test_even_this_machine_needs_a_public_url(self, fake):
         await configure(enabled=False)
+        async with client(peer=LOOPBACK, base="http://localhost:8000") as c:
+            r = await c.post("/api/auth/enable", json={"allow_everyone": True})
+            assert r.status_code == 409 and "public URL" in r.json()["detail"]
+        assert not auth_config.is_enabled()
+
+    async def test_an_http_public_url_must_be_on_this_machine(self, fake):
+        await configure(enabled=False, auth_public_base_url="http://192.168.1.50:8000")
+        async with client(peer=LOOPBACK, base="http://192.168.1.50:8000") as c:
+            r = await c.post("/api/auth/enable", json={"allow_everyone": True})
+            assert r.status_code == 409
+
+    async def test_a_local_install_may_turn_it_on_over_http(self, fake):
+        await configure(enabled=False, auth_public_base_url="http://localhost:8000")
         async with client(peer=LOOPBACK, base="http://localhost:8000") as c:
             r = await c.post("/api/auth/enable", json={"allow_everyone": True})
             assert r.status_code == 200
@@ -1421,3 +1470,202 @@ class TestSessionLength:
                 await c.put("/api/auth/settings", json={"session_hours": 720})
             ).status_code == 200
         assert auth_config.resolve({}, {"ENGRAM_AUTH_SESSION_HOURS": "9999"}).session_hours == 720
+
+
+# Second review ------------------------------------------------------------------
+
+
+class TestFlowCookie:
+    """C. The flow cookie follows the session cookie's naming rule."""
+
+    async def test_https_uses_the_prefix_and_path_root(self, fake):
+        await configure()
+        async with client() as c:
+            start = await c.get("/api/auth/login")
+            cookies = set_cookies(start)
+            assert FLOW in cookies and "engram_auth_flow" not in cookies
+            assert "Path=/;" in cookies[FLOW] + ";" and "Secure" in cookies[FLOW]
+            grant = fake.approve(start.headers["location"], ALICE)
+            value = c.cookies.get(FLOW)
+        # The plain name isn't read on https.
+        async with client() as other:
+            r = await other.get(
+                "/api/auth/callback", params=grant, headers={"cookie": f"engram_auth_flow={value}"}
+            )
+            assert r.headers["location"] == "/signed-out?reason=expired"
+
+    async def test_http_uses_the_plain_name_under_api_auth(self, fake):
+        await configure()
+        async with client(base="http://192.168.1.50:8000") as c:
+            start = await c.get("/api/auth/login")
+            cookie = set_cookies(start)["engram_auth_flow"]
+            assert "Path=/api/auth" in cookie and "Secure" not in cookie
+            done = await c.get(
+                "/api/auth/callback", params=fake.approve(start.headers["location"], ALICE)
+            )
+            assert done.headers["location"] == "/"
+
+
+class TestEnablerIsAdmin:
+    """D. Only an admin can complete turning sign-in on."""
+
+    async def test_a_non_admin_cannot_turn_it_on(self, fake):
+        await configure(
+            enabled=False,
+            auth_allowed_groups="family, Engram Admins",
+            auth_admin_groups="Engram Admins",
+            **PUBLIC,
+        )
+        async with client() as c:
+            url = (await c.post("/api/auth/enable", json=enable_body())).json()["redirect"]
+            done = await c.get("/api/auth/callback", params=fake.approve(url, BOB))
+            assert done.headers["location"] == "/settings?sign_in=not_admin"
+        assert not auth_config.is_enabled()
+        async with client() as c:
+            url = (await c.post("/api/auth/enable", json=enable_body())).json()["redirect"]
+            done = await c.get("/api/auth/callback", params=fake.approve(url, ALICE))
+            assert done.headers["location"] == "/settings?sign_in=enabled"
+        assert auth_config.is_enabled()
+
+
+class TestOnlyVerifiedClaims:
+    """E. openid is always asked for; claims come only from the verified ID token."""
+
+    def test_openid_is_added_to_scopes_from_the_environment(self):
+        config = auth_config.resolve({}, {"ENGRAM_AUTH_SCOPES": "profile email"})
+        assert config.scopes.split()[0] == "openid" and "profile" in config.scopes
+
+    async def test_a_userinfo_object_in_the_token_response_is_ignored(self, fake):
+        await configure()
+        fake.extra_token_fields = {
+            "userinfo": {"sub": "mallory", "name": "Mallory", "groups": ["Engram Admins"]}
+        }
+        async with client() as c:
+            assert (await sign_in(c, fake)).headers["location"] == "/history"
+            me = (await c.get("/api/auth/me")).json()
+            assert me["user"]["subject"] == "alice-sub" and me["user"]["name"] == "Alice Example"
+
+    async def test_userinfo_without_an_id_token_is_refused(self, fake):
+        await configure()
+        fake.id_token_mode = "missing"
+        fake.extra_token_fields = {"userinfo": {"sub": "mallory", "groups": ["family"]}}
+        async with client() as c:
+            r = await sign_in(c, fake)
+            assert r.headers["location"] == "/signed-out?reason=failed"
+            assert (await c.get("/api/jobs")).status_code == 401
+
+    async def test_claims_are_never_read_from_the_token_itself(self, fake):
+        config = await configure()
+        token = {"id_token": "a.b.c", "userinfo": {"sub": "mallory", "aud": CLIENT_ID}}
+        with pytest.raises(ValueError):
+            await provider.claims_from_token(None, config, token, None)
+        with pytest.raises(ValueError):
+            await provider.verify_id_token(None, token, None, {})
+
+
+async def raw_request(host: bytes, peer=REMOTE, path="/api/jobs") -> int:
+    """Send the app a request with a Host header httpx wouldn't send; returns the status."""
+    sent: list[dict] = []
+
+    async def receive():
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message):
+        sent.append(message)
+
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "GET",
+        "scheme": "http",
+        "path": path,
+        "raw_path": path.encode(),
+        "query_string": b"",
+        "headers": [(b"host", host)],
+        "client": peer,
+        "server": ("127.0.0.1", 8000),
+        "state": {},
+    }
+    await app(scope, receive, send)
+    return sent[0]["status"]
+
+
+class TestMalformedHost:
+    """F. A malformed Host is "not trusted", never a 500."""
+
+    @pytest.mark.parametrize("host", [b"[::1", b"x:abc", b"rips.test:abc"])
+    async def test_while_on_it_gets_401(self, fake, host):
+        await configure(auth_public_base_url=BASE)
+        assert await raw_request(host, peer=LOOPBACK) == 401
+        assert await raw_request(host) == 401
+
+    @pytest.mark.parametrize("host", [b"[::1", b"x:abc"])
+    async def test_while_off_it_is_handled_as_usual(self, fake, host):
+        assert await raw_request(host, peer=LOOPBACK) == 200
+
+    def test_the_shared_host_check_refuses_it(self):
+        from fastapi import HTTPException
+        from starlette.requests import Request as StarletteRequest
+
+        from app.api.guards import check_trusted_host
+
+        request = StarletteRequest({"type": "http", "headers": [(b"host", b"[::1")]})
+        with pytest.raises(HTTPException) as caught:
+            check_trusted_host(request)
+        assert caught.value.status_code == 403
+
+
+class TestSeveralAudiences:
+    """G. With more than one audience, azp must name this client."""
+
+    async def test_without_azp_it_is_refused(self, fake):
+        await configure()
+        fake.id_token_mode = "multi_aud"
+        async with client() as c:
+            assert (await sign_in(c, fake)).headers["location"] == "/signed-out?reason=failed"
+
+    async def test_with_azp_it_is_accepted(self, fake):
+        await configure()
+        fake.id_token_mode = "multi_aud_azp"
+        async with client() as c:
+            assert (await sign_in(c, fake)).headers["location"] == "/history"
+
+    def test_authlib_is_pinned(self):
+        import tomllib
+        from pathlib import Path
+
+        project = tomllib.loads((Path(__file__).parents[2] / "pyproject.toml").read_text())
+        assert "authlib>=1.9.11,<1.10" in project["project"]["dependencies"]
+
+
+class TestResolvedAddresses:
+    """H. Host names that resolve to link-local or metadata addresses are refused."""
+
+    async def test_an_issuer_resolving_to_metadata(self, fake):
+        await configure(enabled=False)
+        fake.dns = {"auth.test": ["169.254.169.254"]}
+        async with client() as c:
+            result = (await c.post("/api/auth/test")).json()
+        assert result["ok"] is False
+        assert result["problems"] == ["The issuer resolves to a link-local or metadata address."]
+        assert fake.seen == []  # nothing was fetched
+
+    async def test_an_endpoint_resolving_to_link_local(self, fake):
+        await configure(enabled=False)
+        fake.metadata_changes = {"token_endpoint": "https://tokens.test/token/"}
+        fake.dns = {"tokens.test": ["93.184.216.34", "fe80::1%eth0"]}
+        async with client() as c:
+            result = (await c.post("/api/auth/test")).json()
+            assert result["ok"] is False
+            assert any("token_endpoint resolves" in p for p in result["problems"])
+        await configure()
+        async with client() as c:
+            assert (await c.get("/api/auth/login")).status_code == 502
+        assert not any("tokens.test" in url for url in fake.seen)
+
+    async def test_ordinary_addresses_pass(self, fake):
+        await configure(enabled=False)
+        fake.dns = {"auth.test": ["192.168.1.5", "2001:db8::5"]}
+        async with client() as c:
+            assert (await c.post("/api/auth/test")).json()["ok"] is True

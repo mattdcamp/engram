@@ -250,13 +250,22 @@ def resolve(row: Mapping[str, Any] | Any, environ: Mapping[str, str] | None = No
         allowed_groups=split_list(values["allowed_groups"]),
         admin_groups=split_list(values["admin_groups"]),
         groups_claim=(values["groups_claim"] or "").strip() or DEFAULT_GROUPS_CLAIM,
-        scopes=" ".join((values["scopes"] or "").split()) or DEFAULT_SCOPES,
+        scopes=_with_openid(values["scopes"]),
         session_hours=hours,
         public_url=(values["public_url"] or "").strip().rstrip("/"),
         trusted_networks=networks,
         session_secret=values["session_secret"] or "",
         locked=frozenset(locked),
     )
+
+
+def _with_openid(value: str | None) -> str:
+    """The scopes, always with ``openid`` (without it there is no ID token to check)."""
+    scopes = " ".join((value or "").replace(",", " ").split()) or DEFAULT_SCOPES
+    if "openid" not in scopes.split():
+        logger.error("The sign-in scopes %r lack openid; adding it", scopes[:100])
+        scopes = "openid " + scopes
+    return scopes
 
 
 class _State:

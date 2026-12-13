@@ -22,9 +22,11 @@ Redirects are never followed (httpx2's default, and the connection test's).
 
 from __future__ import annotations
 
+import asyncio
 import ipaddress
 import logging
 import secrets
+import socket
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -120,15 +122,72 @@ def check_host(url: str, *, what: str) -> str | None:
         addr = ipaddress.ip_address(host)
     except ValueError:
         return None
-    for candidate in _ip_and_embedded_ipv4(addr):
-        if (
-            candidate.is_link_local
-            or candidate.is_unspecified
-            or candidate.is_multicast
-            or str(candidate) in _LOCAL_AI_DENIED_HOSTS
-        ):
-            return f"{what} points at a link-local or reserved address"
+    if _bad_address(addr):
+        return f"{what} points at a link-local or reserved address"
     return None
+
+
+def _bad_address(addr: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    return any(
+        candidate.is_link_local
+        or candidate.is_unspecified
+        or candidate.is_multicast
+        or str(candidate) in _LOCAL_AI_DENIED_HOSTS
+        for candidate in _ip_and_embedded_ipv4(addr)
+    )
+
+
+async def _resolve(host: str) -> list[str]:
+    """The addresses ``host`` resolves to (tests replace this; no network there)."""
+    loop = asyncio.get_running_loop()
+    infos = await asyncio.wait_for(
+        loop.getaddrinfo(host, None, type=socket.SOCK_STREAM), TIMEOUT_SECONDS
+    )
+    return [str(info[4][0]) for info in infos]
+
+
+async def resolved_problems(urls: dict[str, str]) -> list[str]:
+    """``check_host`` for every address each URL's host name resolves to.
+
+    A name that doesn't resolve is left to fail when it is used. The
+    connection is not pinned to the checked address, so this narrows the
+    window rather than closing it (a name could change between the check and
+    the request).
+    """
+    problems: list[str] = []
+    for what, url in urls.items():
+        try:
+            host = (urlsplit(url).hostname or "").lower().rstrip(".")
+        except ValueError:
+            continue
+        if not host:
+            continue
+        try:
+            ipaddress.ip_address(host)
+            continue  # a literal: check_host has seen it
+        except ValueError:
+            pass
+        try:
+            addresses = await _resolve(host)
+        except (OSError, TimeoutError, UnicodeError):
+            continue
+        for raw in addresses:
+            try:
+                addr = ipaddress.ip_address(raw.split("%", 1)[0])
+            except ValueError:
+                continue
+            if _bad_address(addr):
+                problems.append(f"{what} resolves to a link-local or metadata address.")
+                break
+    return problems
+
+
+def _endpoint_urls(metadata: dict[str, Any]) -> dict[str, str]:
+    return {
+        f"The provider's {key}": metadata[key]
+        for key in ENDPOINTS
+        if isinstance(metadata.get(key), str)
+    }
 
 
 def _plain_url(value: Any) -> bool:
@@ -192,10 +251,17 @@ async def checked_metadata(client, config: AuthConfig) -> dict[str, Any]:
     Raises ``ProviderRefused``. Authlib caches the document on the client, so
     the checks and the trimming run once per client.
     """
+    if not client.server_metadata.get(_CHECKED):
+        # Before the discovery document is fetched from the issuer.
+        problems = await resolved_problems({"The issuer": config.discovery_url})
+        if problems:
+            raise ProviderRefused(" ".join(problems))
     metadata = await client.load_server_metadata()
     if metadata.get(_CHECKED):
         return metadata
-    problems = metadata_problems(metadata, config)
+    problems = metadata_problems(metadata, config) or await resolved_problems(
+        _endpoint_urls(metadata)
+    )
     if problems:
         raise ProviderRefused(" ".join(problems))
     algs = metadata.get("id_token_signing_alg_values_supported")
@@ -262,8 +328,44 @@ def _audiences(claims: dict[str, Any]) -> list[str]:
     return [a for a in aud if isinstance(a, str)] if isinstance(aud, list) else []
 
 
-async def claims_from_token(client, config: AuthConfig, token: dict[str, Any]) -> dict[str, Any]:
-    """The validated ID-token claims, topped up from the userinfo endpoint when needed.
+def flow_nonce(flow: dict[str, Any], state: str | None) -> str | None:
+    """The nonce Authlib saved for this sign-in's ``state`` (read before it clears it)."""
+    if not state:
+        return None
+    entry = flow.get(f"_state_{CLIENT_NAME}_{state}")
+    data = entry.get("data") if isinstance(entry, dict) else None
+    nonce = data.get("nonce") if isinstance(data, dict) else None
+    return nonce if isinstance(nonce, str) and nonce else None
+
+
+async def verify_id_token(
+    client, token: dict[str, Any], nonce: str | None, claims_options: dict[str, Any]
+) -> dict[str, Any]:
+    """The ID token's claims, verified here (signature, iss, aud, exp, nonce).
+
+    Done explicitly rather than trusting ``token["userinfo"]``: Authlib fills
+    that in only when it took its ID-token path, and a token response could
+    carry a ``userinfo`` object of its own, unsigned.
+    """
+    if not token.get("id_token"):
+        # Without an ID token there is nothing signed to trust: an access
+        # token and userinfo alone don't prove who signed in, or for which client.
+        raise ValueError("the provider returned no ID token")
+    if not nonce:
+        raise ValueError("the sign-in has no nonce to check the ID token against")
+    claims = await client.parse_id_token(token, nonce, claims_options=claims_options)
+    if not claims:
+        raise ValueError("the provider returned no valid ID token")
+    return dict(claims)
+
+
+async def claims_from_token(
+    client, config: AuthConfig, token: dict[str, Any], verified: dict[str, Any] | None
+) -> dict[str, Any]:
+    """The verified ID-token claims, topped up from the userinfo endpoint when needed.
+
+    ``verified`` comes from ``verify_id_token``; nothing else in ``token`` is
+    taken as claims.
 
     Authentik puts the profile and email claims (groups included) in the ID
     token by default, but a provider set not to does still serve them from
@@ -271,17 +373,19 @@ async def claims_from_token(client, config: AuthConfig, token: dict[str, Any]) -
     Userinfo never overrides an ID-token claim, and is used only when its
     ``sub`` matches.
     """
-    if not token.get("id_token"):
-        # Without an ID token there is nothing signed to trust: an access
-        # token and userinfo alone don't prove who signed in, or for which client.
-        raise ValueError("the provider returned no ID token")
-    claims = dict(token.get("userinfo") or {})
+    if not token.get("id_token") or not verified:
+        raise ValueError("the provider returned no verified ID token")
+    claims = dict(verified)
     if not claims.get("sub"):
         raise ValueError("the provider returned no valid ID token")
     # Checked by Authlib (id_token_claims_options) already; checked again here
     # so a change in how it is called can't quietly drop them.
-    if config.client_id not in _audiences(claims):
+    audiences = _audiences(claims)
+    if config.client_id not in audiences:
         raise ValueError("the ID token is for another client")
+    if len(audiences) > 1 and claims.get("azp") != config.client_id:
+        # Several audiences: the token must say it was issued to this client.
+        raise ValueError("the ID token has several audiences and isn't authorized for this one")
     if not _same_issuer(claims.get("iss"), config):
         raise ValueError("the ID token is from another issuer")
     missing_groups = _claim(claims, config.groups_claim) is None
@@ -332,6 +436,9 @@ async def test_connection(config: AuthConfig, redirect_uri: str) -> dict[str, An
     bad = check_url(config.issuer, what="The issuer") or check_host(
         config.issuer, what="The issuer"
     )
+    if not bad:
+        resolved = await resolved_problems({"The issuer": config.discovery_url})
+        bad = resolved[0].rstrip(".") if resolved else None
     if bad:
         problems.append(bad + ".")
         return result
@@ -352,6 +459,8 @@ async def test_connection(config: AuthConfig, redirect_uri: str) -> dict[str, An
             )
             return result
         problems.extend(metadata_problems(metadata, config))
+        if not problems:
+            problems.extend(await resolved_problems(_endpoint_urls(metadata)))
         if problems:
             return result
         result["issuer"] = metadata["issuer"]  # equal to the configured one (checked)
