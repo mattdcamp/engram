@@ -14,8 +14,13 @@ proxy in front signs people in).
   PKCE (S256), `state` and `nonce`, the token exchange, and ID-token validation
   (signature against the provider's JWKS, issuer, audience, expiry, nonce).
 - Engram adds its own checks on top. A token response without an ID token is
-  refused. The audience must contain the client ID (Authlib on its own checks
-  only `azp`) and the issuer must be the configured one. Only public-key
+  refused. Engram verifies the ID token itself with the nonce it sent, and
+  takes the user's claims only from that verified token (never from a
+  `userinfo` object in the token response). The audience must contain the
+  client ID (Authlib on its own checks only `azp`); with more than one
+  audience, `azp` must be the client ID. The issuer must be the configured
+  one. Authlib is pinned to 1.9.x (`>=1.9.11,<1.10`), the version these
+  checks were written against. Only public-key
   signatures are accepted (RS\*, PS\*, ES\*, EdDSA): `alg: none`, and HS256
   signed with the client secret, are refused even if the provider advertises
   them. A provider with no `jwks_uri`, or one that signs only with a shared
@@ -24,12 +29,15 @@ proxy in front signs people in).
 - The discovery document must name the configured issuer. No endpoint in it
   may point at a link-local address (169.254.0.0/16, fe80::/10) or a cloud
   metadata host, and the endpoints Engram's server calls itself (token,
-  userinfo, JWKS) must be https when the issuer is. Endpoints on another host
-  than the issuer are allowed, since some providers split them. Redirects are
-  never followed.
-- The state, nonce and PKCE verifier live for 10 minutes in a signed cookie
-  (`engram_auth_flow`) scoped to `/api/auth`, so nothing else ever carries it
-  and a restart during a sign-in doesn't lose it.
+  userinfo, JWKS) must be https when the issuer is. The same refusal applies
+  to every address the issuer's and each endpoint's host name resolves to.
+  Endpoints on another host than the issuer are allowed, since some providers
+  split them. Redirects are never followed.
+- The state, nonce and PKCE verifier live for 10 minutes in a signed cookie,
+  so a restart during a sign-in doesn't lose it. On https it is
+  `__Host-engram_auth_flow` with `Path=/` (the prefix requires that path); on
+  plain http it is `engram_auth_flow`, scoped to `/api/auth`. As with the
+  session cookie, each request reads only the name for its own scheme.
 - After a successful sign-in Engram stores a session row (subject, name,
   email, groups, expiry, the ID token for sign-out) in the `auth_sessions`
   table and gives the browser a cookie holding only a random session id, a
@@ -106,9 +114,9 @@ that field read-only in the interface.
 | Allowed groups | `ENGRAM_AUTH_ALLOWED_GROUPS` | (anyone) | Comma-separated, case-insensitive. Blank needs an explicit "let everyone at the provider in" to turn on |
 | Admin groups | `ENGRAM_AUTH_ADMIN_GROUPS` | (as allowed groups) | Who may change these settings or turn sign-in off while it is on |
 | Groups claim | `ENGRAM_AUTH_GROUPS_CLAIM` | `groups` | A dotted path (`realm_access.roles`) works too |
-| Scopes | `ENGRAM_AUTH_SCOPES` | `openid profile email` | Must include `openid` |
+| Scopes | `ENGRAM_AUTH_SCOPES` | `openid profile email` | Must include `openid` (Settings refuses a list without it; a variable without it gets it added, with an error in the log) |
 | Session length | `ENGRAM_AUTH_SESSION_HOURS` | `168` | 1 to 720 hours (30 days) |
-| Public URL | `ENGRAM_AUTH_PUBLIC_URL` | (from the request) | e.g. `https://rips.example.org`, no path. Must be https to turn sign-in on from another machine |
+| Public URL | `ENGRAM_AUTH_PUBLIC_URL` | (from the request) | e.g. `https://rips.example.org`, no path. Must be set to turn sign-in on, and https unless its host is this machine (`localhost`, `127.0.0.1`: a purely local install) |
 | Trusted networks | `ENGRAM_AUTH_TRUSTED_NETWORKS` | (none) | CIDRs, comma-separated, none wider than /8 (IPv4) or /32 (IPv6). A list with a wider one is ignored whole |
 | Cookie secret | `ENGRAM_AUTH_SESSION_SECRET` | generated | Not shown in the interface |
 
@@ -136,8 +144,11 @@ settings export.
   to its log, at WARNING level. Read it with `kubectl logs`, `docker logs` or
   the console, and type it into the Setup code box; it is sent with each Save
   and Turn on. The code lasts 30 minutes and is kept only in memory (a restart
-  forgets it). Asking again while one is live writes the same code again.
-  Five wrong codes throw it away. Without this, anyone who could reach Engram
+  forgets it). Asking again while one is live gives the same code, and writes
+  it to the log at most once a minute. Wrong codes never throw it away: after
+  five wrong codes within a minute every try is refused (HTTP 429) until the
+  minute has passed, which keeps guessing to about 150 tries over a code's
+  life. Without this, anyone who could reach Engram
   while sign-in is off could point it at their own provider and turn it on.
 - **While sign-in is on**, every change (and Turn off) needs the loopback
   bypass or a signed-in user in the **admin groups**. With no admin groups set,
@@ -160,11 +171,15 @@ settings export.
    "not checked" (the next step checks it for real).
 3. **Turn on**: Engram runs the test again, then sends your browser to the
    provider. Sign-in is switched on **only when that sign-in comes back** and
-   only if your account passes the group rule. Anything else (a wrong secret,
+   only if your account passes the group rule and is in the admin groups
+   (with none set, anyone allowed in is). Anything else (a wrong secret,
    a redirect URI the provider doesn't know, a group mismatch, settings changed
    in the meantime) leaves it off and says why under Sign-in. Turn on must be
-   started from the public URL. From any machine but the server itself, the
-   public URL must be set and be https. With no allowed groups it also needs
+   started from the public URL, which must be set and be https, from every
+   machine, the server itself included. Only a public URL on this machine
+   (`http://localhost:8000`, a purely local install) may be http. Without
+   this, sign-in turned on over a port-forward would give people coming
+   through the gateway plain, non-Secure cookies and an http redirect URI. With no allowed groups it also needs
    the "let everyone with an account at the provider sign in" box ticked.
 
 While it is on, the provider settings (issuer, client, secret, scopes, groups
@@ -251,10 +266,10 @@ groups that would exclude the person making it is refused.
 - With sign-in **off**, the rest of the API is as open as it always was
   (including to DNS rebinding through a `kubectl port-forward`); only the
   sign-in settings themselves need the setup code.
-- The metadata/link-local check looks at the address written in a URL; it
-  doesn't resolve host names, so a provider host name that resolves to such an
-  address isn't caught (the setup code is what keeps a stranger from setting
-  the issuer at all).
+- The link-local/metadata check resolves host names, but the connection isn't
+  pinned to the address checked, so a name that changes between the check and
+  the request (DNS rebinding against the server) isn't caught. The setup code
+  is what keeps a stranger from setting the issuer at all.
 - The setup code lives in one process's memory: with several Engram workers
   it would not be shared (Engram runs one).
 - Tested only against an in-process stub provider shaped like Authentik, never

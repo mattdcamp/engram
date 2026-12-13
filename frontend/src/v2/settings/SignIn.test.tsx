@@ -229,6 +229,12 @@ describe('Settings: Sign-in', () => {
         expect(await screen.findByText('Sign-in is on. You signed in, so it works.')).toBeInTheDocument();
     });
 
+    it('says when the account that signed in is not an admin', async () => {
+        stubServer(base);
+        renderSection('?sign_in=not_admin');
+        expect(await screen.findByText(/isn’t in the admin groups \(the Admin groups setting below\)/)).toBeInTheDocument();
+    });
+
     it('says when that sign-in was refused', async () => {
         stubServer(base);
         renderSection('?sign_in=denied');

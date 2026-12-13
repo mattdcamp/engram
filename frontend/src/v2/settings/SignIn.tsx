@@ -39,6 +39,10 @@ const RETURN_WORDS: Record<string, { tone: 'good' | 'bad'; text: string }> = {
     enabled: { tone: 'good', text: 'Sign-in is on. You signed in, so it works.' },
     failed: { tone: 'bad', text: 'The sign-in didn’t finish, so sign-in is still off. Check the settings and test again.' },
     denied: { tone: 'bad', text: 'That account isn’t in an allowed group, so sign-in is still off.' },
+    not_admin: {
+        tone: 'bad',
+        text: 'That account isn’t in the admin groups (the Admin groups setting below), so sign-in is still off. Whoever turns it on must be able to change it later.',
+    },
 };
 
 const rowClass = 'flex flex-col gap-1.5 px-3 py-2.5';
@@ -306,7 +310,7 @@ function SignInForm({ settings, returned }: { settings: AuthSettings; returned: 
                 <Text
                     label="Public URL"
                     type="url"
-                    help="The https address people open Engram at, e.g. https://rips.example.org. Needed to turn sign-in on from another computer."
+                    help="The https address people open Engram at, e.g. https://rips.example.org. Needed to turn sign-in on; http only for an address on the server itself, like http://localhost:8000."
                     value={value('public_url')}
                     onChange={(v) => edit('public_url', v)}
                     disabled={frozen('public_url')}
