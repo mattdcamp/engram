@@ -31,6 +31,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { ProgressBar } from '../ui/ProgressBar';
 import { parseDialogueCheck } from './dialogue';
 import { DialogueCheck } from './DialogueCheck';
+import { DiscFacts } from './DiscFacts';
 import {
     alreadyThere,
     bestGuess,
@@ -453,6 +454,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
 
     return (
         <div className="flex flex-col" data-panel={jobId}>
+            <DiscFacts job={job} />
             {(plan.identity_sources ?? []).length > 0 && (
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line px-3 py-2" data-identity-sources>
                     <span className="text-sm text-muted">What it is, by</span>

@@ -2411,6 +2411,14 @@ export type JobResponse = {
      */
     disc_episodes_json?: string | null;
     /**
+     * Disc Number
+     */
+    disc_number?: number | null;
+    /**
+     * Discdb Disc Slug
+     */
+    discdb_disc_slug?: string | null;
+    /**
      * Drive Id
      */
     drive_id: string;
@@ -2454,6 +2462,10 @@ export type JobResponse = {
      * Source Spec
      */
     source_spec?: string | null;
+    /**
+     * Staging Path
+     */
+    staging_path?: string | null;
     /**
      * Stalled For Seconds
      */
