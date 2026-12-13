@@ -10,6 +10,7 @@ import { jobName, plural } from '../format';
 import { JobStatus } from '../ui/JobStatus';
 import { Poster } from '../ui/Poster';
 import { RipGraph } from '../ui/RipGraph';
+import { DiscSetNote } from '../sets/DiscSetNote';
 import { ConfirmDialog } from './ConfirmDialog';
 import {
     bytes,
@@ -149,6 +150,7 @@ export function DiscCard({ job, summary }: { job: Job; summary?: DiscSummary }) 
             )}
 
             <div className="mt-2 flex flex-col gap-2 empty:hidden">
+                <DiscSetNote job={job} />
                 {repeat && (
                     <Note tone="warn">
                         {repeat.tracks_in_library > 0
