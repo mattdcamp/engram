@@ -11,6 +11,11 @@ dependencies = [
     "uvicorn[standard]>=0.27.0",
     "sqlmodel>=0.0.14",
     "aiosqlite>=0.22.1",
+    # Postgres (opt-in via DATABASE_URL=postgresql+asyncpg://...): asyncpg for the
+    # app's async engine, psycopg for the sync paths (Alembic, get_config_sync).
+    # Imported only when a Postgres URL is configured.
+    "asyncpg>=0.30.0",
+    "psycopg[binary]>=3.2.0",
     # The <2.2 cap mirrors sqlmodel's own SQLAlchemy requirement.
     "sqlalchemy>=2.0,<2.2",
     # SQLAlchemy only requires greenlet on certain arches (its marker omits
