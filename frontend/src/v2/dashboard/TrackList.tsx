@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import type { LiveTitle } from '../api/dashboard';
 import { rosterQuery, type Job } from '../api/queries';
 import { CommandButton } from '../commands/CommandButton';
@@ -8,7 +9,10 @@ import { ProgressBar } from '../ui/ProgressBar';
 import {
     activityLabel,
     autoSkipSummary,
+    canUnskip,
     bytes,
+    inLibrary,
+    nothingRippedYet,
     rerippable,
     skipNote,
     trackError,
@@ -39,16 +43,18 @@ function TrackRow({
     names,
     report,
     refresh,
+    beforeRip,
 }: {
     job: Job;
     title: LiveTitle;
     names: Map<string, string>;
     report: (outcome: Outcome) => void;
     refresh: () => void;
+    beforeRip: boolean;
 }) {
     const name = trackName(title, names);
     const label = `track ${title.title_index + 1}`;
-    const actions = useTrackActions(job, title, report, refresh, name === `Track ${title.title_index + 1}` ? label : `${label} (${name})`);
+    const actions = useTrackActions(job, title, report, refresh, name === `Track ${title.title_index + 1}` ? label : `${label} (${name})`, beforeRip);
     useCommands([actions.skip, actions.unskip, actions.rerip]);
     const state = title.state ?? 'pending';
     const progress = trackProgress(title);
@@ -56,6 +62,7 @@ function TrackRow({
     const working = state === 'ripping' || state === 'matching';
     const error = trackError(title);
     const skip = skipNote(title);
+    const held = inLibrary(title);
     const confidence = title.match_confidence > 0 ? Math.round(title.match_confidence * 100) : null;
     const facts = [clock(title.duration_seconds)];
     if (title.file_size_bytes) facts.push(bytes(title.file_size_bytes));
@@ -73,7 +80,7 @@ function TrackRow({
                     <p className="text-xs text-muted tabular-nums">{facts.join(' · ')}</p>
                 </div>
                 <p className={`text-xs font-medium ${STATE_TONE[state] ?? 'text-muted'}`}>
-                    {activity ?? TRACK_STATE_LABELS[state] ?? state}
+                    {activity ?? (held ? 'Already in the library' : (TRACK_STATE_LABELS[state] ?? state))}
                     {state === 'ripping' && progress !== null && <span className="font-normal tabular-nums"> · {Math.round(progress)}%</span>}
                     {(state === 'matched' || state === 'completed') && confidence !== null && title.match_source !== 'manual' && (
                         <span className="font-normal text-muted tabular-nums"> · {confidence}% sure</span>
@@ -100,7 +107,25 @@ function TrackRow({
             {title.organized_to && state === 'completed' && (
                 <p className="mt-1 text-xs break-all text-faint">In the library as {title.organized_to.split(/[\\/]/).slice(-2).join('/')}</p>
             )}
-            {skip && <p className="mt-1 text-xs break-words text-muted">{skip.kind === 'auto' ? `Skipped by Engram: ${skip.reason}` : skip.reason}</p>}
+            {held ? (
+                <p className="mt-1 text-xs break-words text-muted">
+                    {held.episode ?? 'Not ripped again'}
+                    {held.jobId !== null && (
+                        <>
+                            {', added by '}
+                            <Link
+                                to="/history/$jobId"
+                                params={{ jobId: held.jobId }}
+                                className="underline underline-offset-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                            >
+                                job {held.jobId}
+                            </Link>
+                        </>
+                    )}
+                </p>
+            ) : (
+                skip && <p className="mt-1 text-xs break-words text-muted">{skip.kind === 'auto' ? `Skipped by Engram: ${skip.reason}` : skip.reason}</p>
+            )}
             {error && <p className="mt-1 text-xs break-words text-bad">{error}</p>}
             {(actions.skip.enabled || actions.unskip.enabled || actions.rerip.enabled) && (
                 <div className="mt-2 flex flex-wrap gap-2">
@@ -111,7 +136,7 @@ function TrackRow({
                     )}
                     {actions.unskip.enabled && (
                         <CommandButton command={actions.unskip} look="quiet">
-                            Un-skip
+                            {held ? 'Rip anyway' : 'Un-skip'}
                         </CommandButton>
                     )}
                     {actions.rerip.enabled && (
@@ -138,7 +163,11 @@ export function TrackList({
     refresh: () => void;
 }) {
     const names = useEpisodeNames(job, titles);
-    const autoSkip = autoSkipSummary(titles);
+    const beforeRip = nothingRippedYet(job, titles);
+    const autoSkip = autoSkipSummary(
+        titles,
+        titles.some((t) => canUnskip(job, t, beforeRip)),
+    );
     if (titles.length === 0) return <p className="text-sm text-muted">No tracks found on this disc yet.</p>;
     return (
         <div className="flex flex-col gap-2">
@@ -147,7 +176,7 @@ export function TrackList({
                 {[...titles]
                     .sort((a, b) => a.title_index - b.title_index)
                     .map((title) => (
-                        <TrackRow key={title.id} job={job} title={title} names={names} report={report} refresh={refresh} />
+                        <TrackRow key={title.id} job={job} title={title} names={names} report={report} refresh={refresh} beforeRip={beforeRip} />
                     ))}
             </ul>
         </div>

@@ -131,12 +131,34 @@ export function rerippable(title: LiveTitle): { message: string | null } | null 
     return { message: typeof d.message === 'string' ? d.message : null };
 }
 
+/** Mirrors NOTHING_MISSING_MESSAGE in backend/app/services/library_presence.py. */
+export const NOTHING_MISSING_MESSAGE = 'Nothing to rip: everything on this disc is already in the library.';
+
+/** What the server knew when it skipped a track as already in the library (rip_only_missing). */
+export interface InLibrary {
+    /** The episode code, or the file's name for a movie; null when not recorded. */
+    episode: string | null;
+    /** The earlier job that added it, when the evidence is that job. */
+    jobId: number | null;
+}
+
+/** The evidence on a track skipped because the library already holds it, if it was. */
+export function inLibrary(title: LiveTitle): InLibrary | null {
+    if (title.state !== 'skipped') return null;
+    const found = details(title).already_in_library;
+    if (!found || typeof found !== 'object') return null;
+    const { episode, job_id } = found as { episode?: unknown; job_id?: unknown };
+    return { episode: typeof episode === 'string' && episode ? episode : null, jobId: typeof job_id === 'number' ? job_id : null };
+}
+
 /** Why the server skipped a track before the rip, if it did. Read only while skipped. */
-export function skipNote(title: LiveTitle): { kind: 'auto' | 'stopped' | 'user'; reason: string } | null {
+export function skipNote(title: LiveTitle): { kind: 'auto' | 'stopped' | 'user' | 'library'; reason: string } | null {
     if (title.state !== 'skipped') return null;
     const d = details(title);
     if (d.stopped) return { kind: 'stopped', reason: 'Stopped while ripping, not ripped.' };
     if (!d.auto_skipped) return { kind: 'user', reason: 'Skipped, will not rip.' };
+    const found = inLibrary(title);
+    if (found) return { kind: 'library', reason: found.episode ? `Already in the library: ${found.episode}` : 'Already in the library' };
     const reason =
         typeof d.reason === 'string' && d.reason
             ? d.reason
@@ -201,23 +223,37 @@ export function activityLabel(title: LiveTitle): string | null {
 }
 
 /** "Auto-skipped 2 tracks: too short to be an episode (2)." */
-export function autoSkipSummary(titles: LiveTitle[]): string | null {
+export function autoSkipSummary(titles: LiveTitle[], canTakeBack = true): string | null {
     const reasons = new Map<string, number>();
     for (const title of titles) {
         const note = skipNote(title);
-        if (note?.kind === 'auto') reasons.set(note.reason, (reasons.get(note.reason) ?? 0) + 1);
+        // Tracks already in the library are counted together, not one reason each.
+        const reason = note?.kind === 'library' ? 'Already in the library' : note?.kind === 'auto' ? note.reason : null;
+        if (reason) reasons.set(reason, (reasons.get(reason) ?? 0) + 1);
     }
     const total = [...reasons.values()].reduce((a, b) => a + b, 0);
     if (!total) return null;
     const parts = [...reasons.entries()].map(([reason, n]) => (n > 1 ? `${reason} (${n})` : reason));
-    return `Engram skipped ${total} track${total === 1 ? '' : 's'} before the rip: ${parts.join('; ')}. Un-skip any you want ripped.`;
+    // The invitation only while a skip can still be taken back (see canUnskip).
+    return `Engram skipped ${total} track${total === 1 ? '' : 's'} before the rip: ${parts.join('; ')}.${canTakeBack ? ' Un-skip any you want ripped.' : ''}`;
 }
 
 /** Tracks still to rip that the user can skip: queued, not yet touched by MakeMKV. */
 export const canSkip = (job: Job, title: LiveTitle) => !FINISHED_STATES.has(job.state) && title.state === 'pending';
-/** Skipped tracks that can still be ripped: not stopped mid-rip, and the rip has not passed them. */
-export const canUnskip = (job: Job, title: LiveTitle) =>
-    !FINISHED_STATES.has(job.state) && title.state === 'skipped' && !details(title).stopped && (job.state === 'review_needed' || job.state === 'ripping' || job.state === 'identifying');
+/**
+ * Skipped tracks that can still be ripped. A rip is handed its tracks when it starts, so a
+ * skip can be taken back only before the rip (nothing ripped yet), or during it when the
+ * skip itself was made during it; the server refuses once the rip has passed the track.
+ * Un-skipped any later, a track would never be ripped and would end as failed.
+ */
+export const canUnskip = (job: Job, title: LiveTitle, beforeRip = true) => {
+    if (title.state !== 'skipped' || details(title).stopped) return false;
+    if (job.state === 'identifying') return true;
+    if (job.state === 'review_needed') return beforeRip;
+    // Tracks Engram left out as already in the library were never given to the rip.
+    if (job.state === 'ripping') return !inLibrary(title) && (beforeRip || details(title).during_rip === true);
+    return false;
+};
 
 const FINISHED_STATES = new Set(['completed', 'failed']);
 

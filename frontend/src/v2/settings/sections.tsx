@@ -2,7 +2,7 @@
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { configKey, configQuery, localModelsQuery, removeTvdbKey, type Config } from '../api/settings';
-import { AiCheck, DiscordCheck, GpuPanel, JellyfinCheck, OpenSubtitlesCheck, PathCheck, TmdbCheck, ToolPathCheck, ToolsStatus } from './checks';
+import { AiCheck, DiscordCheck, FanartCheck, GpuPanel, JellyfinCheck, OpenSubtitlesCheck, PathCheck, TmdbCheck, ToolPathCheck, ToolsStatus } from './checks';
 import { Group, NumberSetting, SecretSetting, SelectSetting, TextSetting, ToggleSetting } from './fields';
 import { NAMING_PRESETS, presetOf, previewFormat } from './naming';
 
@@ -28,6 +28,11 @@ export function RippingSection() {
                     field="skip_alternate_versions"
                     label="Rip only the original version of a film"
                     help="Some discs hold the film once per language, alike but for the scenes with on-screen text. When three or more such versions show which one the others came from, the others are skipped. A skipped version can be un-skipped."
+                />
+                <ToggleSetting
+                    field="rip_only_missing"
+                    label="Rip only what's missing"
+                    help="Skip a track when Engram knows it is already in the library: the same track from this disc was added before and its file is still there, or TheDiscDB names an episode the library holds at the same quality or better. A skipped track can be ripped anyway before the rip starts."
                 />
                 <ToggleSetting
                     field="disc_episode_entry"
@@ -437,6 +442,28 @@ export function MetadataSection() {
                             );
                         },
                     }}
+                />
+            </Group>
+            <Group
+                title="Artwork and collections"
+                help="Art and collection files are written beside the media, for Jellyfin and Plex to read on their next scan. Choose art under Art."
+            >
+                <SecretSetting
+                    field="fanart_api_key"
+                    label="fanart.tv API key"
+                    setText="Key saved"
+                    help="Optional. Adds fanart.tv’s logos, clear art, disc art, banners and thumbs to the choices. A personal key from your fanart.tv account."
+                    check={(typed) => <FanartCheck typed={typed} />}
+                />
+                <ToggleSetting
+                    field="art_write_collection_on_add"
+                    label="Write the collection for new movies"
+                    help="When a movie is added to the library and TMDB lists it in a collection, write the collection beside it. Jellyfin groups it with Automatically add to collection on."
+                />
+                <ToggleSetting
+                    field="art_fetch_on_add"
+                    label="Fetch art for new titles"
+                    help="When a title is added to the library, save the top-rated poster, backdrop and logo it doesn’t have yet. Art already there is never replaced."
                 />
             </Group>
             <Group title="TheDiscDB">

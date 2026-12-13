@@ -183,6 +183,11 @@ class AppConfig(SQLModel, table=True):
         default=False, sa_column_kwargs={"server_default": text("0")}
     )
 
+    # Skip, before the rip, a track whose content Engram knows is already in the
+    # library (the same track added before and its file still there, or a
+    # TheDiscDB episode held at this quality or better). Off: every track is ripped.
+    rip_only_missing: bool = Field(default=False, sa_column_kwargs={"server_default": text("0")})
+
     # Offer a Stop control on the track MakeMKV is ripping (dashboard and API).
     # Stopping kills the running MakeMKV command and discards that track.
     stop_track_enabled: bool = Field(default=False, sa_column_kwargs={"server_default": text("0")})
@@ -277,6 +282,17 @@ class AppConfig(SQLModel, table=True):
     discdb_export_path: str = ""  # Override export directory (default: ~/.engram/discdb-exports)
     discdb_api_key: str = ""  # API key for TheDiscDB submission
     discdb_api_url: str = "https://thediscdb.com"  # TheDiscDB API base URL
+
+    # Artwork and collections (app.services.art_service). fanart.tv's personal
+    # API key is optional: without it only TMDB art is offered. Redacted on GET.
+    fanart_api_key: str = ""
+    # Both default OFF: when a title is added to the library, write its TMDB
+    # collection beside the movie / fetch the top-rated poster, backdrop and
+    # logo it lacks. Run in the background; never fail or delay the add.
+    art_write_collection_on_add: bool = Field(
+        default=False, sa_column_kwargs={"server_default": text("0")}
+    )
+    art_fetch_on_add: bool = Field(default=False, sa_column_kwargs={"server_default": text("0")})
 
     # OpenSubtitles.com REST API (for subtitle downloads)
     opensubtitles_api_key: str = ""
