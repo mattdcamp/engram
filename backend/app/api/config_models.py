@@ -130,6 +130,11 @@ class ConfigUpdate(BaseModel):
     jellyfin_api_key: str | None = None
     jellyfin_public_url: str | None = None
     jellyfin_scan_after_add: bool | None = None
+    # Alerts (Web Push)
+    push_enabled: bool | None = None
+    push_notify_review: bool | None = None
+    push_notify_completed: bool | None = None
+    push_notify_failed: bool | None = None
 
 
 async def validate_config_update(update_data: dict, *, probe_paths: bool = True) -> dict:

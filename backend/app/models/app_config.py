@@ -333,6 +333,18 @@ class AppConfig(SQLModel, table=True):
     # with is_safe_remote_url: a LAN address is the expected value here.
     dashboard_base_url: str = ""
 
+    # Alerts on a phone (Web Push, app.services.push_service). Off by default:
+    # with push_enabled off nothing is sent and no key pair is made. The
+    # per-event switches only matter while it is on; they read a NULL as on,
+    # like the Discord ones. The VAPID keys and devices live in their own
+    # tables (app.models.push), never here.
+    push_enabled: bool = Field(default=False, sa_column_kwargs={"server_default": text("0")})
+    push_notify_review: bool = Field(default=True, sa_column_kwargs={"server_default": text("1")})
+    push_notify_completed: bool = Field(
+        default=True, sa_column_kwargs={"server_default": text("1")}
+    )
+    push_notify_failed: bool = Field(default=True, sa_column_kwargs={"server_default": text("1")})
+
     # Jellyfin handoff (app.services.jellyfin_service). jellyfin_url is the
     # address Engram calls (an in-cluster one, say); jellyfin_public_url is what
     # a browser opens for "Play in Jellyfin", blank meaning jellyfin_url. The API
