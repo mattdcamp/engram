@@ -55,6 +55,7 @@ import { IdentityStep } from './IdentityStep';
 import { MovieConfirm } from './MovieConfirm';
 import { fillInOrder } from './fillInOrder';
 import { progressText, seasonProgress } from './seasonProgress';
+import { SourceBadges } from './SourceBadges';
 import { TrackRow, type TrackControl } from './TrackRow';
 
 /** Track states that have a file on disk to look at. */
@@ -454,6 +455,12 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
     return (
         <div className="flex flex-col" data-panel={jobId}>
             <DiscFacts job={job} />
+            {(plan.identity_sources ?? []).length > 0 && (
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line px-3 py-2" data-identity-sources>
+                    <span className="text-sm text-muted">What it is, by</span>
+                    <SourceBadges sources={plan.identity_sources} label="Where the disc's identity came from" />
+                </div>
+            )}
             {(plan.review_reason || plan.blockers.length > 0 || identify.enabled || dialogue) && (
                 <div className="flex flex-col gap-2 border-t border-line px-3 py-2">
                     {plan.review_reason && plan.review_reason !== dialogue?.sentence && (

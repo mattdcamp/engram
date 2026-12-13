@@ -205,6 +205,13 @@ export function movieLabel(plan: ReviewPlan, feature: ReviewTrack): string {
     return `Add #${feature.title_index} to the library as the movie${rest}`;
 }
 
+/** The TV choices as they stand, in the shape the destination preview takes, to ask what is already in the library. */
+export const tvDeciding = (plan: ReviewPlan, choices: Choices = new Map()): { title_id: number; episode_code: Code }[] =>
+    plan.tracks.filter(isDecidable).flatMap((track) => {
+        const code = codeFor(track, choices);
+        return code ? [{ title_id: track.title_id, episode_code: code }] : [];
+    });
+
 /** What approving a disc sends, when Engram is sure enough that nobody needs to look. */
 export type Approval =
     | { kind: 'movie'; body: { title_id: number } }
@@ -215,7 +222,7 @@ export type Approval =
  * movie with one feature-length track, or a TV disc whose every track was
  * matched with confidence. Anything else waits for a person.
  */
-export function sureApproval(plan: ReviewPlan): Approval | null {
+export function sureApproval(plan: ReviewPlan, inLibrary: InLibrary = new Map()): Approval | null {
     const action = plan.primary_action;
     if (plan.job_state !== 'review_needed' || plan.blockers.length > 0 || !action.enabled) return null;
     if (action.code === 'file_movie' && action.title_id != null) {
@@ -224,7 +231,8 @@ export function sureApproval(plan: ReviewPlan): Approval | null {
             : null;
     }
     if (action.code === 'file_episodes') {
-        const tv = tvAction(plan, new Map());
+        // Episodes known to be in the library already are skipped, as on the review card.
+        const tv = tvAction(plan, new Map(), new Map(), inLibrary);
         const doubtful = plan.tracks.some((t) => isDecidable(t) && t.reason.code !== 'matched' && t.reason.code !== 'extra' && suggestedCode(t) !== 'extra' && suggestedCode(t) !== 'skip');
         return tv.enabled && !doubtful ? { kind: 'tv', body: { decisions: tv.decisions } } : null;
     }
