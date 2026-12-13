@@ -46,6 +46,7 @@ dependencies = [
     "httpx2>=2.17.0",
     # Signs the sign-in cookies (session id and the short-lived flow cookie).
     "itsdangerous>=2.2.0",
+    "pywebpush>=2.0.0",
 ]
 
 [project.optional-dependencies]

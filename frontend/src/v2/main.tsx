@@ -8,6 +8,7 @@ import { createQueryClient } from './queryClient';
 import { createAppRouter } from './router';
 import { SignedOut } from './SignedOut';
 import { listenForInstall } from './ui/install';
+import { listenForAlertClicks } from './ui/push';
 import './v2.css';
 
 const root = createRoot(document.getElementById('root')!);
@@ -24,6 +25,8 @@ if (window.location.pathname === '/signed-out') {
 } else {
     // The browser's install prompt fires once, early: keep it for the Install command.
     listenForInstall();
+    // A tapped alert can ask an open page to go to its disc. Listens only; registers nothing.
+    listenForAlertClicks();
 
     const queryClient = createQueryClient();
     // Draw from the last copy first; the server's answers then update it.

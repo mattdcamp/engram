@@ -1468,6 +1468,22 @@ export type ConfigResponse = {
      */
     pretranscribe_full_file: boolean;
     /**
+     * Push Enabled
+     */
+    push_enabled?: boolean;
+    /**
+     * Push Notify Completed
+     */
+    push_notify_completed?: boolean;
+    /**
+     * Push Notify Failed
+     */
+    push_notify_failed?: boolean;
+    /**
+     * Push Notify Review
+     */
+    push_notify_review?: boolean;
+    /**
      * Rip Only Missing
      */
     rip_only_missing: boolean;
@@ -1871,6 +1887,22 @@ export type ConfigUpdate = {
      * Pretranscribe Full File
      */
     pretranscribe_full_file?: boolean | null;
+    /**
+     * Push Enabled
+     */
+    push_enabled?: boolean | null;
+    /**
+     * Push Notify Completed
+     */
+    push_notify_completed?: boolean | null;
+    /**
+     * Push Notify Failed
+     */
+    push_notify_failed?: boolean | null;
+    /**
+     * Push Notify Review
+     */
+    push_notify_review?: boolean | null;
     /**
      * Rip Only Missing
      */
@@ -4154,6 +4186,127 @@ export type ProblemResponse = {
      * Title Id
      */
     title_id?: number | null;
+};
+
+/**
+ * PushDeviceResponse
+ */
+export type PushDeviceResponse = {
+    /**
+     * Consecutive Failures
+     */
+    consecutive_failures: number;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Endpoint Tag
+     *
+     * First 16 hex digits of the SHA-256 of the endpoint, to recognise this browser.
+     */
+    endpoint_tag: string;
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Last Success At
+     */
+    last_success_at: string | null;
+    /**
+     * Service
+     *
+     * Whose push service delivers it: Apple, Google, Mozilla, ...
+     */
+    service: string;
+};
+
+/**
+ * PushKeysBody
+ */
+export type PushKeysBody = {
+    /**
+     * Auth
+     */
+    auth: string;
+    /**
+     * P256Dh
+     */
+    p256dh: string;
+};
+
+/**
+ * PushRenameBody
+ */
+export type PushRenameBody = {
+    /**
+     * Label
+     */
+    label: string;
+};
+
+/**
+ * PushStateResponse
+ */
+export type PushStateResponse = {
+    /**
+     * Device Count
+     */
+    device_count: number;
+    /**
+     * Enabled
+     *
+     * The master switch (push_enabled).
+     */
+    enabled: boolean;
+    /**
+     * Public Key
+     *
+     * The VAPID application server key (base64url); null until alerts are first on.
+     */
+    public_key: string | null;
+};
+
+/**
+ * PushSubscribeBody
+ *
+ * A browser's ``PushSubscription.toJSON()``, optionally with a name.
+ */
+export type PushSubscribeBody = {
+    /**
+     * Endpoint
+     */
+    endpoint: string;
+    keys: PushKeysBody;
+    /**
+     * Label
+     */
+    label?: string | null;
+};
+
+/**
+ * PushTestResponse
+ */
+export type PushTestResponse = {
+    /**
+     * Message
+     */
+    message: string;
+    /**
+     * Removed
+     *
+     * The push service said the device is gone; it was removed.
+     */
+    removed: boolean;
+    /**
+     * Sent
+     */
+    sent: boolean;
 };
 
 /**
@@ -9738,6 +9891,171 @@ export type UpdatePreferencesApiPreferencesPutResponses = {
 };
 
 export type UpdatePreferencesApiPreferencesPutResponse = UpdatePreferencesApiPreferencesPutResponses[keyof UpdatePreferencesApiPreferencesPutResponses];
+
+export type GetPushStateApiPushGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/push';
+};
+
+export type GetPushStateApiPushGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: PushStateResponse;
+};
+
+export type GetPushStateApiPushGetResponse = GetPushStateApiPushGetResponses[keyof GetPushStateApiPushGetResponses];
+
+export type ListPushDevicesApiPushDevicesGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/push/devices';
+};
+
+export type ListPushDevicesApiPushDevicesGetResponses = {
+    /**
+     * Response List Push Devices Api Push Devices Get
+     *
+     * Successful Response
+     */
+    200: Array<PushDeviceResponse>;
+};
+
+export type ListPushDevicesApiPushDevicesGetResponse = ListPushDevicesApiPushDevicesGetResponses[keyof ListPushDevicesApiPushDevicesGetResponses];
+
+export type SubscribePushDeviceApiPushDevicesPostData = {
+    body: PushSubscribeBody;
+    path?: never;
+    query?: never;
+    url: '/api/push/devices';
+};
+
+export type SubscribePushDeviceApiPushDevicesPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SubscribePushDeviceApiPushDevicesPostError = SubscribePushDeviceApiPushDevicesPostErrors[keyof SubscribePushDeviceApiPushDevicesPostErrors];
+
+export type SubscribePushDeviceApiPushDevicesPostResponses = {
+    /**
+     * Successful Response
+     */
+    201: PushDeviceResponse;
+};
+
+export type SubscribePushDeviceApiPushDevicesPostResponse = SubscribePushDeviceApiPushDevicesPostResponses[keyof SubscribePushDeviceApiPushDevicesPostResponses];
+
+export type RemovePushDeviceApiPushDevicesDeviceIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Device Id
+         */
+        device_id: number;
+    };
+    query?: never;
+    url: '/api/push/devices/{device_id}';
+};
+
+export type RemovePushDeviceApiPushDevicesDeviceIdDeleteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RemovePushDeviceApiPushDevicesDeviceIdDeleteError = RemovePushDeviceApiPushDevicesDeviceIdDeleteErrors[keyof RemovePushDeviceApiPushDevicesDeviceIdDeleteErrors];
+
+export type RemovePushDeviceApiPushDevicesDeviceIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type RemovePushDeviceApiPushDevicesDeviceIdDeleteResponse = RemovePushDeviceApiPushDevicesDeviceIdDeleteResponses[keyof RemovePushDeviceApiPushDevicesDeviceIdDeleteResponses];
+
+export type RenamePushDeviceApiPushDevicesDeviceIdPatchData = {
+    body: PushRenameBody;
+    path: {
+        /**
+         * Device Id
+         */
+        device_id: number;
+    };
+    query?: never;
+    url: '/api/push/devices/{device_id}';
+};
+
+export type RenamePushDeviceApiPushDevicesDeviceIdPatchErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RenamePushDeviceApiPushDevicesDeviceIdPatchError = RenamePushDeviceApiPushDevicesDeviceIdPatchErrors[keyof RenamePushDeviceApiPushDevicesDeviceIdPatchErrors];
+
+export type RenamePushDeviceApiPushDevicesDeviceIdPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: PushDeviceResponse;
+};
+
+export type RenamePushDeviceApiPushDevicesDeviceIdPatchResponse = RenamePushDeviceApiPushDevicesDeviceIdPatchResponses[keyof RenamePushDeviceApiPushDevicesDeviceIdPatchResponses];
+
+export type TestPushDeviceApiPushDevicesDeviceIdTestPostData = {
+    body?: never;
+    path: {
+        /**
+         * Device Id
+         */
+        device_id: number;
+    };
+    query?: never;
+    url: '/api/push/devices/{device_id}/test';
+};
+
+export type TestPushDeviceApiPushDevicesDeviceIdTestPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type TestPushDeviceApiPushDevicesDeviceIdTestPostError = TestPushDeviceApiPushDevicesDeviceIdTestPostErrors[keyof TestPushDeviceApiPushDevicesDeviceIdTestPostErrors];
+
+export type TestPushDeviceApiPushDevicesDeviceIdTestPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: PushTestResponse;
+};
+
+export type TestPushDeviceApiPushDevicesDeviceIdTestPostResponse = TestPushDeviceApiPushDevicesDeviceIdTestPostResponses[keyof TestPushDeviceApiPushDevicesDeviceIdTestPostResponses];
+
+export type StartPushApiPushStartPostData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/push/start';
+};
+
+export type StartPushApiPushStartPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: PushStateResponse;
+};
+
+export type StartPushApiPushStartPostResponse = StartPushApiPushStartPostResponses[keyof StartPushApiPushStartPostResponses];
 
 export type RestartBackendApiRestartPostData = {
     body?: never;
