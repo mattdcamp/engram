@@ -19,6 +19,7 @@ import {
     updateConfigApiConfigPut,
     validateAiApiValidateAiPost,
     validateFfmpegApiValidateFfmpegPost,
+    validateJellyfinApiValidateJellyfinPost,
     validateMakemkvApiValidateMakemkvPost,
     validateOpensubtitlesApiValidateOpensubtitlesPost,
     validatePathApiValidatePathPost,
@@ -66,7 +67,7 @@ export async function saveConfig(body: ConfigUpdate): Promise<SaveResult> {
     return data as SaveResult;
 }
 
-/** The eight credentials: the server never returns them, only whether one is stored. */
+/** The credentials: the server never returns them, only whether one is stored. */
 export const SECRET_FIELDS = [
     'makemkv_key',
     'tmdb_api_key',
@@ -76,6 +77,8 @@ export const SECRET_FIELDS = [
     'opensubtitles_password',
     'discdb_api_key',
     'discord_webhook_url',
+    'jellyfin_api_key',
+    'fanart_api_key',
 ] as const;
 export type SecretField = (typeof SECRET_FIELDS)[number];
 
@@ -111,6 +114,18 @@ export const checkAi = async (provider: string, model: string, baseUrl: string) 
 /** Posts a sample to the saved webhook (the server tests only the saved one). */
 export const testDiscord = async () =>
     (await testDiscordWebhookApiValidateDiscordWebhookPost({ throwOnError: true })).data;
+/**
+ * Asks Jellyfin for its name and version. Blank means the saved value; the
+ * server sends the saved key only to the saved address, so a typed address
+ * needs a typed key.
+ */
+export const checkJellyfin = async (url: string, apiKey: string) =>
+    (
+        await validateJellyfinApiValidateJellyfinPost({
+            body: { url: url || null, api_key: apiKey || null },
+            throwOnError: true,
+        })
+    ).data;
 export const checkMakemkv = async (path: string) =>
     (await validateMakemkvApiValidateMakemkvPost({ body: { path }, throwOnError: true })).data;
 export const checkFfmpeg = async (path: string) =>

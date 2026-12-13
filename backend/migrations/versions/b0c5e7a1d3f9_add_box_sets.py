@@ -1,7 +1,7 @@
 """add box sets: a show or set of films ripped disc after disc
 
 Revision ID: b0c5e7a1d3f9
-Revises: c8d2e5f1a7b3
+Revises: a4f7c2e9d1b6
 Create Date: 2026-12-12 20:00:00.000000
 
 """
@@ -20,7 +20,7 @@ from app.migration_guards import (
 
 # revision identifiers, used by Alembic.
 revision: str = "b0c5e7a1d3f9"
-down_revision: str | Sequence[str] | None = "c8d2e5f1a7b3"
+down_revision: str | Sequence[str] | None = "a4f7c2e9d1b6"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

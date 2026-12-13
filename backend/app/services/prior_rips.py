@@ -53,6 +53,9 @@ class PriorRip:
     # or an extra. Only for "filed" and "extra".
     filed_as: str | None
     created_at: datetime | None
+    # Where it was added to the library (the earlier title's ``organized_to``).
+    # Only for "filed" and "extra".
+    library_path: str | None = None
 
 
 def _is_rip_failure(title: DiscTitle) -> bool:
@@ -132,6 +135,7 @@ async def prior_rips(
                 outcome=outcome,
                 filed_as=filed_as,
                 created_at=other_job.created_at,
+                library_path=other.organized_to if outcome in ("filed", "extra") else None,
             )
         )
     return found

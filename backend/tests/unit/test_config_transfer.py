@@ -70,6 +70,8 @@ def test_secret_set_is_the_one_config_service_protects():
         "opensubtitles_password",
         "discdb_api_key",
         "discord_webhook_url",
+        "jellyfin_api_key",
+        "fanart_api_key",
     }
 
 

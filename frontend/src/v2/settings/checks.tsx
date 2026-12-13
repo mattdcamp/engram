@@ -5,11 +5,13 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { checkFanart } from '../api/art';
 import { errorText } from '../api/queries';
 import {
     asrStatusQuery,
     checkAi,
     checkFfmpeg,
+    checkJellyfin,
     checkMakemkv,
     checkOpenSubtitles,
     checkPath,
@@ -113,6 +115,11 @@ export function TmdbCheck({ typed }: { typed: string }) {
     );
 }
 
+/** Typed key, or (blank) the saved one. */
+export function FanartCheck({ typed }: { typed: string }) {
+    return <CheckButton label="Test key" run={() => checkFanart(typed)} describe={validation('Key works')} />;
+}
+
 export function OpenSubtitlesCheck() {
     return (
         <CheckButton
@@ -129,6 +136,18 @@ export function AiCheck({ provider, model, baseUrl }: { provider: string; model:
             label="Test connection"
             busyLabel="Testing…"
             run={() => checkAi(provider, model, baseUrl)}
+            describe={validation('Connected')}
+        />
+    );
+}
+
+/** Tests the saved address with the typed key, or the saved key when none is typed. */
+export function JellyfinCheck({ typed }: { typed: string }) {
+    return (
+        <CheckButton
+            label="Test"
+            busyLabel="Testing…"
+            run={() => checkJellyfin('', typed)}
             describe={validation('Connected')}
         />
     );

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { plural } from '../format';
+import type { Comparison } from '../api/queries';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { LibraryCompare } from './LibraryCompare';
 
 /** Confirms filing a movie, saying what happens to the disc's other rips; takes an optional edition. */
 export function MovieConfirm({
@@ -8,6 +10,7 @@ export function MovieConfirm({
     warning,
     keepsExtras,
     deletesRips,
+    comparison,
     busy,
     onConfirm,
     onCancel,
@@ -16,6 +19,8 @@ export function MovieConfirm({
     warning?: string;
     keepsExtras: number;
     deletesRips: number;
+    /** A copy of this movie is already in the library: it, beside this rip. */
+    comparison?: Comparison;
     busy: boolean;
     onConfirm: (edition: string) => void;
     onCancel: () => void;
@@ -36,6 +41,12 @@ export function MovieConfirm({
         >
             {parts.length > 0 && <p>{parts.join(' ')}</p>}
             {warning && <p className="mt-2 rounded-md bg-warn/10 px-3 py-2 text-warn">{warning}</p>}
+            {comparison && (
+                <div className="mt-2">
+                    <p className="mb-1">A copy is already in the library.</p>
+                    <LibraryCompare comparison={comparison} label="The movie" />
+                </div>
+            )}
             <label className="mt-3 block text-sm font-medium text-ink">
                 Edition <span className="font-normal text-faint">(optional)</span>
                 <input

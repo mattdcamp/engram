@@ -183,6 +183,11 @@ class AppConfig(SQLModel, table=True):
         default=False, sa_column_kwargs={"server_default": text("0")}
     )
 
+    # Skip, before the rip, a track whose content Engram knows is already in the
+    # library (the same track added before and its file still there, or a
+    # TheDiscDB episode held at this quality or better). Off: every track is ripped.
+    rip_only_missing: bool = Field(default=False, sa_column_kwargs={"server_default": text("0")})
+
     # Offer a Stop control on the track MakeMKV is ripping (dashboard and API).
     # Stopping kills the running MakeMKV command and discards that track.
     stop_track_enabled: bool = Field(default=False, sa_column_kwargs={"server_default": text("0")})
@@ -278,6 +283,17 @@ class AppConfig(SQLModel, table=True):
     discdb_api_key: str = ""  # API key for TheDiscDB submission
     discdb_api_url: str = "https://thediscdb.com"  # TheDiscDB API base URL
 
+    # Artwork and collections (app.services.art_service). fanart.tv's personal
+    # API key is optional: without it only TMDB art is offered. Redacted on GET.
+    fanart_api_key: str = ""
+    # Both default OFF: when a title is added to the library, write its TMDB
+    # collection beside the movie / fetch the top-rated poster, backdrop and
+    # logo it lacks. Run in the background; never fail or delay the add.
+    art_write_collection_on_add: bool = Field(
+        default=False, sa_column_kwargs={"server_default": text("0")}
+    )
+    art_fetch_on_add: bool = Field(default=False, sa_column_kwargs={"server_default": text("0")})
+
     # OpenSubtitles.com REST API (for subtitle downloads)
     opensubtitles_api_key: str = ""
     opensubtitles_username: str = ""
@@ -327,6 +343,18 @@ class AppConfig(SQLModel, table=True):
     # set, notifications link to /history/{job_id}. Deliberately NOT validated
     # with is_safe_remote_url: a LAN address is the expected value here.
     dashboard_base_url: str = ""
+
+    # Jellyfin handoff (app.services.jellyfin_service). jellyfin_url is the
+    # address Engram calls (an in-cluster one, say); jellyfin_public_url is what
+    # a browser opens for "Play in Jellyfin", blank meaning jellyfin_url. The API
+    # key is a secret like the other keys (SECRET_FIELDS). Scanning after an add
+    # is opt-in: server_default 0 so a NULL reads as off.
+    jellyfin_url: str = Field(default="", sa_column_kwargs={"server_default": text("''")})
+    jellyfin_api_key: str = Field(default="", sa_column_kwargs={"server_default": text("''")})
+    jellyfin_public_url: str = Field(default="", sa_column_kwargs={"server_default": text("''")})
+    jellyfin_scan_after_add: bool = Field(
+        default=False, sa_column_kwargs={"server_default": text("0")}
+    )
 
     # Onboarding
     setup_complete: bool = False  # Set True after user completes setup wizard

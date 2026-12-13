@@ -80,6 +80,20 @@ is "In library" (a state) or "added" (in a sentence). v2 doesn't say "file", "fi
 
 The review plan carries `identity_sources` for the disc and `sources` for each track (built in `backend/app/core/review_sources.py` from what the pipeline already stored): one entry per source that ran and left evidence (AI, Dialogue, Heuristics, TMDB, DiscDB, You, ...), with its own original confidence where it measured one (never review's 1.0), its stance on the answer as it stands, a summary and a few detail rows. `review/SourceBadges.tsx` draws them as small tap targets (`AI 95%`, `DiscDB`) at the top of the review card and beside each track's length; hover, focus or a tap opens the details, a second tap, Escape or a tap outside closes them, and on a phone they open as a sheet at the bottom. Tones: 75% and up good, 50% and up warn, below that bad (`review/sources.ts`).
 
+## Art and collections
+
+`art/` is the Library section's Art and Collections views (nav "Library"; tabs Gaps `/library`, Art `/library/art`, Collections `/library/collections`, in `art/LibraryTabs.tsx`; the old `/art...` addresses redirect). Art is a grid of every movie and show in the library with marks for the art each has, search and filters (`art/search.ts`, kept in the address); an item page (`/library/art/$kind/$folder`) with one section per kind of art (current image, candidates from TMDB and fanart.tv by source, Paste link, Upload, Remove) and season posters per season; and Collections (each TMDB collection, its parts in the library or missing, Write to library / Remove). History's detail links "Choose art" for a disc that was added. The server writes the files beside the media for Jellyfin and Plex to read (`docs/art-and-collections.md`); data comes through `api/art.ts`.
+
+## Rip only what's missing
+
+With the `rip_only_missing` setting (Settings, Ripping), the server skips before the rip each track it knows is already in the library (`backend/app/services/library_presence.py`: the same track added by an earlier job of the disc and its file still there, or TheDiscDB's episode held at the same quality or better). The track is SKIPPED with `already_in_library` in its `match_details` (`episode`, `job_id`, `library_path`, `evidence`). `dashboard/discPhase.ts` (`inLibrary`) reads it: the track reads "Already in the library" with the episode and a link to the job that added it, and "Rip anyway" (the un-skip) is offered while nothing has been ripped, not during a rip, which already has its track list. A disc with nothing left to rip finishes with `NOTHING_MISSING_MESSAGE` as its reason, shown on its card. Review lists these tracks under Done (`already_in_library`), and the season roster marks their episodes `in_library`, not missing.
+
+## Compare before replace
+
+When a track would land where a file is already in the library (a TV episode already there, or the movie), the destination preview (`POST /api/jobs/{id}/review/destinations`) adds `comparison`: the library copy and the rip side by side (`library` / `rip`: size, modified time, length, video codec, frame size and label, HDR, audio, subtitle count), the facts that differ, and a verdict for the rip: `better` / `worse` / `same`, or `different` when the lengths are more than a few percent apart (another cut, so replacing would be a mistake). Rules: `backend/app/core/media_compare.py`. Files are read with ffprobe in `backend/app/services/media_probe.py`: a short timeout each, a few per request, cached by path + size + mtime; a file that can't be read still gives size and time, and the rip falls back to what the job stored. `comparison.complete` is false while a file waits for the next request, and the review card asks again every 3 s until it isn't.
+
+`review/LibraryCompare.tsx` draws it under Skip / Keep both / Replace (and in the movie's confirm dialog): one line ("In library: This rip is higher resolution · 720p → 1080p") that opens on a tap into a three-column table (fact, In library, This rip) with differing rows marked. It informs the choice only: Skip stays the default and nothing is sent until the button is pressed.
+
 ## Regenerating the API client
 
 The client covers every backend endpoint. After changing any endpoint:
@@ -105,6 +119,10 @@ v2 always draws from a local copy of what the server last said (`localCopy.ts`: 
 ## Signed out or unreachable
 
 The copy keeps a page looking alive after the gateway sign-in runs out or the server goes away. `ui/SessionNotice.tsx` (logic in `live/reach.ts`) asks `/health` without following redirects when the live connection has been down for 10 seconds or an API request fails with a network error or 401, and shows "Signed out" or "Can't reach Engram" at the top of every screen with a Reload command (`app.reload`). A lost sign-in reloads the page by itself, once a minute at most per tab, which sends the browser through the gateway's sign-in and back to the same address; an unreachable server never reloads. The notice clears once `/health` answers and the live connection is back. API requests send `X-Requested-With: XMLHttpRequest` so proxies that honour it answer with a 401 instead of a redirect.
+
+## Jellyfin
+
+Settings, Jellyfin holds the server address Engram calls (an in-cluster one in production), an API key (a secret like the others: shown only as "Key saved", and the server sends the saved key only to the saved address, so a typed address needs a typed key), an optional address for links, and "Scan Jellyfin after adding to the library" (off until an address and key are saved). With the switch on, the backend asks Jellyfin for a full library scan shortly after files are added, several adds making one scan; a Jellyfin that is down never holds up an add. A disc in the library gets "Play in Jellyfin" (`history/JellyfinLink.tsx`) on its History page and its "Since last time" row: the server looks the disc's TMDB id up in Jellyfin (`GET /api/jobs/{id}/jellyfin`) and the link opens it in a new tab. Until Jellyfin has scanned it in, History says "Not in Jellyfin yet" and the row shows nothing.
 
 ## Commands
 

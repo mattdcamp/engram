@@ -1077,6 +1077,85 @@ async def test_discord_webhook(
     return ValidationResponse(valid=True)
 
 
+class JellyfinValidationRequest(BaseModel):
+    """Request model for the Jellyfin connection test.
+
+    Both optional; blank means the saved value. The saved key is only ever sent
+    to the saved address (see ``_may_use_stored_jellyfin_key``).
+    """
+
+    url: str | None = None
+    api_key: str | None = None
+
+
+def _may_use_stored_jellyfin_key(config: object, url: str) -> bool:
+    """Whether a blank-key Jellyfin test may borrow the saved key.
+
+    Only when the request names no address or the saved one. The key travels in
+    a header to the address, which the caller controls, so lending it to an
+    address of the caller's choosing would hand the saved key to any host. The
+    same rule as ``_may_use_stored_ai_key``: a typed address only ever gets a
+    typed key.
+    """
+    stored_url = (getattr(config, "jellyfin_url", "") or "").strip()
+    return bool(stored_url) and (not url or url.rstrip("/") == stored_url.rstrip("/"))
+
+
+@router.post("/validate/jellyfin", response_model=ValidationResponse)
+async def validate_jellyfin(
+    request: JellyfinValidationRequest,
+    _: None = Depends(require_localhost_or_lan),
+) -> ValidationResponse:
+    """Call Jellyfin's ``GET /System/Info`` with the key; report its name and version.
+
+    Gated like the AI test: it makes a real request to an address the caller
+    may have typed. Never 500s and never echoes or logs the key.
+    """
+    from app.core.security import is_safe_local_ai_url
+    from app.services import jellyfin_service
+
+    url = (request.url or "").strip().rstrip("/")
+    api_key = (request.api_key or "").strip()
+    refused_stored_key = False
+    if not url or not api_key:
+        from app.services.config_service import get_config
+
+        config = None
+        try:
+            config = await get_config()
+        except Exception:  # noqa: BLE001 — a validator must never 500
+            logger.warning("Jellyfin validation could not read the stored config")
+        if config is not None:
+            if not api_key:
+                if _may_use_stored_jellyfin_key(config, url):
+                    api_key = (getattr(config, "jellyfin_api_key", "") or "").strip()
+                else:
+                    refused_stored_key = bool(url)
+            if not url:
+                url = (getattr(config, "jellyfin_url", "") or "").strip().rstrip("/")
+
+    if not url:
+        return ValidationResponse(valid=False, error="No server address entered or saved")
+    if not is_safe_local_ai_url(url):
+        return ValidationResponse(
+            valid=False,
+            error="The address must be a plain http(s) URL, such as http://jellyfin:8096",
+        )
+    if not api_key:
+        if refused_stored_key:
+            return ValidationResponse(
+                valid=False,
+                error="Enter the API key too: the saved key is only sent to the saved address",
+            )
+        return ValidationResponse(valid=False, error="No API key entered or saved")
+
+    info = await jellyfin_service.system_info(url, api_key)
+    if not info.ok:
+        return ValidationResponse(valid=False, error=info.error)
+    label = f"{info.name}, Jellyfin {info.version}" if info.name else f"Jellyfin {info.version}"
+    return ValidationResponse(valid=True, version=label)
+
+
 class LocalModelsResponse(BaseModel):
     """Model ids available on a local AI server.
 

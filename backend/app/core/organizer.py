@@ -525,6 +525,20 @@ def _copy_metadata_best_effort(src: Path, dest: Path) -> None:
         )
 
 
+def _library_changed() -> None:
+    """A file reached the library: let Jellyfin know, if that is switched on.
+
+    Returns at once and never raises (jellyfin_service coalesces and schedules
+    the scan on its own thread), so an add can never fail because of it.
+    """
+    try:
+        from app.services.jellyfin_service import library_changed
+
+        library_changed()
+    except Exception:  # noqa: BLE001 — the add already succeeded
+        logger.debug("Jellyfin hand-off skipped", exc_info=True)
+
+
 def move_media_file(src: Path, dest: Path, *, attempts: int = 3, delay: float = 0.5) -> None:
     """Move ``src`` onto ``dest``, leaving nothing behind when it fails.
 
@@ -843,6 +857,8 @@ def organize_movie_extras(
     except Exception as e:
         logger.exception("Error filing movie extras")
         return {"success": False, "extras_dir": extras_dir, "moved": moved, "error": str(e)}
+    if moved:
+        _library_changed()
     return {"success": True, "extras_dir": extras_dir, "moved": moved, "error": None}
 
 
@@ -969,6 +985,7 @@ def organize_movie(
         except Exception as e:
             logger.warning(f"Could not clean staging dir: {e}")
 
+        _library_changed()
         return {
             "success": True,
             "main_file": dest_file,
@@ -1260,6 +1277,7 @@ def organize_tv_episode(
 
         logger.info(f"Successfully organized: {dest_file}")
 
+        _library_changed()
         return {"success": True, "final_path": dest_file, "error": None}
 
     except Exception as e:
@@ -1377,6 +1395,7 @@ def organize_tv_extras(
         dest_dir.mkdir(parents=True, exist_ok=True)
         move_media_file(source_file, dest_file)
         logger.info(f"Successfully organized extra: {dest_file}")
+        _library_changed()
         return {"success": True, "final_path": dest_file, "error": None}
     except Exception as e:
         logger.exception(f"Error organizing TV extra {source_file}")

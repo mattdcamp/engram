@@ -136,6 +136,217 @@ export type ArmManualRequest = {
 };
 
 /**
+ * ArtCandidate
+ */
+export type ArtCandidate = {
+    /**
+     * Height
+     */
+    height?: number | null;
+    /**
+     * Language
+     */
+    language?: string | null;
+    /**
+     * Likes
+     */
+    likes?: number | null;
+    /**
+     * Season
+     */
+    season?: number | null;
+    /**
+     * Slot
+     */
+    slot: 'poster' | 'backdrop' | 'logo' | 'banner' | 'thumb' | 'clearart' | 'disc' | 'season';
+    /**
+     * Source
+     */
+    source: 'tmdb' | 'fanart';
+    /**
+     * Thumb Url
+     */
+    thumb_url: string;
+    /**
+     * Url
+     */
+    url: string;
+    /**
+     * Vote Count
+     */
+    vote_count?: number | null;
+    /**
+     * Votes
+     */
+    votes?: number | null;
+    /**
+     * Width
+     */
+    width?: number | null;
+};
+
+/**
+ * ArtItemDetail
+ */
+export type ArtItemDetail = {
+    /**
+     * Candidates
+     *
+     * Best first within each slot.
+     */
+    candidates: Array<ArtCandidate>;
+    /**
+     * Current
+     */
+    current: Array<CurrentArt>;
+    item: ArtItemSummary;
+    /**
+     * Notice
+     */
+    notice?: string | null;
+    /**
+     * Slots
+     */
+    slots: Array<SlotInfo>;
+    /**
+     * Sources
+     */
+    sources: Array<ArtSourceState>;
+};
+
+/**
+ * ArtItemSummary
+ *
+ * One movie or show folder in the library and the art it has.
+ */
+export type ArtItemSummary = {
+    /**
+     * Art
+     *
+     * Slot key -> whether its file is there.
+     */
+    art: {
+        [key: string]: boolean;
+    };
+    /**
+     * The movie's TMDB collection, when known (cached lookups only).
+     */
+    collection: CollectionInfo | null;
+    /**
+     * Collection State
+     *
+     * engram: Engram's collection .nfo is there; foreign: an .nfo Engram didn't write.
+     */
+    collection_state: 'none' | 'engram' | 'foreign';
+    /**
+     * Folder
+     */
+    folder: string;
+    /**
+     * Kind
+     */
+    kind: 'movie' | 'show';
+    /**
+     * Poster Url
+     */
+    poster_url: string | null;
+    /**
+     * Seasons
+     */
+    seasons: Array<SeasonArt>;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Tmdb Id
+     */
+    tmdb_id: number | null;
+    /**
+     * Year
+     */
+    year: number | null;
+};
+
+/**
+ * ArtLibraryResponse
+ */
+export type ArtLibraryResponse = {
+    /**
+     * Items
+     */
+    items: Array<ArtItemSummary>;
+    /**
+     * Movies Root Set
+     */
+    movies_root_set: boolean;
+    /**
+     * Sources
+     *
+     * Sources set up: tmdb, fanart.
+     */
+    sources: Array<string>;
+    /**
+     * Tv Root Set
+     */
+    tv_root_set: boolean;
+};
+
+/**
+ * ArtRemoveResponse
+ */
+export type ArtRemoveResponse = {
+    /**
+     * Removed
+     *
+     * Deleted files, relative to the library root.
+     */
+    removed: Array<string>;
+};
+
+/**
+ * ArtSourceState
+ */
+export type ArtSourceState = {
+    /**
+     * Count
+     */
+    count: number;
+    /**
+     * Key
+     */
+    key: string;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Ok
+     */
+    ok: boolean;
+};
+
+/**
+ * ArtWriteResponse
+ */
+export type ArtWriteResponse = {
+    /**
+     * Height
+     */
+    height: number;
+    /**
+     * Path
+     *
+     * Written file, relative to the library root.
+     */
+    path: string;
+    /**
+     * Width
+     */
+    width: number;
+};
+
+/**
  * BlockedImportUnit
  *
  * One (show, season) unit that import/start refused to start.
@@ -544,6 +755,52 @@ export type ChangeResponse = {
 };
 
 /**
+ * CollectionInfo
+ */
+export type CollectionInfo = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * CollectionPart
+ */
+export type CollectionPart = {
+    /**
+     * Folder
+     *
+     * The movie's library folder, null when missing.
+     */
+    folder: string | null;
+    /**
+     * Poster Url
+     */
+    poster_url: string | null;
+    /**
+     * State
+     */
+    state: 'missing' | 'none' | 'engram' | 'foreign';
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Tmdb Id
+     */
+    tmdb_id: number;
+    /**
+     * Year
+     */
+    year: number | null;
+};
+
+/**
  * CollectionSearchResponse
  */
 export type CollectionSearchResponse = {
@@ -569,6 +826,102 @@ export type CollectionSearchResult = {
      * Poster Path
      */
     poster_path: string | null;
+};
+
+/**
+ * CollectionSummary
+ */
+export type CollectionSummary = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * In Library
+     */
+    in_library: number;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Parts
+     */
+    parts: Array<CollectionPart>;
+    /**
+     * Poster Url
+     */
+    poster_url: string | null;
+    /**
+     * Written
+     */
+    written: number;
+};
+
+/**
+ * CollectionWriteResponse
+ */
+export type CollectionWriteResponse = {
+    /**
+     * Refused
+     *
+     * Reasons, one per movie that was left alone.
+     */
+    refused: Array<string>;
+    /**
+     * Written
+     */
+    written: Array<string>;
+};
+
+/**
+ * CollectionsResponse
+ */
+export type CollectionsResponse = {
+    /**
+     * Collections
+     */
+    collections: Array<CollectionSummary>;
+    /**
+     * Unidentified
+     *
+     * Movies with no TMDB id to look up.
+     */
+    unidentified: number;
+};
+
+/**
+ * ComparisonResponse
+ *
+ * The rip beside the library copy it would replace.
+ */
+export type ComparisonResponse = {
+    /**
+     * Basis
+     *
+     * What decided the verdict.
+     */
+    basis: 'duration' | 'resolution' | 'hdr' | 'size' | 'equal' | null;
+    /**
+     * Complete
+     *
+     * False while a file is still to be read (capped per request): ask again.
+     */
+    complete: boolean;
+    /**
+     * Differences
+     *
+     * The facts that differ.
+     */
+    differences: Array<'duration' | 'resolution' | 'hdr' | 'video_codec' | 'size' | 'audio' | 'subtitles'>;
+    library: MediaFactsResponse;
+    rip: MediaFactsResponse;
+    /**
+     * Verdict
+     *
+     * The rip relative to the library copy. ``different``: the lengths are more than a few percent apart, so probably another cut. Null: too little known.
+     */
+    verdict: 'better' | 'worse' | 'same' | 'different' | null;
 };
 
 /**
@@ -645,6 +998,14 @@ export type ConfigResponse = {
      * Analyst Tv Min Duration
      */
     analyst_tv_min_duration: number;
+    /**
+     * Art Fetch On Add
+     */
+    art_fetch_on_add?: boolean;
+    /**
+     * Art Write Collection On Add
+     */
+    art_write_collection_on_add?: boolean;
     /**
      * Auto Eject Enabled
      */
@@ -758,6 +1119,10 @@ export type ConfigResponse = {
      */
     extras_policy: string;
     /**
+     * Fanart Api Key
+     */
+    fanart_api_key?: string;
+    /**
      * Ffmpeg Path
      */
     ffmpeg_path: string;
@@ -789,6 +1154,26 @@ export type ConfigResponse = {
      * Import Watch Path
      */
     import_watch_path?: string | null;
+    /**
+     * Jellyfin Api Key
+     */
+    jellyfin_api_key?: string;
+    /**
+     * Jellyfin Configured
+     */
+    jellyfin_configured?: boolean;
+    /**
+     * Jellyfin Public Url
+     */
+    jellyfin_public_url?: string;
+    /**
+     * Jellyfin Scan After Add
+     */
+    jellyfin_scan_after_add?: boolean;
+    /**
+     * Jellyfin Url
+     */
+    jellyfin_url?: string;
     /**
      * Library Movies Path
      */
@@ -853,6 +1238,10 @@ export type ConfigResponse = {
      * Pretranscribe Full File
      */
     pretranscribe_full_file: boolean;
+    /**
+     * Rip Only Missing
+     */
+    rip_only_missing: boolean;
     /**
      * Ripping File Poll Interval
      */
@@ -1026,6 +1415,14 @@ export type ConfigUpdate = {
      */
     analyst_tv_min_duration?: number | null;
     /**
+     * Art Fetch On Add
+     */
+    art_fetch_on_add?: boolean | null;
+    /**
+     * Art Write Collection On Add
+     */
+    art_write_collection_on_add?: boolean | null;
+    /**
      * Auto Eject Enabled
      */
     auto_eject_enabled?: boolean | null;
@@ -1134,6 +1531,10 @@ export type ConfigUpdate = {
      */
     extras_policy?: string | null;
     /**
+     * Fanart Api Key
+     */
+    fanart_api_key?: string | null;
+    /**
      * Ffmpeg Path
      */
     ffmpeg_path?: string | null;
@@ -1161,6 +1562,22 @@ export type ConfigUpdate = {
      * Import Watch Path
      */
     import_watch_path?: string | null;
+    /**
+     * Jellyfin Api Key
+     */
+    jellyfin_api_key?: string | null;
+    /**
+     * Jellyfin Public Url
+     */
+    jellyfin_public_url?: string | null;
+    /**
+     * Jellyfin Scan After Add
+     */
+    jellyfin_scan_after_add?: boolean | null;
+    /**
+     * Jellyfin Url
+     */
+    jellyfin_url?: string | null;
     /**
      * Library Movies Path
      */
@@ -1225,6 +1642,10 @@ export type ConfigUpdate = {
      * Pretranscribe Full File
      */
     pretranscribe_full_file?: boolean | null;
+    /**
+     * Rip Only Missing
+     */
+    rip_only_missing?: boolean | null;
     /**
      * Ripping File Poll Interval
      */
@@ -1404,6 +1825,32 @@ export type ContributionStatsResponse = {
 };
 
 /**
+ * CurrentArt
+ */
+export type CurrentArt = {
+    /**
+     * File
+     */
+    file: string;
+    /**
+     * Season
+     */
+    season?: number | null;
+    /**
+     * Size Bytes
+     */
+    size_bytes: number;
+    /**
+     * Slot
+     */
+    slot: 'poster' | 'backdrop' | 'logo' | 'banner' | 'thumb' | 'clearart' | 'disc' | 'season';
+    /**
+     * Url
+     */
+    url: string;
+};
+
+/**
  * DestinationDecision
  */
 export type DestinationDecision = {
@@ -1427,6 +1874,10 @@ export type DestinationDecision = {
  * DestinationResponse
  */
 export type DestinationResponse = {
+    /**
+     * When ``exists``: the library copy beside this rip, with a verdict.
+     */
+    comparison?: ComparisonResponse | null;
     /**
      * Exists
      *
@@ -1803,6 +2254,32 @@ export type EpisodeNamespaceRequest = {
      * Namespace
      */
     namespace: 'tmdb' | 'tvdb';
+};
+
+/**
+ * FanartCheckRequest
+ */
+export type FanartCheckRequest = {
+    /**
+     * Api Key
+     *
+     * Blank: test the saved key.
+     */
+    api_key?: string;
+};
+
+/**
+ * FanartCheckResponse
+ */
+export type FanartCheckResponse = {
+    /**
+     * Error
+     */
+    error?: string | null;
+    /**
+     * Valid
+     */
+    valid: boolean;
 };
 
 /**
@@ -2421,6 +2898,62 @@ export type ImportStartResponse = {
 };
 
 /**
+ * JellyfinLinkResponse
+ *
+ * Where a finished disc's movie or show is in Jellyfin.
+ *
+ * ``configured`` false: no Jellyfin address and key are saved, show nothing.
+ * ``found`` false: Jellyfin has not scanned it in yet (or could not be asked).
+ */
+export type JellyfinLinkResponse = {
+    /**
+     * Configured
+     */
+    configured: boolean;
+    /**
+     * Found
+     */
+    found: boolean;
+    /**
+     * Url
+     */
+    url?: string | null;
+};
+
+/**
+ * JellyfinValidationRequest
+ *
+ * Request model for the Jellyfin connection test.
+ *
+ * Both optional; blank means the saved value. The saved key is only ever sent
+ * to the saved address (see ``_may_use_stored_jellyfin_key``).
+ */
+export type JellyfinValidationRequest = {
+    /**
+     * Api Key
+     */
+    api_key?: string | null;
+    /**
+     * Url
+     */
+    url?: string | null;
+};
+
+/**
+ * JobArtTarget
+ */
+export type JobArtTarget = {
+    /**
+     * Folder
+     */
+    folder: string;
+    /**
+     * Kind
+     */
+    kind: 'movie' | 'show';
+};
+
+/**
  * JobDetailResponse
  *
  * Full job detail for history drill-down.
@@ -2649,6 +3182,14 @@ export type JobResponse = {
      */
     disc_episodes_json?: string | null;
     /**
+     * Disc Number
+     */
+    disc_number?: number | null;
+    /**
+     * Discdb Disc Slug
+     */
+    discdb_disc_slug?: string | null;
+    /**
      * Drive Id
      */
     drive_id: string;
@@ -2692,6 +3233,10 @@ export type JobResponse = {
      * Source Spec
      */
     source_spec?: string | null;
+    /**
+     * Staging Path
+     */
+    staging_path?: string | null;
     /**
      * Stalled For Seconds
      */
@@ -2946,6 +3491,78 @@ export type MatchRequest = {
      * Video Path
      */
     video_path: string;
+};
+
+/**
+ * MediaFactsResponse
+ *
+ * What is known about one file. Null: not known (the file couldn't be read).
+ */
+export type MediaFactsResponse = {
+    /**
+     * Audio Channels
+     */
+    audio_channels: number | null;
+    /**
+     * Audio Codec
+     *
+     * The default (else first) audio stream's codec.
+     */
+    audio_codec: string | null;
+    /**
+     * Audio Tracks
+     */
+    audio_tracks: number | null;
+    /**
+     * Duration Seconds
+     */
+    duration_seconds: number | null;
+    /**
+     * Hdr
+     *
+     * "HDR10", "HLG" or "Dolby Vision". Null is SDR when probed, else unknown.
+     */
+    hdr: string | null;
+    /**
+     * Height
+     */
+    height: number | null;
+    /**
+     * Modified At
+     *
+     * The file's modified time, ISO 8601 UTC.
+     */
+    modified_at: string | null;
+    /**
+     * Probed
+     *
+     * The file itself was read; false means only size, time and stored facts.
+     */
+    probed: boolean;
+    /**
+     * Resolution
+     *
+     * "4K", "1080p", "720p", "576p" or "480p".
+     */
+    resolution: string | null;
+    /**
+     * Size Bytes
+     */
+    size_bytes: number | null;
+    /**
+     * Subtitle Tracks
+     */
+    subtitle_tracks: number | null;
+    /**
+     * Video Codec
+     *
+     * ffprobe's codec name: "hevc", "h264", ...
+     */
+    video_codec: string | null;
+    /**
+     * Width
+     */
+    width: number | null;
 };
 
 /**
@@ -3656,7 +4273,7 @@ export type ReviewReasonResponse = {
     /**
      * Code
      */
-    code: 'stopped' | 'duplicate' | 'alternate_version' | 'too_short' | 'user_skipped' | 'play_all' | 'extra_runtime' | 'not_feature' | 'extra' | 'likely_original' | 'longest' | 'selected' | 'feature_candidate' | 'matched' | 'low_confidence' | 'unmatched' | 'episode_conflict' | 'organize_failed' | 'held_extra' | 'library_conflict' | 'rip_failed' | 'waiting_to_rip' | 'in_progress' | 'failed' | 'discarded' | 'unselected' | 'filed';
+    code: 'stopped' | 'duplicate' | 'alternate_version' | 'too_short' | 'user_skipped' | 'play_all' | 'already_in_library' | 'extra_runtime' | 'not_feature' | 'extra' | 'likely_original' | 'longest' | 'selected' | 'feature_candidate' | 'matched' | 'low_confidence' | 'unmatched' | 'episode_conflict' | 'organize_failed' | 'held_extra' | 'library_conflict' | 'rip_failed' | 'waiting_to_rip' | 'in_progress' | 'failed' | 'discarded' | 'unselected' | 'filed';
     /**
      * Evidence
      */
@@ -3988,7 +4605,27 @@ export type RosterEpisode = {
     /**
      * Status
      */
-    status: 'assigned' | 'duplicate' | 'missing' | 'off';
+    status: 'assigned' | 'duplicate' | 'missing' | 'off' | 'in_library';
+};
+
+/**
+ * SeasonArt
+ */
+export type SeasonArt = {
+    /**
+     * Folder
+     */
+    folder: string;
+    /**
+     * Number
+     */
+    number: number;
+    /**
+     * Poster
+     *
+     * The season poster's file name, if there is one.
+     */
+    poster: string | null;
 };
 
 /**
@@ -4118,6 +4755,26 @@ export type SeriesSummary = {
      * Peak
      */
     peak: number | null;
+};
+
+/**
+ * SetArtRequest
+ *
+ * Set a slot from a candidate (``source`` + its ``url``) or a pasted link (no source).
+ */
+export type SetArtRequest = {
+    /**
+     * Season
+     */
+    season?: number | null;
+    /**
+     * Source
+     */
+    source?: 'tmdb' | 'fanart' | null;
+    /**
+     * Url
+     */
+    url: string;
 };
 
 /**
@@ -4426,6 +5083,26 @@ export type SkipVersionRequest = {
      * Version
      */
     version: string;
+};
+
+/**
+ * SlotInfo
+ */
+export type SlotInfo = {
+    /**
+     * File Name
+     *
+     * What Engram writes, e.g. poster.jpg (or .png).
+     */
+    file_name: string;
+    /**
+     * Key
+     */
+    key: 'poster' | 'backdrop' | 'logo' | 'banner' | 'thumb' | 'clearart' | 'disc' | 'season';
+    /**
+     * Label
+     */
+    label: string;
 };
 
 /**
@@ -5128,6 +5805,412 @@ export type ListLocalModelsApiAiLocalModelsGetResponses = {
 };
 
 export type ListLocalModelsApiAiLocalModelsGetResponse = ListLocalModelsApiAiLocalModelsGetResponses[keyof ListLocalModelsApiAiLocalModelsGetResponses];
+
+export type ListCollectionsApiArtCollectionsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/art/collections';
+};
+
+export type ListCollectionsApiArtCollectionsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: CollectionsResponse;
+};
+
+export type ListCollectionsApiArtCollectionsGetResponse = ListCollectionsApiArtCollectionsGetResponses[keyof ListCollectionsApiArtCollectionsGetResponses];
+
+export type RemoveCollectionApiArtCollectionsCollectionIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Collection Id
+         */
+        collection_id: number;
+    };
+    query?: never;
+    url: '/api/art/collections/{collection_id}';
+};
+
+export type RemoveCollectionApiArtCollectionsCollectionIdDeleteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RemoveCollectionApiArtCollectionsCollectionIdDeleteError = RemoveCollectionApiArtCollectionsCollectionIdDeleteErrors[keyof RemoveCollectionApiArtCollectionsCollectionIdDeleteErrors];
+
+export type RemoveCollectionApiArtCollectionsCollectionIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    200: ArtRemoveResponse;
+};
+
+export type RemoveCollectionApiArtCollectionsCollectionIdDeleteResponse = RemoveCollectionApiArtCollectionsCollectionIdDeleteResponses[keyof RemoveCollectionApiArtCollectionsCollectionIdDeleteResponses];
+
+export type WriteCollectionApiArtCollectionsCollectionIdPutData = {
+    body?: never;
+    path: {
+        /**
+         * Collection Id
+         */
+        collection_id: number;
+    };
+    query?: never;
+    url: '/api/art/collections/{collection_id}';
+};
+
+export type WriteCollectionApiArtCollectionsCollectionIdPutErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type WriteCollectionApiArtCollectionsCollectionIdPutError = WriteCollectionApiArtCollectionsCollectionIdPutErrors[keyof WriteCollectionApiArtCollectionsCollectionIdPutErrors];
+
+export type WriteCollectionApiArtCollectionsCollectionIdPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: CollectionWriteResponse;
+};
+
+export type WriteCollectionApiArtCollectionsCollectionIdPutResponse = WriteCollectionApiArtCollectionsCollectionIdPutResponses[keyof WriteCollectionApiArtCollectionsCollectionIdPutResponses];
+
+export type ArtTargetForJobApiArtForJobJobIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/art/for-job/{job_id}';
+};
+
+export type ArtTargetForJobApiArtForJobJobIdGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ArtTargetForJobApiArtForJobJobIdGetError = ArtTargetForJobApiArtForJobJobIdGetErrors[keyof ArtTargetForJobApiArtForJobJobIdGetErrors];
+
+export type ArtTargetForJobApiArtForJobJobIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: JobArtTarget;
+};
+
+export type ArtTargetForJobApiArtForJobJobIdGetResponse = ArtTargetForJobApiArtForJobJobIdGetResponses[keyof ArtTargetForJobApiArtForJobJobIdGetResponses];
+
+export type ListArtItemsApiArtItemsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/art/items';
+};
+
+export type ListArtItemsApiArtItemsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ArtLibraryResponse;
+};
+
+export type ListArtItemsApiArtItemsGetResponse = ListArtItemsApiArtItemsGetResponses[keyof ListArtItemsApiArtItemsGetResponses];
+
+export type RemoveMovieCollectionApiArtItemsMovieFolderCollectionDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Folder
+         */
+        folder: string;
+    };
+    query?: never;
+    url: '/api/art/items/movie/{folder}/collection';
+};
+
+export type RemoveMovieCollectionApiArtItemsMovieFolderCollectionDeleteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RemoveMovieCollectionApiArtItemsMovieFolderCollectionDeleteError = RemoveMovieCollectionApiArtItemsMovieFolderCollectionDeleteErrors[keyof RemoveMovieCollectionApiArtItemsMovieFolderCollectionDeleteErrors];
+
+export type RemoveMovieCollectionApiArtItemsMovieFolderCollectionDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    200: ArtRemoveResponse;
+};
+
+export type RemoveMovieCollectionApiArtItemsMovieFolderCollectionDeleteResponse = RemoveMovieCollectionApiArtItemsMovieFolderCollectionDeleteResponses[keyof RemoveMovieCollectionApiArtItemsMovieFolderCollectionDeleteResponses];
+
+export type WriteMovieCollectionApiArtItemsMovieFolderCollectionPutData = {
+    body?: never;
+    path: {
+        /**
+         * Folder
+         */
+        folder: string;
+    };
+    query?: never;
+    url: '/api/art/items/movie/{folder}/collection';
+};
+
+export type WriteMovieCollectionApiArtItemsMovieFolderCollectionPutErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type WriteMovieCollectionApiArtItemsMovieFolderCollectionPutError = WriteMovieCollectionApiArtItemsMovieFolderCollectionPutErrors[keyof WriteMovieCollectionApiArtItemsMovieFolderCollectionPutErrors];
+
+export type WriteMovieCollectionApiArtItemsMovieFolderCollectionPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: CollectionWriteResponse;
+};
+
+export type WriteMovieCollectionApiArtItemsMovieFolderCollectionPutResponse = WriteMovieCollectionApiArtItemsMovieFolderCollectionPutResponses[keyof WriteMovieCollectionApiArtItemsMovieFolderCollectionPutResponses];
+
+export type GetArtItemApiArtItemsKindFolderGetData = {
+    body?: never;
+    path: {
+        /**
+         * Kind
+         */
+        kind: 'movie' | 'show';
+        /**
+         * Folder
+         */
+        folder: string;
+    };
+    query?: never;
+    url: '/api/art/items/{kind}/{folder}';
+};
+
+export type GetArtItemApiArtItemsKindFolderGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetArtItemApiArtItemsKindFolderGetError = GetArtItemApiArtItemsKindFolderGetErrors[keyof GetArtItemApiArtItemsKindFolderGetErrors];
+
+export type GetArtItemApiArtItemsKindFolderGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ArtItemDetail;
+};
+
+export type GetArtItemApiArtItemsKindFolderGetResponse = GetArtItemApiArtItemsKindFolderGetResponses[keyof GetArtItemApiArtItemsKindFolderGetResponses];
+
+export type GetArtFileApiArtItemsKindFolderFileSlotGetData = {
+    body?: never;
+    path: {
+        /**
+         * Kind
+         */
+        kind: 'movie' | 'show';
+        /**
+         * Folder
+         */
+        folder: string;
+        /**
+         * Slot
+         */
+        slot: 'poster' | 'backdrop' | 'logo' | 'banner' | 'thumb' | 'clearart' | 'disc' | 'season';
+    };
+    query?: {
+        /**
+         * Season
+         */
+        season?: number | null;
+    };
+    url: '/api/art/items/{kind}/{folder}/file/{slot}';
+};
+
+export type GetArtFileApiArtItemsKindFolderFileSlotGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetArtFileApiArtItemsKindFolderFileSlotGetError = GetArtFileApiArtItemsKindFolderFileSlotGetErrors[keyof GetArtFileApiArtItemsKindFolderFileSlotGetErrors];
+
+export type GetArtFileApiArtItemsKindFolderFileSlotGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ClearArtApiArtItemsKindFolderSlotsSlotDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Kind
+         */
+        kind: 'movie' | 'show';
+        /**
+         * Folder
+         */
+        folder: string;
+        /**
+         * Slot
+         */
+        slot: 'poster' | 'backdrop' | 'logo' | 'banner' | 'thumb' | 'clearart' | 'disc' | 'season';
+    };
+    query?: {
+        /**
+         * Season
+         */
+        season?: number | null;
+    };
+    url: '/api/art/items/{kind}/{folder}/slots/{slot}';
+};
+
+export type ClearArtApiArtItemsKindFolderSlotsSlotDeleteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ClearArtApiArtItemsKindFolderSlotsSlotDeleteError = ClearArtApiArtItemsKindFolderSlotsSlotDeleteErrors[keyof ClearArtApiArtItemsKindFolderSlotsSlotDeleteErrors];
+
+export type ClearArtApiArtItemsKindFolderSlotsSlotDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    200: ArtRemoveResponse;
+};
+
+export type ClearArtApiArtItemsKindFolderSlotsSlotDeleteResponse = ClearArtApiArtItemsKindFolderSlotsSlotDeleteResponses[keyof ClearArtApiArtItemsKindFolderSlotsSlotDeleteResponses];
+
+export type SetArtFromUrlApiArtItemsKindFolderSlotsSlotPutData = {
+    body: SetArtRequest;
+    path: {
+        /**
+         * Kind
+         */
+        kind: 'movie' | 'show';
+        /**
+         * Folder
+         */
+        folder: string;
+        /**
+         * Slot
+         */
+        slot: 'poster' | 'backdrop' | 'logo' | 'banner' | 'thumb' | 'clearart' | 'disc' | 'season';
+    };
+    query?: never;
+    url: '/api/art/items/{kind}/{folder}/slots/{slot}';
+};
+
+export type SetArtFromUrlApiArtItemsKindFolderSlotsSlotPutErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SetArtFromUrlApiArtItemsKindFolderSlotsSlotPutError = SetArtFromUrlApiArtItemsKindFolderSlotsSlotPutErrors[keyof SetArtFromUrlApiArtItemsKindFolderSlotsSlotPutErrors];
+
+export type SetArtFromUrlApiArtItemsKindFolderSlotsSlotPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: ArtWriteResponse;
+};
+
+export type SetArtFromUrlApiArtItemsKindFolderSlotsSlotPutResponse = SetArtFromUrlApiArtItemsKindFolderSlotsSlotPutResponses[keyof SetArtFromUrlApiArtItemsKindFolderSlotsSlotPutResponses];
+
+export type UploadArtApiArtItemsKindFolderSlotsSlotUploadPutData = {
+    body: Blob | File;
+    path: {
+        /**
+         * Kind
+         */
+        kind: 'movie' | 'show';
+        /**
+         * Folder
+         */
+        folder: string;
+        /**
+         * Slot
+         */
+        slot: 'poster' | 'backdrop' | 'logo' | 'banner' | 'thumb' | 'clearart' | 'disc' | 'season';
+    };
+    query?: {
+        /**
+         * Season
+         */
+        season?: number | null;
+    };
+    url: '/api/art/items/{kind}/{folder}/slots/{slot}/upload';
+};
+
+export type UploadArtApiArtItemsKindFolderSlotsSlotUploadPutErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UploadArtApiArtItemsKindFolderSlotsSlotUploadPutError = UploadArtApiArtItemsKindFolderSlotsSlotUploadPutErrors[keyof UploadArtApiArtItemsKindFolderSlotsSlotUploadPutErrors];
+
+export type UploadArtApiArtItemsKindFolderSlotsSlotUploadPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: ArtWriteResponse;
+};
+
+export type UploadArtApiArtItemsKindFolderSlotsSlotUploadPutResponse = UploadArtApiArtItemsKindFolderSlotsSlotUploadPutResponses[keyof UploadArtApiArtItemsKindFolderSlotsSlotUploadPutResponses];
+
+export type ValidateFanartApiArtValidateFanartPostData = {
+    body: FanartCheckRequest;
+    path?: never;
+    query?: never;
+    url: '/api/art/validate-fanart';
+};
+
+export type ValidateFanartApiArtValidateFanartPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ValidateFanartApiArtValidateFanartPostError = ValidateFanartApiArtValidateFanartPostErrors[keyof ValidateFanartApiArtValidateFanartPostErrors];
+
+export type ValidateFanartApiArtValidateFanartPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: FanartCheckResponse;
+};
+
+export type ValidateFanartApiArtValidateFanartPostResponse = ValidateFanartApiArtValidateFanartPostResponses[keyof ValidateFanartApiArtValidateFanartPostResponses];
 
 export type GetAsrStatusApiAsrStatusGetData = {
     body?: never;
@@ -6704,6 +7787,36 @@ export type FlagDiscdbApiJobsJobIdFlagDiscdbPostResponses = {
      */
     200: unknown;
 };
+
+export type GetJobJellyfinLinkApiJobsJobIdJellyfinGetData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/jellyfin';
+};
+
+export type GetJobJellyfinLinkApiJobsJobIdJellyfinGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetJobJellyfinLinkApiJobsJobIdJellyfinGetError = GetJobJellyfinLinkApiJobsJobIdJellyfinGetErrors[keyof GetJobJellyfinLinkApiJobsJobIdJellyfinGetErrors];
+
+export type GetJobJellyfinLinkApiJobsJobIdJellyfinGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: JellyfinLinkResponse;
+};
+
+export type GetJobJellyfinLinkApiJobsJobIdJellyfinGetResponse = GetJobJellyfinLinkApiJobsJobIdJellyfinGetResponses[keyof GetJobJellyfinLinkApiJobsJobIdJellyfinGetResponses];
 
 export type SetJobNoteApiJobsJobIdNotePutData = {
     body: NoteRequest;
@@ -9248,6 +10361,31 @@ export type ValidateFpcalcApiValidateFpcalcPostResponses = {
 };
 
 export type ValidateFpcalcApiValidateFpcalcPostResponse = ValidateFpcalcApiValidateFpcalcPostResponses[keyof ValidateFpcalcApiValidateFpcalcPostResponses];
+
+export type ValidateJellyfinApiValidateJellyfinPostData = {
+    body: JellyfinValidationRequest;
+    path?: never;
+    query?: never;
+    url: '/api/validate/jellyfin';
+};
+
+export type ValidateJellyfinApiValidateJellyfinPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ValidateJellyfinApiValidateJellyfinPostError = ValidateJellyfinApiValidateJellyfinPostErrors[keyof ValidateJellyfinApiValidateJellyfinPostErrors];
+
+export type ValidateJellyfinApiValidateJellyfinPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ValidationResponse;
+};
+
+export type ValidateJellyfinApiValidateJellyfinPostResponse = ValidateJellyfinApiValidateJellyfinPostResponses[keyof ValidateJellyfinApiValidateJellyfinPostResponses];
 
 export type ValidateMakemkvApiValidateMakemkvPostData = {
     body: ValidationRequest;
