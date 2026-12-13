@@ -1,7 +1,7 @@
 """add built-in sign-in: OpenID Connect settings and browser sessions
 
 Revision ID: d7f3b1e9a5c2
-Revises: b0c5e7a1d3f9
+Revises: b3d7f1a9c5e2
 Create Date: 2026-12-12 21:00:00.000000
 
 """
@@ -20,7 +20,7 @@ from app.migration_guards import (
 
 # revision identifiers, used by Alembic.
 revision: str = "d7f3b1e9a5c2"
-down_revision: str | Sequence[str] | None = "b0c5e7a1d3f9"
+down_revision: str | Sequence[str] | None = "b3d7f1a9c5e2"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

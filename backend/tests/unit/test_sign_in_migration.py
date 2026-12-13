@@ -12,7 +12,7 @@ from sqlalchemy import create_engine, inspect, text
 from sqlmodel import SQLModel
 
 REV = "d7f3b1e9a5c2"
-DOWN = "b0c5e7a1d3f9"
+DOWN = "b3d7f1a9c5e2"
 AUTH_COLUMNS = {
     "auth_enabled",
     "auth_issuer",
