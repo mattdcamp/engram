@@ -25,6 +25,7 @@ from app.core.review_plan import (
     SuggestedAction,
     build_review_plan,
 )
+from app.core.review_sources import SourceStance
 from app.database import get_session
 from app.models.disc_job import DiscJob, DiscTitle
 from app.services.destination_preview import Decision, preview_destinations
@@ -51,6 +52,33 @@ class ReviewReasonResponse(BaseModel):
     evidence: dict[str, Any]
 
 
+class ReviewSourceDetailResponse(BaseModel):
+    """One short fact behind a source's answer ("Samples": "6 of 10 matched")."""
+
+    label: str
+    value: str
+
+
+class ReviewSourceResponse(BaseModel):
+    """A source that had a say on a disc's identity or a track's episode.
+
+    ``key``: ``you``, ``ai``, ``dialogue``, ``fingerprint``, ``heuristics``,
+    ``tmdb``, ``discdb``, ``network``, ``runtime``, ``ai_name``, ``import``.
+    ``confidence`` is the source's own, 0..1, as it first measured it (never
+    the 1.0 review writes); null where the source measures none (a DiscDB hit,
+    a runtime rule, a person's choice). ``stance`` is relative to the answer
+    as it stands: ``picked`` it, ``agrees``, ``disagrees``, ``unsure`` (ran,
+    no answer) or ``info`` (answers another question).
+    """
+
+    key: str
+    label: str
+    confidence: float | None
+    stance: SourceStance
+    summary: str
+    details: list[ReviewSourceDetailResponse]
+
+
 class ReviewTrackResponse(BaseModel):
     """One track: its group, why it is there, and what the reviewer should do."""
 
@@ -65,6 +93,9 @@ class ReviewTrackResponse(BaseModel):
     match_confidence: float
     video_resolution: str | None
     is_extra: bool
+    sources: list[ReviewSourceResponse] = Field(
+        description="Who had a say on this track's episode, the one that picked it first."
+    )
 
 
 class ReviewGroupResponse(BaseModel):
@@ -122,6 +153,9 @@ class ReviewPlanResponse(BaseModel):
     tracks: list[ReviewTrackResponse]
     blockers: list[ReviewBlockerResponse]
     primary_action: ReviewPrimaryActionResponse
+    identity_sources: list[ReviewSourceResponse] = Field(
+        description="Who had a say on what the disc is, the one that picked it first."
+    )
 
 
 @router.get("/jobs/{job_id}/review-plan", response_model=ReviewPlanResponse)
