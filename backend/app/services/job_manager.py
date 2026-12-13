@@ -17,6 +17,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncSession
+
     from app.core.discord_notifier import NotificationEvent
     from app.services.contribution_correction import NewTarget
 
@@ -435,6 +437,9 @@ class JobManager:
         state_machine.on_terminal_state(self._enqueue_disc_contribution_on_terminal)
         state_machine.on_terminal_state(self._reconcile_backup_on_terminal)
         state_machine.on_terminal_state(self._notify_discord_on_terminal)
+        # Opt-in collection/art for the title just added; a background task
+        # that never fails or delays the add (art_service.schedule_on_added).
+        state_machine.on_terminal_state(self._art_on_terminal)
 
         # Reset the watchdog activity clock whenever a job changes phase.
         state_machine.on_transition(self._note_activity_on_transition)
@@ -2037,6 +2042,14 @@ class JobManager:
         except Exception as e:
             logger.warning(f"Job {job_id}: backup reconciliation failed: {e}", exc_info=True)
 
+    async def _art_on_terminal(self, job_id: int, state: JobState) -> None:
+        """on_terminal_state hook: start the opt-in add-time art/collection task."""
+        if state != JobState.COMPLETED:
+            return
+        from app.services.art_service import schedule_on_added
+
+        schedule_on_added(job_id)
+
     async def _notify_discord_on_terminal(self, job_id: int, state: JobState) -> None:
         """on_terminal_state hook: schedule a Discord notification and return immediately.
 
@@ -2453,13 +2466,21 @@ class JobManager:
             # RIPPING) between the read above and this write. A plain ORM write
             # would then overwrite RIPPING with SKIPPED while the title rips, or
             # be overwritten by it, so a skip the API acknowledged would be lost.
+            # A skip made while the job is ripping says so, so the dashboard can
+            # offer to take it back: only such a skip can still be reversed
+            # during the rip (see _rip_can_still_reach).
+            job = await session.get(DiscJob, job_id)
+            ripping = job is not None and job.state == JobState.RIPPING
+            details: dict[str, object] = {"reason": "Skipped by user", "skipped": True}
+            if ripping:
+                details["during_rip"] = True
             claimed = await session.execute(
                 update(DiscTitle)
                 .where(DiscTitle.id == title_id, DiscTitle.state == TitleState.PENDING)
                 .values(
                     state=TitleState.SKIPPED,
                     is_selected=False,
-                    match_details=json.dumps({"reason": "Skipped by user", "skipped": True}),
+                    match_details=json.dumps(details),
                 )
             )
             if claimed.rowcount != 1:
@@ -2476,15 +2497,18 @@ class JobManager:
             # title (it reads the rows when it starts), and an entry made then
             # is keyed by a title number a backup re-scan can change, so it
             # would drop whichever wanted title that number lands on.
-            job = await session.get(DiscJob, job_id)
-            if job is not None and job.state == JobState.RIPPING:
+            if ripping:
                 self._extractor.skip_title_index(job_id, title_index)
 
             logger.info(
                 f"Job {sanitize_log_value(job_id)}: title "
                 f"{sanitize_log_value(title_index)} skipped by user -> SKIPPED"
             )
-            await ws_manager.broadcast_title_update(job_id, title_id, TitleState.SKIPPED.value)
+            # The details go with the state: the dashboard offers to take the skip
+            # back during a rip only when they say it was made during it.
+            await ws_manager.broadcast_title_update(
+                job_id, title_id, TitleState.SKIPPED.value, match_details=json.dumps(details)
+            )
             # A disc held before its rip (hold_before_rip) has ripped nothing
             # yet. With its last track skipped it has no active title, which
             # would complete the job, and un-skipping could not bring it back.
@@ -2506,6 +2530,10 @@ class JobManager:
         A title stopped mid-rip (``stop_rip_title``) cannot come back: the
         MakeMKV command that would have ripped it has already come and gone, so
         nothing would rip it again and it would end the job FAILED.
+
+        The same holds for any title the rip can no longer reach: one skipped
+        before the rip began (the running rip was never given it), one whose
+        turn in the rip has passed, and any skipped title once the rip is over.
         """
         async with async_session() as session:
             title = await session.get(DiscTitle, title_id)
@@ -2516,6 +2544,8 @@ class JobManager:
             if title.output_filename:
                 return False
             if _stopped_mid_rip(title.match_details):
+                return False
+            if not await self._rip_can_still_reach(session, job_id, title):
                 return False
 
             title.state = TitleState.PENDING
@@ -2533,6 +2563,37 @@ class JobManager:
             )
             await ws_manager.broadcast_title_update(job_id, title_id, TitleState.PENDING.value)
         return True
+
+    async def _rip_can_still_reach(
+        self, session: "AsyncSession", job_id: int, title: DiscTitle
+    ) -> bool:
+        """Whether a skipped title would still be ripped if it were un-skipped.
+
+        A rip is given its titles when it starts, so the answer depends on
+        where the rip is: not started (yes: the rows are read then), running
+        (the extractor knows, see ``MakeMKVExtractor.would_rip``), or over (no).
+        """
+        reach = self._extractor.would_rip(job_id, title.title_index)
+        if reach is not None:
+            return reach
+        job = await session.get(DiscJob, job_id)
+        if job is None:
+            return False
+        if job.state in (JobState.MATCHING, JobState.ORGANIZING):
+            return False
+        if job.state != JobState.REVIEW_NEEDED:
+            # Identifying, backing up, or ripping with no rip command running
+            # yet (or between two passes): the next pass reads the rows.
+            return True
+        # In review the rip either has not begun (held before the rip, or a
+        # question asked before it) or is over. start_rip_refusal is the one
+        # place that tells the two apart.
+        titles = (
+            (await session.execute(select(DiscTitle).where(DiscTitle.job_id == job_id)))
+            .scalars()
+            .all()
+        )
+        return start_rip_refusal(job, titles) is None
 
     async def stop_rip_title(self, job_id: int, title_id: int) -> TitleState | None:
         """Stop the rip of a title that has begun, and move on to the next.

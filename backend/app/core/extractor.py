@@ -2385,6 +2385,33 @@ class MakeMKVExtractor:
         if s:
             s.discard(title_index)
 
+    def would_rip(self, job_id: int, title_index: int) -> bool | None:
+        """Whether the rip now running would rip this title if it were un-skipped.
+
+        None when no rip is running for the job: its commands are not built
+        yet, and they are built from the title rows, so an un-skip made now is
+        still read.
+
+        A running rip was handed its titles when it started. It can still reach
+        a title in two cases only: a per-title pass whose command for the title
+        is still waiting, or a full-disc pass that the title's skip has not
+        stopped yet (it rips every title, and stops at the boundary of a
+        skipped one). A title skipped before the rip has no command at all, and
+        one whose turn has passed is not visited again: un-skipped, either
+        would end the rip with no file and fail.
+        """
+        with self._stop_lock:
+            if self._eject_preparers.get(job_id) is None:
+                return None
+            if title_index in self._queued_commands.get(job_id, ()):
+                return True
+            running = self._running_commands.get(job_id)
+            return (
+                running is not None
+                and running[1] is None
+                and title_index in self._skipped_indices.get(job_id, ())
+            )
+
     def stop_title(
         self,
         job_id: int,

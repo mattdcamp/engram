@@ -42,6 +42,13 @@ function Frame() {
             keywords: 'gaps missing episodes shows seasons tv',
             perform: () => void navigate({ to: '/library' }),
         },
+        {
+            id: 'go.art',
+            name: 'Go to art',
+            section: 'Go to',
+            keywords: 'poster backdrop logo artwork collections jellyfin plex library',
+            perform: () => void navigate({ to: '/library/art' }),
+        },
         { id: 'go.settings', name: 'Go to settings', section: 'Go to', perform: () => void navigate({ to: '/settings' }) },
         {
             id: 'go.old-interface',

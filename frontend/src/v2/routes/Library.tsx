@@ -7,6 +7,7 @@ import { CommandButton } from '../commands/CommandButton';
 import { useCommands } from '../commands/useCommands';
 import { episodeList, plural } from '../format';
 import { FIELD, FOCUS } from '../history/styles';
+import { LibraryTabs } from '../art/LibraryTabs';
 
 const seasonLabel = (n: number) => (n === 0 ? 'Specials' : `S${n}`);
 
@@ -175,6 +176,7 @@ export function Library() {
                 )}
                 <CommandButton command={recheck} look="quiet" className="ml-auto" />
             </div>
+            <LibraryTabs />
             {refresh.isError && (
                 <p role="alert" className="text-sm break-words text-bad">
                     Couldn&apos;t check the library: {errorText(refresh.error)}

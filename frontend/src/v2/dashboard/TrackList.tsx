@@ -9,6 +9,7 @@ import { ProgressBar } from '../ui/ProgressBar';
 import {
     activityLabel,
     autoSkipSummary,
+    canUnskip,
     bytes,
     inLibrary,
     nothingRippedYet,
@@ -162,8 +163,11 @@ export function TrackList({
     refresh: () => void;
 }) {
     const names = useEpisodeNames(job, titles);
-    const autoSkip = autoSkipSummary(titles);
     const beforeRip = nothingRippedYet(job, titles);
+    const autoSkip = autoSkipSummary(
+        titles,
+        titles.some((t) => canUnskip(job, t, beforeRip)),
+    );
     if (titles.length === 0) return <p className="text-sm text-muted">No tracks found on this disc yet.</p>;
     return (
         <div className="flex flex-col gap-2">
