@@ -9,6 +9,7 @@ import {
 } from '@tanstack/react-router';
 import { historyDetailQuery, historyListQuery, parseHistoryFilters } from './api/history';
 import { importDefaultsQuery } from './api/importing';
+import { libraryGapsQuery } from './api/library';
 import { preferencesQuery } from './api/preferences';
 import { jobsQuery, reviewPlanQuery } from './api/queries';
 import { configQuery } from './api/settings';
@@ -113,6 +114,17 @@ const historyDetailRoute = createRoute({
     component: lazyRouteComponent(() => import('./history/HistoryDetail'), 'HistoryDetail'),
 });
 
+// Library gaps: the server walks the library (a network share), which can be
+// slow the first time, so the page opens at once and shows that it is checking.
+const libraryRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/library',
+    loader: ({ context }) => {
+        void context.queryClient.prefetchQuery(libraryGapsQuery());
+    },
+    component: lazyRouteComponent(() => import('./routes/Library'), 'Library'),
+});
+
 export const routeTree = rootRoute.addChildren([
     homeRoute,
     queueRoute,
@@ -121,6 +133,7 @@ export const routeTree = rootRoute.addChildren([
     importRoute,
     historyRoute,
     historyDetailRoute,
+    libraryRoute,
 ]);
 
 /** `history` is for tests; the app uses the browser's. */

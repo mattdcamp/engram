@@ -19,6 +19,11 @@ redirect to the same page at the root.
 | `live/` | The one WebSocket, folded into the query cache |
 | `routes/` | Pages |
 | `dashboard/` | The home screen's parts: disc cards for every phase, tracks, drives, free space, disc actions as commands |
+| `routes/Library.tsx` | Library gaps (`/library`): per TV show, the episodes missing against TMDB and the disc that holds each |
+
+## Library gaps
+
+`GET /api/library/gaps` (`backend/app/api/library_routes.py`, rules in `backend/app/services/library_gaps.py`) walks the TV library and compares each show folder carrying a `{tmdb-N}` (or `[tmdbid-N]`) id with TMDB's aired episodes; other folders are listed as "Not checked". Seasons with nothing in the library yet are "not started" and folded away on the page. The disc named under a missing episode comes from past rips (any outcome) that matched a track to it; with none, nothing is said. The server keeps the walk for five minutes; "Check the library again" (`library.refresh`) walks it now.
 
 ## The stack, and why
 
