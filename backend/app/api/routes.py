@@ -154,6 +154,10 @@ class JobResponse(BaseModel):
     # The movie dialogue check's verdict and evidence (movie_dialogue_check); see DiscJob.
     dialogue_check_json: str | None = None
     note: str | None = None
+    # Box-set mode: the set the disc was ripped under, and what the set did
+    # with it (JSON; see DiscJob.box_set_json). Both null with no set active.
+    box_set_id: int | None = None
+    box_set_json: str | None = None
     # Resolved TMDB identity. tmdb_id is null while identity is unconfirmed (e.g. a
     # same-name collision the analyst withholds an id for) — the dashboard reads that
     # to suppress the dead-end episode-review button, and the re-identify modal shows
@@ -514,6 +518,12 @@ class ConfigResponse(BaseModel):
     jellyfin_public_url: str = ""
     jellyfin_scan_after_add: bool = False
     jellyfin_configured: bool = False
+    # Alerts (Web Push). The server's key pair is not part of the config: the
+    # public key is at GET /api/push, the private key is never served.
+    push_enabled: bool = False
+    push_notify_review: bool = True
+    push_notify_completed: bool = True
+    push_notify_failed: bool = True
 
 
 # How a reviewer answers a "file already exists in library" conflict (#685).
@@ -2479,6 +2489,10 @@ async def get_config() -> ConfigResponse:
         jellyfin_public_url=config.jellyfin_public_url or "",
         jellyfin_scan_after_add=config.jellyfin_scan_after_add is True,
         jellyfin_configured=bool(config.jellyfin_url and config.jellyfin_api_key),
+        push_enabled=config.push_enabled is True,
+        push_notify_review=config.push_notify_review is not False,
+        push_notify_completed=config.push_notify_completed is not False,
+        push_notify_failed=config.push_notify_failed is not False,
     )
 
 

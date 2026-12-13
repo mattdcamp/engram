@@ -17,6 +17,7 @@ import { deliverLLMMatchResult } from '../../api/client';
 import type { WebSocketMessage } from '../../types';
 import { armedDrivesKey, discSummariesKey, drivesKey, parkedDiscsKey, storageKey, type ArmedIdentity } from '../api/dashboard';
 import { jobKey, jobsKey, reviewPlanKey, titlesKey, type Job, type Title } from '../api/queries';
+import { activeSetKey } from '../api/sets';
 import { appendRipSample, ripStatsKey, type RipSampleMessage, type RipStats } from '../api/stats';
 
 /** `job_update` fields that only report progress: nothing derived changes. */
@@ -56,6 +57,8 @@ function invalidateSummaries(queryClient: QueryClient): void {
         pendingSummaries = null;
         void queryClient.invalidateQueries({ queryKey: discSummariesKey() });
         void queryClient.invalidateQueries({ queryKey: storageKey() });
+        // The active set's progress moves as its discs do.
+        void queryClient.invalidateQueries({ queryKey: activeSetKey() });
     }, 1000);
 }
 

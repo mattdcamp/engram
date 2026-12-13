@@ -5,6 +5,16 @@ export type ClientOptions = {
 };
 
 /**
+ * ActiveSetResponse
+ */
+export type ActiveSetResponse = {
+    /**
+     * Null when no set is active.
+     */
+    box_set: BoxSetDetailResponse | null;
+};
+
+/**
  * AiValidationRequest
  *
  * Request model for AI provider connection testing.
@@ -77,6 +87,20 @@ export type ApplyRequest = {
      * Token
      */
     token: string;
+};
+
+/**
+ * ApplySetResponse
+ */
+export type ApplySetResponse = {
+    /**
+     * Job Id
+     */
+    job_id: number;
+    /**
+     * Season
+     */
+    season: number | null;
 };
 
 /**
@@ -531,6 +555,184 @@ export type BootstrapUnparseableItem = {
 };
 
 /**
+ * BoxSetDetailResponse
+ *
+ * A set and how far through it the library is.
+ */
+export type BoxSetDetailResponse = {
+    /**
+     * Active
+     */
+    active: boolean;
+    /**
+     * Complete
+     *
+     * Everything in the set is in the library.
+     */
+    complete: boolean;
+    /**
+     * Disc Count
+     */
+    disc_count: number;
+    /**
+     * Finished At
+     */
+    finished_at: string | null;
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * In Library
+     *
+     * Episodes (tv) or films (movie) in the library.
+     */
+    in_library: number;
+    /**
+     * Kind
+     */
+    kind: 'tv' | 'movie';
+    /**
+     * Library Folder
+     *
+     * tv: the show's folder in the TV library.
+     */
+    library_folder: string | null;
+    /**
+     * Movie Count
+     */
+    movie_count: number;
+    /**
+     * Movies
+     */
+    movies: Array<SetMovieResponse>;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * tv: the disc most likely to come next.
+     */
+    next: NextDiscResponse | null;
+    /**
+     * Poster Path
+     */
+    poster_path: string | null;
+    /**
+     * Reason
+     *
+     * Why progress is partial, in words.
+     */
+    reason: string | null;
+    /**
+     * Season First
+     */
+    season_first: number | null;
+    /**
+     * Season Last
+     */
+    season_last: number | null;
+    /**
+     * Seasons
+     */
+    seasons: Array<SetSeasonResponse>;
+    /**
+     * Started At
+     */
+    started_at: string;
+    /**
+     * Tmdb Id
+     *
+     * tv: the show's TMDB id. movie: the collection's, null for a hand-picked list.
+     */
+    tmdb_id: number | null;
+    /**
+     * Total
+     *
+     * Episodes aired in the range, or films in the set.
+     */
+    total: number | null;
+    /**
+     * Year
+     */
+    year: number | null;
+};
+
+/**
+ * BoxSetListResponse
+ */
+export type BoxSetListResponse = {
+    /**
+     * Sets
+     *
+     * The active set first, then the rest, newest first.
+     */
+    sets: Array<BoxSetResponse>;
+};
+
+/**
+ * BoxSetResponse
+ *
+ * A set, without its progress.
+ */
+export type BoxSetResponse = {
+    /**
+     * Active
+     */
+    active: boolean;
+    /**
+     * Disc Count
+     */
+    disc_count: number;
+    /**
+     * Finished At
+     */
+    finished_at: string | null;
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Kind
+     */
+    kind: 'tv' | 'movie';
+    /**
+     * Movie Count
+     */
+    movie_count: number;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Poster Path
+     */
+    poster_path: string | null;
+    /**
+     * Season First
+     */
+    season_first: number | null;
+    /**
+     * Season Last
+     */
+    season_last: number | null;
+    /**
+     * Started At
+     */
+    started_at: string;
+    /**
+     * Tmdb Id
+     *
+     * tv: the show's TMDB id. movie: the collection's, null for a hand-picked list.
+     */
+    tmdb_id: number | null;
+    /**
+     * Year
+     */
+    year: number | null;
+};
+
+/**
  * ChangeResponse
  */
 export type ChangeResponse = {
@@ -596,6 +798,34 @@ export type CollectionPart = {
      * Year
      */
     year: number | null;
+};
+
+/**
+ * CollectionSearchResponse
+ */
+export type CollectionSearchResponse = {
+    /**
+     * Results
+     */
+    results: Array<CollectionSearchResult>;
+};
+
+/**
+ * CollectionSearchResult
+ */
+export type CollectionSearchResult = {
+    /**
+     * Collection Id
+     */
+    collection_id: number;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Poster Path
+     */
+    poster_path: string | null;
 };
 
 /**
@@ -1009,6 +1239,22 @@ export type ConfigResponse = {
      */
     pretranscribe_full_file: boolean;
     /**
+     * Push Enabled
+     */
+    push_enabled?: boolean;
+    /**
+     * Push Notify Completed
+     */
+    push_notify_completed?: boolean;
+    /**
+     * Push Notify Failed
+     */
+    push_notify_failed?: boolean;
+    /**
+     * Push Notify Review
+     */
+    push_notify_review?: boolean;
+    /**
      * Rip Only Missing
      */
     rip_only_missing: boolean;
@@ -1412,6 +1658,22 @@ export type ConfigUpdate = {
      * Pretranscribe Full File
      */
     pretranscribe_full_file?: boolean | null;
+    /**
+     * Push Enabled
+     */
+    push_enabled?: boolean | null;
+    /**
+     * Push Notify Completed
+     */
+    push_notify_completed?: boolean | null;
+    /**
+     * Push Notify Failed
+     */
+    push_notify_failed?: boolean | null;
+    /**
+     * Push Notify Review
+     */
+    push_notify_review?: boolean | null;
     /**
      * Rip Only Missing
      */
@@ -2900,6 +3162,14 @@ export type JobResponse = {
      */
     backup_status_reason?: string | null;
     /**
+     * Box Set Id
+     */
+    box_set_id?: number | null;
+    /**
+     * Box Set Json
+     */
+    box_set_json?: string | null;
+    /**
      * Candidates Json
      */
     candidates_json?: string | null;
@@ -3398,6 +3668,20 @@ export type NetworkInfoResponse = {
 };
 
 /**
+ * NextDiscResponse
+ */
+export type NextDiscResponse = {
+    /**
+     * Disc Number
+     */
+    disc_number: number;
+    /**
+     * Season
+     */
+    season: number;
+};
+
+/**
  * NoteRequest
  */
 export type NoteRequest = {
@@ -3649,6 +3933,127 @@ export type ProblemResponse = {
      * Title Id
      */
     title_id?: number | null;
+};
+
+/**
+ * PushDeviceResponse
+ */
+export type PushDeviceResponse = {
+    /**
+     * Consecutive Failures
+     */
+    consecutive_failures: number;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Endpoint Tag
+     *
+     * First 16 hex digits of the SHA-256 of the endpoint, to recognise this browser.
+     */
+    endpoint_tag: string;
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Last Success At
+     */
+    last_success_at: string | null;
+    /**
+     * Service
+     *
+     * Whose push service delivers it: Apple, Google, Mozilla, ...
+     */
+    service: string;
+};
+
+/**
+ * PushKeysBody
+ */
+export type PushKeysBody = {
+    /**
+     * Auth
+     */
+    auth: string;
+    /**
+     * P256Dh
+     */
+    p256dh: string;
+};
+
+/**
+ * PushRenameBody
+ */
+export type PushRenameBody = {
+    /**
+     * Label
+     */
+    label: string;
+};
+
+/**
+ * PushStateResponse
+ */
+export type PushStateResponse = {
+    /**
+     * Device Count
+     */
+    device_count: number;
+    /**
+     * Enabled
+     *
+     * The master switch (push_enabled).
+     */
+    enabled: boolean;
+    /**
+     * Public Key
+     *
+     * The VAPID application server key (base64url); null until alerts are first on.
+     */
+    public_key: string | null;
+};
+
+/**
+ * PushSubscribeBody
+ *
+ * A browser's ``PushSubscription.toJSON()``, optionally with a name.
+ */
+export type PushSubscribeBody = {
+    /**
+     * Endpoint
+     */
+    endpoint: string;
+    keys: PushKeysBody;
+    /**
+     * Label
+     */
+    label?: string | null;
+};
+
+/**
+ * PushTestResponse
+ */
+export type PushTestResponse = {
+    /**
+     * Message
+     */
+    message: string;
+    /**
+     * Removed
+     *
+     * The push service said the device is gone; it was removed.
+     */
+    removed: boolean;
+    /**
+     * Sent
+     */
+    sent: boolean;
 };
 
 /**
@@ -4080,7 +4485,8 @@ export type ReviewSourceDetailResponse = {
  * A source that had a say on a disc's identity or a track's episode.
  *
  * ``key``: ``you``, ``ai``, ``dialogue``, ``fingerprint``, ``heuristics``,
- * ``tmdb``, ``discdb``, ``network``, ``runtime``, ``ai_name``, ``import``.
+ * ``tmdb``, ``discdb``, ``network``, ``runtime``, ``ai_name``, ``import``,
+ * ``set`` (the active box set named the disc).
  * ``confidence`` is the source's own, 0..1, as it first measured it (never
  * the 1.0 review writes); null where the source measures none (a DiscDB hit,
  * a runtime rule, a person's choice). ``stance`` is relative to the answer
@@ -4525,6 +4931,90 @@ export type SetArtRequest = {
 };
 
 /**
+ * SetDiscResponse
+ *
+ * A disc ripped under the set.
+ */
+export type SetDiscResponse = {
+    /**
+     * Disc Number
+     */
+    disc_number: number | null;
+    /**
+     * Episodes
+     *
+     * Tracks matched to an episode.
+     */
+    episodes: number;
+    /**
+     * Job Id
+     */
+    job_id: number;
+    /**
+     * Label
+     *
+     * The disc's volume label.
+     */
+    label: string;
+    /**
+     * Outcome
+     *
+     * added: in the library. failed. review: waiting for you. working: still going.
+     */
+    outcome: 'added' | 'failed' | 'review' | 'working';
+    /**
+     * Season
+     */
+    season: number | null;
+};
+
+/**
+ * SetMovieResponse
+ *
+ * One film of a movie set.
+ */
+export type SetMovieResponse = {
+    /**
+     * Added By Job
+     *
+     * The newest finished rip of this film.
+     */
+    added_by_job: number | null;
+    /**
+     * Discs
+     */
+    discs: Array<SetDiscResponse>;
+    /**
+     * In Library
+     */
+    in_library: boolean;
+    /**
+     * Library Name
+     *
+     * The folder or file found in the movie library.
+     */
+    library_name: string | null;
+    /**
+     * Runtime
+     *
+     * TMDB runtime in minutes.
+     */
+    runtime: number | null;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Tmdb Id
+     */
+    tmdb_id: number;
+    /**
+     * Year
+     */
+    year: number | null;
+};
+
+/**
  * SetNameRequest
  *
  * Request model for setting a user-provided name on an unlabeled disc.
@@ -4546,6 +5036,52 @@ export type SetNameRequest = {
      * Season
      */
     season?: number | null;
+};
+
+/**
+ * SetSeasonResponse
+ *
+ * One season of a TV set. ``status`` as in the library gaps view.
+ */
+export type SetSeasonResponse = {
+    /**
+     * Aired
+     *
+     * Episodes aired so far; null when unknown.
+     */
+    aired: number | null;
+    /**
+     * Discs
+     */
+    discs: Array<SetDiscResponse>;
+    /**
+     * In Library
+     */
+    in_library: number;
+    /**
+     * Missing
+     *
+     * Aired episodes not in the library, with the discs known to hold them.
+     */
+    missing: Array<MissingEpisodeResponse>;
+    /**
+     * Pending
+     *
+     * Episodes on discs ripped under the set that aren't in the library yet.
+     */
+    pending: Array<number>;
+    /**
+     * Reason
+     */
+    reason: string | null;
+    /**
+     * Season Number
+     */
+    season_number: number;
+    /**
+     * Status
+     */
+    status: string;
 };
 
 /**
@@ -4828,6 +5364,57 @@ export type StagingImportRequest = {
      * Volume Label
      */
     volume_label?: string;
+};
+
+/**
+ * StartSetMovie
+ */
+export type StartSetMovie = {
+    /**
+     * Title
+     */
+    title?: string | null;
+    /**
+     * Tmdb Id
+     */
+    tmdb_id: number;
+    /**
+     * Year
+     */
+    year?: number | null;
+};
+
+/**
+ * StartSetRequest
+ *
+ * Start a set. tv: ``tmdb_id`` is the show, seasons optional. movie: ``tmdb_id``
+ * is a TMDB collection, or leave it out and list ``movies``.
+ */
+export type StartSetRequest = {
+    /**
+     * Kind
+     */
+    kind: 'tv' | 'movie';
+    /**
+     * Movies
+     */
+    movies?: Array<StartSetMovie> | null;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Season First
+     */
+    season_first?: number | null;
+    /**
+     * Season Last
+     */
+    season_last?: number | null;
+    /**
+     * Tmdb Id
+     */
+    tmdb_id?: number | null;
 };
 
 /**
@@ -8846,6 +9433,171 @@ export type UpdatePreferencesApiPreferencesPutResponses = {
 
 export type UpdatePreferencesApiPreferencesPutResponse = UpdatePreferencesApiPreferencesPutResponses[keyof UpdatePreferencesApiPreferencesPutResponses];
 
+export type GetPushStateApiPushGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/push';
+};
+
+export type GetPushStateApiPushGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: PushStateResponse;
+};
+
+export type GetPushStateApiPushGetResponse = GetPushStateApiPushGetResponses[keyof GetPushStateApiPushGetResponses];
+
+export type ListPushDevicesApiPushDevicesGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/push/devices';
+};
+
+export type ListPushDevicesApiPushDevicesGetResponses = {
+    /**
+     * Response List Push Devices Api Push Devices Get
+     *
+     * Successful Response
+     */
+    200: Array<PushDeviceResponse>;
+};
+
+export type ListPushDevicesApiPushDevicesGetResponse = ListPushDevicesApiPushDevicesGetResponses[keyof ListPushDevicesApiPushDevicesGetResponses];
+
+export type SubscribePushDeviceApiPushDevicesPostData = {
+    body: PushSubscribeBody;
+    path?: never;
+    query?: never;
+    url: '/api/push/devices';
+};
+
+export type SubscribePushDeviceApiPushDevicesPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SubscribePushDeviceApiPushDevicesPostError = SubscribePushDeviceApiPushDevicesPostErrors[keyof SubscribePushDeviceApiPushDevicesPostErrors];
+
+export type SubscribePushDeviceApiPushDevicesPostResponses = {
+    /**
+     * Successful Response
+     */
+    201: PushDeviceResponse;
+};
+
+export type SubscribePushDeviceApiPushDevicesPostResponse = SubscribePushDeviceApiPushDevicesPostResponses[keyof SubscribePushDeviceApiPushDevicesPostResponses];
+
+export type RemovePushDeviceApiPushDevicesDeviceIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Device Id
+         */
+        device_id: number;
+    };
+    query?: never;
+    url: '/api/push/devices/{device_id}';
+};
+
+export type RemovePushDeviceApiPushDevicesDeviceIdDeleteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RemovePushDeviceApiPushDevicesDeviceIdDeleteError = RemovePushDeviceApiPushDevicesDeviceIdDeleteErrors[keyof RemovePushDeviceApiPushDevicesDeviceIdDeleteErrors];
+
+export type RemovePushDeviceApiPushDevicesDeviceIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type RemovePushDeviceApiPushDevicesDeviceIdDeleteResponse = RemovePushDeviceApiPushDevicesDeviceIdDeleteResponses[keyof RemovePushDeviceApiPushDevicesDeviceIdDeleteResponses];
+
+export type RenamePushDeviceApiPushDevicesDeviceIdPatchData = {
+    body: PushRenameBody;
+    path: {
+        /**
+         * Device Id
+         */
+        device_id: number;
+    };
+    query?: never;
+    url: '/api/push/devices/{device_id}';
+};
+
+export type RenamePushDeviceApiPushDevicesDeviceIdPatchErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RenamePushDeviceApiPushDevicesDeviceIdPatchError = RenamePushDeviceApiPushDevicesDeviceIdPatchErrors[keyof RenamePushDeviceApiPushDevicesDeviceIdPatchErrors];
+
+export type RenamePushDeviceApiPushDevicesDeviceIdPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: PushDeviceResponse;
+};
+
+export type RenamePushDeviceApiPushDevicesDeviceIdPatchResponse = RenamePushDeviceApiPushDevicesDeviceIdPatchResponses[keyof RenamePushDeviceApiPushDevicesDeviceIdPatchResponses];
+
+export type TestPushDeviceApiPushDevicesDeviceIdTestPostData = {
+    body?: never;
+    path: {
+        /**
+         * Device Id
+         */
+        device_id: number;
+    };
+    query?: never;
+    url: '/api/push/devices/{device_id}/test';
+};
+
+export type TestPushDeviceApiPushDevicesDeviceIdTestPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type TestPushDeviceApiPushDevicesDeviceIdTestPostError = TestPushDeviceApiPushDevicesDeviceIdTestPostErrors[keyof TestPushDeviceApiPushDevicesDeviceIdTestPostErrors];
+
+export type TestPushDeviceApiPushDevicesDeviceIdTestPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: PushTestResponse;
+};
+
+export type TestPushDeviceApiPushDevicesDeviceIdTestPostResponse = TestPushDeviceApiPushDevicesDeviceIdTestPostResponses[keyof TestPushDeviceApiPushDevicesDeviceIdTestPostResponses];
+
+export type StartPushApiPushStartPostData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/push/start';
+};
+
+export type StartPushApiPushStartPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: PushStateResponse;
+};
+
+export type StartPushApiPushStartPostResponse = StartPushApiPushStartPostResponses[keyof StartPushApiPushStartPostResponses];
+
 export type RestartBackendApiRestartPostData = {
     body?: never;
     path?: never;
@@ -8879,6 +9631,187 @@ export type RestartStatusApiRestartStatusGetResponses = {
 };
 
 export type RestartStatusApiRestartStatusGetResponse = RestartStatusApiRestartStatusGetResponses[keyof RestartStatusApiRestartStatusGetResponses];
+
+export type ListSetsApiSetsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/sets';
+};
+
+export type ListSetsApiSetsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: BoxSetListResponse;
+};
+
+export type ListSetsApiSetsGetResponse = ListSetsApiSetsGetResponses[keyof ListSetsApiSetsGetResponses];
+
+export type StartSetApiSetsPostData = {
+    body: StartSetRequest;
+    path?: never;
+    query?: never;
+    url: '/api/sets';
+};
+
+export type StartSetApiSetsPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type StartSetApiSetsPostError = StartSetApiSetsPostErrors[keyof StartSetApiSetsPostErrors];
+
+export type StartSetApiSetsPostResponses = {
+    /**
+     * Successful Response
+     */
+    201: BoxSetResponse;
+};
+
+export type StartSetApiSetsPostResponse = StartSetApiSetsPostResponses[keyof StartSetApiSetsPostResponses];
+
+export type GetActiveSetApiSetsActiveGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/sets/active';
+};
+
+export type GetActiveSetApiSetsActiveGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ActiveSetResponse;
+};
+
+export type GetActiveSetApiSetsActiveGetResponse = GetActiveSetApiSetsActiveGetResponses[keyof GetActiveSetApiSetsActiveGetResponses];
+
+export type SearchSetCollectionsApiSetsCollectionsSearchGetData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Query
+         */
+        query: string;
+    };
+    url: '/api/sets/collections/search';
+};
+
+export type SearchSetCollectionsApiSetsCollectionsSearchGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SearchSetCollectionsApiSetsCollectionsSearchGetError = SearchSetCollectionsApiSetsCollectionsSearchGetErrors[keyof SearchSetCollectionsApiSetsCollectionsSearchGetErrors];
+
+export type SearchSetCollectionsApiSetsCollectionsSearchGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: CollectionSearchResponse;
+};
+
+export type SearchSetCollectionsApiSetsCollectionsSearchGetResponse = SearchSetCollectionsApiSetsCollectionsSearchGetResponses[keyof SearchSetCollectionsApiSetsCollectionsSearchGetResponses];
+
+export type GetSetApiSetsSetIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Set Id
+         */
+        set_id: number;
+    };
+    query?: never;
+    url: '/api/sets/{set_id}';
+};
+
+export type GetSetApiSetsSetIdGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetSetApiSetsSetIdGetError = GetSetApiSetsSetIdGetErrors[keyof GetSetApiSetsSetIdGetErrors];
+
+export type GetSetApiSetsSetIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: BoxSetDetailResponse;
+};
+
+export type GetSetApiSetsSetIdGetResponse = GetSetApiSetsSetIdGetResponses[keyof GetSetApiSetsSetIdGetResponses];
+
+export type ApplySetToDiscApiSetsSetIdApplyJobIdPostData = {
+    body?: never;
+    path: {
+        /**
+         * Set Id
+         */
+        set_id: number;
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/sets/{set_id}/apply/{job_id}';
+};
+
+export type ApplySetToDiscApiSetsSetIdApplyJobIdPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ApplySetToDiscApiSetsSetIdApplyJobIdPostError = ApplySetToDiscApiSetsSetIdApplyJobIdPostErrors[keyof ApplySetToDiscApiSetsSetIdApplyJobIdPostErrors];
+
+export type ApplySetToDiscApiSetsSetIdApplyJobIdPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ApplySetResponse;
+};
+
+export type ApplySetToDiscApiSetsSetIdApplyJobIdPostResponse = ApplySetToDiscApiSetsSetIdApplyJobIdPostResponses[keyof ApplySetToDiscApiSetsSetIdApplyJobIdPostResponses];
+
+export type FinishSetApiSetsSetIdFinishPostData = {
+    body?: never;
+    path: {
+        /**
+         * Set Id
+         */
+        set_id: number;
+    };
+    query?: never;
+    url: '/api/sets/{set_id}/finish';
+};
+
+export type FinishSetApiSetsSetIdFinishPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type FinishSetApiSetsSetIdFinishPostError = FinishSetApiSetsSetIdFinishPostErrors[keyof FinishSetApiSetsSetIdFinishPostErrors];
+
+export type FinishSetApiSetsSetIdFinishPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: BoxSetResponse;
+};
+
+export type FinishSetApiSetsSetIdFinishPostResponse = FinishSetApiSetsSetIdFinishPostResponses[keyof FinishSetApiSetsSetIdFinishPostResponses];
 
 export type GetShowOrderingApiShowsTmdbIdOrderingGetData = {
     body?: never;

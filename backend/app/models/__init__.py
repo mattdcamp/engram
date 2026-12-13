@@ -4,6 +4,7 @@ from sqlmodel import SQLModel
 
 from app.db_portable import make_portable
 from app.models.app_config import AppConfig
+from app.models.box_set import BoxSet
 from app.models.disc_job import (
     TERMINAL_JOB_STATES,
     ContentType,
@@ -14,6 +15,7 @@ from app.models.disc_job import (
 )
 from app.models.fingerprint import DiscContribution, FingerprintContribution
 from app.models.history_edit import HistoryEdit
+from app.models.push import PushDevice, PushVapidKeys
 from app.models.rip_sample import RipSample
 from app.models.show_ordering import ShowOrderingPreference
 from app.models.ui_preference import UiPreference
@@ -31,9 +33,12 @@ __all__ = [
     "TitleState",
     "ContentType",
     "AppConfig",
+    "BoxSet",
     "DiscContribution",
     "FingerprintContribution",
     "HistoryEdit",
+    "PushDevice",
+    "PushVapidKeys",
     "RipSample",
     "ShowOrderingPreference",
     "UiPreference",

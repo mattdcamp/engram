@@ -1128,6 +1128,91 @@ def fetch_movie_runtime(movie_id: str, api_key: str) -> int | None:
     return runtime
 
 
+def _tmdb_get_quiet(url: str, api_key: str, query_params: dict | None = None) -> dict | None:
+    """An authenticated TMDB GET that never logs the URL or the error text.
+
+    ``requests`` puts the full URL in an HTTPError's message, and a v3 key
+    travels as the ``api_key`` query parameter, so logging the exception could
+    write the key to the log. Only the status code or the exception's type is
+    logged here. Same host allowlist as ``_tmdb_get_json``.
+    """
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or parsed.hostname not in _TMDB_ALLOWED_HOSTS:
+        logger.error("TMDB request rejected: URL host is not in allowlist")
+        return None
+    headers, params = _tmdb_auth(api_key)
+    if query_params:
+        params.update(query_params)
+    try:
+        response = requests.get(url, headers=headers, params=params, timeout=10)
+    except (requests.exceptions.RequestException, ConnectionError, TimeoutError) as e:
+        logger.warning(f"TMDB request failed ({type(e).__name__}) for {parsed.path}")
+        return None
+    if response.status_code != 200:
+        logger.warning(f"TMDB answered {response.status_code} for {parsed.path}")
+        return None
+    try:
+        data = response.json()
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def search_collections(query: str, api_key: str) -> list[dict]:
+    """TMDB collections matching ``query`` (``GET /search/collection``), at most 10.
+
+    Each is ``{"collection_id", "name", "poster_path"}``. [] on any failure.
+    """
+    data = _tmdb_get_quiet(
+        "https://api.themoviedb.org/3/search/collection", api_key, {"query": query}
+    )
+    found: list[dict] = []
+    for item in (data or {}).get("results") or []:
+        if not isinstance(item, dict) or not isinstance(item.get("id"), int):
+            continue
+        found.append(
+            {
+                "collection_id": item["id"],
+                "name": item.get("name") or "",
+                "poster_path": item.get("poster_path"),
+            }
+        )
+    return found[:10]
+
+
+def fetch_collection(collection_id: int, api_key: str) -> dict | None:
+    """A TMDB collection and its films (``GET /collection/{id}``), None on failure.
+
+    Returns ``{"collection_id", "name", "poster_path", "parts": [{"tmdb_id",
+    "title", "year", "release_date", "poster_path"}]}`` with the parts in
+    release order (undated ones last, as TMDB lists unreleased films).
+    """
+    data = _tmdb_get_quiet(f"https://api.themoviedb.org/3/collection/{int(collection_id)}", api_key)
+    if not data:
+        return None
+    parts: list[dict] = []
+    for part in data.get("parts") or []:
+        if not isinstance(part, dict) or not isinstance(part.get("id"), int):
+            continue
+        release = part.get("release_date") or ""
+        parts.append(
+            {
+                "tmdb_id": part["id"],
+                "title": part.get("title") or part.get("name") or "",
+                "year": int(release[:4]) if release[:4].isdigit() else None,
+                "release_date": release,
+                "poster_path": part.get("poster_path"),
+            }
+        )
+    parts.sort(key=lambda p: (not p["release_date"], p["release_date"]))
+    return {
+        "collection_id": data.get("id", collection_id),
+        "name": data.get("name") or "",
+        "poster_path": data.get("poster_path"),
+        "parts": parts,
+    }
+
+
 def clear_caches() -> None:
     """Clear all TMDB caches — both in-process LRU and the on-disk SQLite layer.
 
