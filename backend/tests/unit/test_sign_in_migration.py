@@ -12,7 +12,7 @@ from sqlalchemy import create_engine, inspect, text
 from sqlmodel import SQLModel
 
 REV = "d7f3b1e9a5c2"
-DOWN = "c8d2e5f1a7b3"
+DOWN = "f8e2b4c6d1a3"
 AUTH_COLUMNS = {
     "auth_enabled",
     "auth_issuer",
@@ -57,7 +57,7 @@ def _tables(engine):
         return set(inspect(conn).get_table_names())
 
 
-def test_chains_onto_the_rip_samples_head():
+def test_chains_onto_the_rip_only_missing_head():
     from alembic.config import Config
     from alembic.script import ScriptDirectory
 

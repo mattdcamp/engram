@@ -180,6 +180,13 @@ class JobResponse(BaseModel):
     # import from an MKV import (both carry drive_id "import"), and the one
     # that says whether a rip read the disc or the copy.
     source_spec: str | None = None
+    # Which disc of a set this job came from (#977). Several review jobs from
+    # one series look identical once a title is detected, so the review page
+    # shows these beside the season picker. staging_path is the rip's staging
+    # folder for a disc and the picked folder (or image) for an import.
+    disc_number: int | None = None
+    discdb_disc_slug: str | None = None
+    staging_path: str | None = None
     # Watchdog-derived stall signal (#718), computed per request from the job
     # manager's activity clock. The WebSocket carries the same two keys via
     # JobManager._broadcast_stall_changes, so REST and WS agree.
@@ -434,6 +441,7 @@ class ConfigResponse(BaseModel):
     movie_dialogue_check: bool
     skip_duplicate_titles: bool
     skip_alternate_versions: bool
+    rip_only_missing: bool
     stop_track_enabled: bool
     hold_before_rip: bool
     naming_season_format: str
@@ -495,6 +503,13 @@ class ConfigResponse(BaseModel):
     discord_notify_ripped: bool = False
     discord_mention_review: str = ""
     dashboard_base_url: str = ""
+    # Jellyfin handoff. The key is redacted like the others; jellyfin_configured
+    # says whether address and key are both stored, so screens need not sniff.
+    jellyfin_url: str = ""
+    jellyfin_api_key: str = ""  # "***" if set
+    jellyfin_public_url: str = ""
+    jellyfin_scan_after_add: bool = False
+    jellyfin_configured: bool = False
 
 
 # How a reviewer answers a "file already exists in library" conflict (#685).
@@ -917,7 +932,9 @@ class RosterEpisode(BaseModel):
     # spot a track holding several episodes: segment-format shows list ~7min
     # episodes while the DVD track is a ~22min three-segment block.
     runtime: int | None = None
-    status: Literal["assigned", "duplicate", "missing", "off"]
+    # ``in_library``: a track of this disc was skipped before the rip because
+    # the episode is already in the library (the rip_only_missing setting).
+    status: Literal["assigned", "duplicate", "missing", "off", "in_library"]
     assigned_title_ids: list[int]
     # Subtitle-reference availability (the source of truth for auto-matching).
     # ``missing`` means no precomputed vector and no downloaded SRT exist for the
@@ -1053,7 +1070,18 @@ async def get_season_roster(
         select(DiscTitle).where(DiscTitle.job_id == job.id).order_by(DiscTitle.title_index)
     )
     assigned: dict[int, list[int]] = {}
+    # Episodes a track of this disc holds in the library already, skipped
+    # before the rip (rip_only_missing): on the disc, and not missing.
+    from app.services.library_presence import IN_LIBRARY_KEY, is_in_library_skip
+
+    held: set[int] = set()
     for title in result.scalars().all():
+        if is_in_library_skip(title):
+            found = json.loads(title.match_details).get(IN_LIBRARY_KEY) or {}
+            code = parse_episode_code(found.get("episode"))
+            if code and code[0] == season_num:
+                held.update(code[1])
+            continue
         parsed = parse_episode_code(title.matched_episode)
         if not parsed or parsed[0] != season_num:
             continue
@@ -1063,7 +1091,7 @@ async def get_season_roster(
         for episode_number in parsed[1]:
             assigned.setdefault(episode_number, []).append(title.id)
 
-    present = sorted(assigned)
+    present = sorted(set(assigned) | held)
     lo, hi = (present[0], present[-1]) if present else (0, -1)
 
     # Episodes the show's other discs have already filed. Only a finished
@@ -1140,6 +1168,8 @@ async def get_season_roster(
                 if len(assigned.get(ep["episode_number"], [])) > 1
                 else "assigned"
                 if len(assigned.get(ep["episode_number"], [])) == 1
+                else "in_library"
+                if ep["episode_number"] in held
                 else "missing"
                 if lo <= ep["episode_number"] <= hi
                 else "off"
@@ -1563,6 +1593,9 @@ async def retry_job_from_staging(
         tmdb_id=job.tmdb_id,
         tmdb_name=job.tmdb_name,
         tmdb_year=job.tmdb_year,
+        # Says whether the title is the user's own correction, which the retry
+        # must keep rather than rename from the carried tmdb_name (#970).
+        classification_source=job.classification_source,
         destination_mode=job.destination_mode or "library",
         # A retried disc rip must not carry the drive letter (the retry never
         # touches the drive), and must not be "import" either: cleanup treats an
@@ -2358,6 +2391,7 @@ async def get_config() -> ConfigResponse:
         movie_dialogue_check=config.movie_dialogue_check,
         skip_duplicate_titles=config.skip_duplicate_titles,
         skip_alternate_versions=config.skip_alternate_versions,
+        rip_only_missing=config.rip_only_missing,
         stop_track_enabled=config.stop_track_enabled,
         hold_before_rip=config.hold_before_rip,
         naming_season_format=config.naming_season_format,
@@ -2430,6 +2464,11 @@ async def get_config() -> ConfigResponse:
         discord_notify_ripped=config.discord_notify_ripped is True,
         discord_mention_review=config.discord_mention_review or "",
         dashboard_base_url=config.dashboard_base_url or "",
+        jellyfin_url=config.jellyfin_url or "",
+        jellyfin_api_key="***" if config.jellyfin_api_key else "",  # Redacted
+        jellyfin_public_url=config.jellyfin_public_url or "",
+        jellyfin_scan_after_add=config.jellyfin_scan_after_add is True,
+        jellyfin_configured=bool(config.jellyfin_url and config.jellyfin_api_key),
     )
 
 
@@ -4247,6 +4286,7 @@ async def _collect_environment() -> dict:
             "always_review": config.always_review,
             "skip_duplicate_titles": config.skip_duplicate_titles,
             "skip_alternate_versions": config.skip_alternate_versions,
+            "rip_only_missing": config.rip_only_missing,
             "stop_track_enabled": config.stop_track_enabled,
             "hold_before_rip": config.hold_before_rip,
             "discdb_enabled": config.discdb_enabled,

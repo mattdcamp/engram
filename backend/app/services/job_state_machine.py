@@ -33,6 +33,9 @@ class JobStateMachine:
         JobState.BACKING_UP: {
             JobState.RIPPING,
             JobState.REVIEW_NEEDED,
+            # Nothing to copy or rip: every track is already in the library
+            # (rip_only_missing), so the job completes before the backup.
+            JobState.COMPLETED,
             JobState.FAILED,
         },
         JobState.REVIEW_NEEDED: {

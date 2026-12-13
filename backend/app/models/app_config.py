@@ -183,6 +183,11 @@ class AppConfig(SQLModel, table=True):
         default=False, sa_column_kwargs={"server_default": text("0")}
     )
 
+    # Skip, before the rip, a track whose content Engram knows is already in the
+    # library (the same track added before and its file still there, or a
+    # TheDiscDB episode held at this quality or better). Off: every track is ripped.
+    rip_only_missing: bool = Field(default=False, sa_column_kwargs={"server_default": text("0")})
+
     # Offer a Stop control on the track MakeMKV is ripping (dashboard and API).
     # Stopping kills the running MakeMKV command and discards that track.
     stop_track_enabled: bool = Field(default=False, sa_column_kwargs={"server_default": text("0")})
@@ -354,6 +359,18 @@ class AppConfig(SQLModel, table=True):
     auth_trusted_networks: str = ""
     # Signs the session cookies. Generated on first use; never sent anywhere.
     auth_session_secret: str = ""
+
+    # Jellyfin handoff (app.services.jellyfin_service). jellyfin_url is the
+    # address Engram calls (an in-cluster one, say); jellyfin_public_url is what
+    # a browser opens for "Play in Jellyfin", blank meaning jellyfin_url. The API
+    # key is a secret like the other keys (SECRET_FIELDS). Scanning after an add
+    # is opt-in: server_default 0 so a NULL reads as off.
+    jellyfin_url: str = Field(default="", sa_column_kwargs={"server_default": text("''")})
+    jellyfin_api_key: str = Field(default="", sa_column_kwargs={"server_default": text("''")})
+    jellyfin_public_url: str = Field(default="", sa_column_kwargs={"server_default": text("''")})
+    jellyfin_scan_after_add: bool = Field(
+        default=False, sa_column_kwargs={"server_default": text("0")}
+    )
 
     # Onboarding
     setup_complete: bool = False  # Set True after user completes setup wizard

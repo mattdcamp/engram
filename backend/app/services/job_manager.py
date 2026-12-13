@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from app.core.discord_notifier import NotificationEvent
     from app.services.contribution_correction import NewTarget
 
+from sqlalchemy import update
 from sqlmodel import select
 
 from app.api.websocket import manager as ws_manager
@@ -1019,6 +1020,7 @@ class JobManager:
         tmdb_id: int | None = None,
         tmdb_name: str | None = None,
         tmdb_year: int | None = None,
+        classification_source: str | None = None,
     ) -> StagingJobResult:
         """Create a job from pre-ripped MKV files in a staging directory.
 
@@ -1037,7 +1039,9 @@ class JobManager:
 
         ``tmdb_id``/``tmdb_name``/``tmdb_year`` pre-fill an identity that is
         already settled (a retry of a failed job), which identification keeps
-        instead of re-deriving it from the label (#957).
+        instead of re-deriving it from the label (#957). ``classification_source``
+        carries how that identity was reached; a manual correction keeps the
+        user's title through identification (#970).
         """
         staging_dir = Path(staging_path)
 
@@ -1119,6 +1123,8 @@ class JobManager:
                     job.tmdb_id = tmdb_id
                     job.tmdb_name = tmdb_name
                     job.tmdb_year = tmdb_year
+                if classification_source:
+                    job.classification_source = classification_source
                 if import_manifest is not None:
                     job.import_manifest_json = json.dumps(import_manifest)
 
@@ -2443,11 +2449,26 @@ class JobManager:
             if title.state != TitleState.PENDING:
                 return False
 
-            title.state = TitleState.SKIPPED
-            title.is_selected = False
-            title.match_details = json.dumps({"reason": "Skipped by user", "skipped": True})
-            session.add(title)
+            # Compare-and-set: the rip loop may claim this title (PENDING ->
+            # RIPPING) between the read above and this write. A plain ORM write
+            # would then overwrite RIPPING with SKIPPED while the title rips, or
+            # be overwritten by it, so a skip the API acknowledged would be lost.
+            claimed = await session.execute(
+                update(DiscTitle)
+                .where(DiscTitle.id == title_id, DiscTitle.state == TitleState.PENDING)
+                .values(
+                    state=TitleState.SKIPPED,
+                    is_selected=False,
+                    match_details=json.dumps({"reason": "Skipped by user", "skipped": True}),
+                )
+            )
+            if claimed.rowcount != 1:
+                await session.rollback()
+                return False
             await session.commit()
+            # expire_on_commit is off: reload so the completion check below sees
+            # the skip rather than the identity map's pre-update row.
+            await session.refresh(title)
             title_index = title.title_index
 
             # Live skip for an in-progress per-title rip loop. Only while the
@@ -3601,6 +3622,10 @@ class JobManager:
         spawner wrapped it in ``with_job_log_context``.
         """
         with job_log_context(job_id):
+            # Every track already in the library (rip_only_missing): no copy is
+            # needed for a rip that will not happen.
+            if await self._finish_if_nothing_missing(job_id):
+                return
             try:
                 outcome = await self._copy_disc_to_backup(job_id)
             except Exception as e:
@@ -4042,6 +4067,52 @@ class JobManager:
         job.discdb_mappings_json = json.dumps([asdict(m) for m in moved])
         return touched, moved
 
+    async def _finish_if_nothing_missing(self, job_id: int) -> bool:
+        """Complete a disc whose every track is already in the library. True when done.
+
+        ``rip_only_missing`` can skip every track of a disc that was ripped in
+        full before. The rip takes "nothing selected" to mean "rip everything",
+        so such a disc must not reach it: it completes here with
+        ``NOTHING_MISSING_MESSAGE`` as its reason and the drive is released
+        (ejected when auto-eject is on), exactly as after a rip. Only this rule
+        triggers it: a disc emptied by the other skips behaves as before.
+        """
+        from app.services.library_presence import NOTHING_MISSING_MESSAGE, nothing_left_to_rip
+
+        async with async_session() as session:
+            job = await session.get(DiscJob, job_id)
+            if job is None or job.state not in (JobState.RIPPING, JobState.BACKING_UP):
+                return False
+            titles = (
+                (await session.execute(select(DiscTitle).where(DiscTitle.job_id == job_id)))
+                .scalars()
+                .all()
+            )
+            if not nothing_left_to_rip(titles):
+                return False
+            drive_id = job.drive_id
+            try:
+                physical = DiscSource.from_job(job).is_physical
+            except ValueError:
+                physical = False
+            job.review_reason = NOTHING_MISSING_MESSAGE
+            job.progress_percent = 100.0
+            if not await state_machine.transition_to_completed(job, session):
+                return False
+        # The completion broadcast carries no reason; the card shows this one.
+        await ws_manager.broadcast_job_update(
+            job_id, JobState.COMPLETED.value, review_reason=NOTHING_MISSING_MESSAGE
+        )
+        logger.info(
+            f"Job {sanitize_log_value(job_id)}: every track is already in the library "
+            f"(rip_only_missing); nothing ripped"
+        )
+        if physical:
+            from app.core.discord_notifier import RIP_OUTCOME_COMPLETE
+
+            await self._release_drive(job_id, drive_id, RIP_OUTCOME_COMPLETE)
+        return True
+
     async def _run_ripping(self, job_id: int) -> None:
         """Execute the ripping process.
 
@@ -4056,6 +4127,8 @@ class JobManager:
         # so it is user-provided — sanitize before logging to prevent CR/LF log
         # forging (py/log-injection).
         safe_job = sanitize_log_value(job_id)
+        if await self._finish_if_nothing_missing(job_id):
+            return
         try:
             # --- Setup: short-lived session, released before the long rip ---
             async with async_session() as session:

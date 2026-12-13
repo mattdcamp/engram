@@ -3,9 +3,11 @@ import type { ComponentType } from 'react';
 import { usePreference } from '../api/preferences';
 import { AppearanceSection } from '../settings/Appearance';
 import { SignInSection } from '../settings/SignIn';
+import { InstallApp } from '../settings/InstallApp';
 import {
     AiSection,
     FoldersSection,
+    JellyfinSection,
     MatchingSection,
     MetadataSection,
     NamingSection,
@@ -26,6 +28,7 @@ const SECTIONS: { id: string; label: string; Body: ComponentType }[] = [
     { id: 'tools', label: 'Tools', Body: ToolsSection },
     { id: 'notifications', label: 'Notifications', Body: NotificationsSection },
     { id: 'sign-in', label: 'Sign-in', Body: SignInSection },
+    { id: 'jellyfin', label: 'Jellyfin', Body: JellyfinSection },
     { id: 'appearance', label: 'Appearance', Body: AppearanceSection },
 ];
 
@@ -71,6 +74,7 @@ export function Settings() {
                     </Tabs.Panel>
                 ))}
             </Tabs.Root>
+            <InstallApp />
             <section aria-label="Only in the old interface" className="rounded-lg border border-line px-3 py-2 text-sm">
                 <h2 className="font-medium">Only in the old interface</h2>
                 <ul className="mt-2 list-disc space-y-1 pl-5 text-muted">

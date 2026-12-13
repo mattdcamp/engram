@@ -23,6 +23,7 @@ from typing import Any, Literal
 
 from app.core.analyst import find_alternate_versions
 from app.core.episode_codes import format_episode_code, parse_episode_code
+from app.core.review_sources import Source, identity_sources, track_sources
 
 GroupKey = Literal["features", "alternates", "episodes", "extras", "not_ripped", "failed", "done"]
 
@@ -34,6 +35,8 @@ ReasonCode = Literal[
     "too_short",
     "user_skipped",
     "play_all",
+    # Settled: its content is already in the library (rip_only_missing)
+    "already_in_library",
     # Extras
     "extra_runtime",
     "not_feature",
@@ -125,6 +128,9 @@ REVIEW_NOTICE_CODES = frozenset(
         "discdb_disagreement",
     }
 )
+# library_presence.IN_LIBRARY_KEY: the evidence a track skipped before the rip
+# because the library already holds it carries (the rip_only_missing setting).
+IN_LIBRARY_KEY = "already_in_library"
 # Hand-imported files are the user's originals: Select never deletes them.
 IMPORT_DRIVE_ID = "import"
 
@@ -154,6 +160,8 @@ class TrackPlan:
     match_confidence: float = 0.0
     video_resolution: str | None = None
     is_extra: bool = False
+    # Who had a say on the track's episode, with each one's own confidence.
+    sources: list[Source] = field(default_factory=list)
 
 
 @dataclass
@@ -198,6 +206,8 @@ class ReviewPlan:
     tracks: list[TrackPlan]
     blockers: list[Blocker]
     primary_action: PrimaryAction
+    # Who had a say on what the disc is (name, kind, season).
+    identity_sources: list[Source] = field(default_factory=list)
 
 
 def _value(value: Any) -> Any:
@@ -298,6 +308,19 @@ def _settled_reason(title: Any, details: dict, is_movie: bool) -> tuple[GroupKey
         if details.get("stopped"):
             return "not_ripped", Reason("stopped", "Stopped while it was ripping")
         if details.get("auto_skipped"):
+            found = details.get(IN_LIBRARY_KEY)
+            if isinstance(found, dict):
+                # Not an extra and not missing: its episode is in the library.
+                return "done", Reason(
+                    "already_in_library",
+                    details.get("reason") or "Already in the library",
+                    {
+                        "episode": found.get("episode"),
+                        "library_path": found.get("library_path"),
+                        "job_id": found.get("job_id"),
+                        "evidence": found.get("evidence"),
+                    },
+                )
             if isinstance(details.get("duplicate_of"), int):
                 of = details["duplicate_of"]
                 return "not_ripped", Reason(
@@ -433,6 +456,7 @@ def _plan_tracks(
     alternates = _alternates(titles) if is_movie else {}
     originals = set(alternates.values())
     plans: list[TrackPlan] = []
+    season = getattr(job, "detected_season", None)
 
     def plan(title, group, action, reason) -> TrackPlan:
         return TrackPlan(
@@ -447,6 +471,7 @@ def _plan_tracks(
             match_confidence=title.match_confidence or 0.0,
             video_resolution=getattr(title, "video_resolution", None),
             is_extra=bool(getattr(title, "is_extra", False)),
+            sources=track_sources(title, season),
         )
 
     open_features: list[Any] = []
@@ -841,6 +866,7 @@ def build_review_plan(
         tracks=tracks,
         blockers=blockers,
         primary_action=primary,
+        identity_sources=identity_sources(job),
     )
 
 

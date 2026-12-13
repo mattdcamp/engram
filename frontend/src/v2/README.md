@@ -19,6 +19,11 @@ redirect to the same page at the root.
 | `live/` | The one WebSocket, folded into the query cache |
 | `routes/` | Pages |
 | `dashboard/` | The home screen's parts: disc cards for every phase, tracks, drives, free space, disc actions as commands |
+| `routes/Library.tsx` | Library gaps (`/library`): per TV show, the episodes missing against TMDB and the disc that holds each |
+
+## Library gaps
+
+`GET /api/library/gaps` (`backend/app/api/library_routes.py`, rules in `backend/app/services/library_gaps.py`) walks the TV library and compares each show folder carrying a `{tmdb-N}` (or `[tmdbid-N]`) id with TMDB's aired episodes; other folders are listed as "Not checked". Seasons with nothing in the library yet are "not started" and folded away on the page. The disc named under a missing episode comes from past rips (any outcome) that matched a track to it; with none, nothing is said. The server keeps the walk for five minutes; "Check the library again" (`library.refresh`) walks it now.
 
 ## The stack, and why
 
@@ -62,6 +67,20 @@ is "In library" (a state) or "added" (in a sentence). v2 doesn't say "file", "fi
 "filing" for this; "file" only means a file on disk. The API keeps its own names (`filed`,
 `organizing`, `organized_to`): only the words people read changed.
 
+## Where a pick came from
+
+The review plan carries `identity_sources` for the disc and `sources` for each track (built in `backend/app/core/review_sources.py` from what the pipeline already stored): one entry per source that ran and left evidence (AI, Dialogue, Heuristics, TMDB, DiscDB, You, ...), with its own original confidence where it measured one (never review's 1.0), its stance on the answer as it stands, a summary and a few detail rows. `review/SourceBadges.tsx` draws them as small tap targets (`AI 95%`, `DiscDB`) at the top of the review card and beside each track's length; hover, focus or a tap opens the details, a second tap, Escape or a tap outside closes them, and on a phone they open as a sheet at the bottom. Tones: 75% and up good, 50% and up warn, below that bad (`review/sources.ts`).
+
+## Rip only what's missing
+
+With the `rip_only_missing` setting (Settings, Ripping), the server skips before the rip each track it knows is already in the library (`backend/app/services/library_presence.py`: the same track added by an earlier job of the disc and its file still there, or TheDiscDB's episode held at the same quality or better). The track is SKIPPED with `already_in_library` in its `match_details` (`episode`, `job_id`, `library_path`, `evidence`). `dashboard/discPhase.ts` (`inLibrary`) reads it: the track reads "Already in the library" with the episode and a link to the job that added it, and "Rip anyway" (the un-skip) is offered while nothing has been ripped, not during a rip, which already has its track list. A disc with nothing left to rip finishes with `NOTHING_MISSING_MESSAGE` as its reason, shown on its card. Review lists these tracks under Done (`already_in_library`), and the season roster marks their episodes `in_library`, not missing.
+
+## Compare before replace
+
+When a track would land where a file is already in the library (a TV episode already there, or the movie), the destination preview (`POST /api/jobs/{id}/review/destinations`) adds `comparison`: the library copy and the rip side by side (`library` / `rip`: size, modified time, length, video codec, frame size and label, HDR, audio, subtitle count), the facts that differ, and a verdict for the rip: `better` / `worse` / `same`, or `different` when the lengths are more than a few percent apart (another cut, so replacing would be a mistake). Rules: `backend/app/core/media_compare.py`. Files are read with ffprobe in `backend/app/services/media_probe.py`: a short timeout each, a few per request, cached by path + size + mtime; a file that can't be read still gives size and time, and the rip falls back to what the job stored. `comparison.complete` is false while a file waits for the next request, and the review card asks again every 3 s until it isn't.
+
+`review/LibraryCompare.tsx` draws it under Skip / Keep both / Replace (and in the movie's confirm dialog): one line ("In library: This rip is higher resolution · 720p → 1080p") that opens on a tap into a three-column table (fact, In library, This rip) with differing rows marked. It informs the choice only: Skip stays the default and nothing is sent until the button is pressed.
+
 ## Regenerating the API client
 
 The client covers every backend endpoint. After changing any endpoint:
@@ -90,6 +109,21 @@ The copy keeps a page looking alive after the sign-in (a gateway's, or Engram's 
 
 Engram's own sign-in (`docs/sign-in.md`, Settings, Sign-in in `settings/SignIn.tsx`) is off by default. When it is on, the header shows the user's name and Sign out (`ui/UserMenu.tsx`, commands `auth.sign-out` and `auth.sign-out-everywhere`). Signing out, and a refused sign-in, land on `/signed-out` (`SignedOut.tsx`), which `main.tsx` draws on its own, without the app's data or live connection, and which drops the local copy.
 
+## Jellyfin
+
+Settings, Jellyfin holds the server address Engram calls (an in-cluster one in production), an API key (a secret like the others: shown only as "Key saved", and the server sends the saved key only to the saved address, so a typed address needs a typed key), an optional address for links, and "Scan Jellyfin after adding to the library" (off until an address and key are saved). With the switch on, the backend asks Jellyfin for a full library scan shortly after files are added, several adds making one scan; a Jellyfin that is down never holds up an add. A disc in the library gets "Play in Jellyfin" (`history/JellyfinLink.tsx`) on its History page and its "Since last time" row: the server looks the disc's TMDB id up in Jellyfin (`GET /api/jobs/{id}/jellyfin`) and the link opens it in a new tab. Until Jellyfin has scanned it in, History says "Not in Jellyfin yet" and the row shows nothing.
+
 ## Commands
 
 Every action is a command (`commands/types.ts`): an id, a name, `perform`, and optionally a `shortcut`. A screen registers its commands with `useCommands([...])` and draws their buttons with `CommandButton`; the same definition appears in the palette (Ctrl/Cmd+K). To give an action a keyboard shortcut later, add `shortcut` to its definition.
+
+## Installed as an app
+
+v2 installs from the web: Install in Chrome and Edge, Add to Home Screen on Android and iOS. It then opens in its own window at `/`.
+
+- `public/manifest.webmanifest` names it, sets `display: standalone`, the dark bar and splash colours, the icons and two shortcuts (Review queue, History). `index.html` links it with `crossorigin="use-credentials"`: the gateway sign-in redirects any request without its cookie, the manifest included. The backend serves it as a root file (`application/manifest+json`, revalidated each time), not as an SPA route.
+- Icons live in `public/brand/web/` (`/brand/web/`): `icon-192/512` (the app icon), `maskable-192/512` (full-bleed, for Android's shapes) and `apple-touch-icon.png` (180px, opaque). Regenerate them from the mark with `npm run brand:web` (sharp, already a dev dependency).
+- `<meta name="theme-color">` has one tag per scheme; `ui/theme.ts` points both at the held theme's top-bar colour.
+- `ui/install.ts` keeps the browser's `beforeinstallprompt` (listened for in `main.tsx`, before rendering) and decides the offer: an Install button (the palette's "Install as an app", `app.install`, and a box under Settings' sections) where the browser has a prompt; "Tap Share, then Add to Home Screen" on iPhone and iPad; nothing when already running installed (`display-mode: standalone`) or where the browser can't install.
+- The page runs edge to edge (`viewport-fit=cover`): the top bar, the page and anything fixed to the bottom pad by `env(safe-area-inset-*)`. A new bar or sheet fixed to an edge must do the same.
+- No service worker yet. Nothing needs one to install, and one that caches would risk an old build after a deploy or a cached page in place of the sign-in. Push notifications will add one (no fetch handler, no caching); registering it later needs no reinstall.

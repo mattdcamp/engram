@@ -7,6 +7,7 @@ import { forgetLocalCopy, keepLocalCopy, restoreLocalCopy } from './localCopy';
 import { createQueryClient } from './queryClient';
 import { createAppRouter } from './router';
 import { SignedOut } from './SignedOut';
+import { listenForInstall } from './ui/install';
 import './v2.css';
 
 const root = createRoot(document.getElementById('root')!);
@@ -21,6 +22,9 @@ if (window.location.pathname === '/signed-out') {
         </StrictMode>,
     );
 } else {
+    // The browser's install prompt fires once, early: keep it for the Install command.
+    listenForInstall();
+
     const queryClient = createQueryClient();
     // Draw from the last copy first; the server's answers then update it.
     restoreLocalCopy(queryClient, window.localStorage, __APP_VERSION__);

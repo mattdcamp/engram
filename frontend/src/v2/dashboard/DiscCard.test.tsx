@@ -258,3 +258,76 @@ describe('disc actions', () => {
         await waitFor(() => expect(within(item).getByRole('status')).toHaveTextContent('Ripping track 1 again.'));
     });
 });
+
+describe('tracks already in the library (rip only what is missing)', () => {
+    const inLibrary = (episode: string, jobId: number | null = 78) =>
+        JSON.stringify({
+            reason: `Already in the library: ${episode}${jobId ? ` (from job ${jobId})` : ''}`,
+            skipped: true,
+            auto_skipped: true,
+            already_in_library: { evidence: jobId ? 'same_disc' : 'discdb', episode, library_path: `/tv/Show - ${episode}.mkv`, job_id: jobId },
+        });
+
+    it('before the rip: says so with the episode and the earlier job, and offers Rip anyway', async () => {
+        stubServer([{ method: 'POST', path: '/api/jobs/8/titles/81/unskip-rip', body: { status: 'pending' } }]);
+        await renderHome({
+            jobs: [job({ id: 8, state: 'review_needed', content_type: 'tv', detected_title: 'Firefly', detected_season: 1, review_reason: HOLD, total_titles: 2 })],
+            titles: {
+                8: [
+                    title({ id: 80, job_id: 8, title_index: 0 }),
+                    title({ id: 81, job_id: 8, title_index: 1, state: 'skipped', is_selected: false, match_details: inLibrary('S01E02') }),
+                ],
+            },
+        });
+        const item = await card('Firefly · Season 1');
+        const row = within(item).getByRole('list', { name: 'Tracks' }).querySelector('[data-track="81"]') as HTMLElement;
+        expect(row).toHaveTextContent('Already in the library');
+        expect(row).toHaveTextContent('S01E02, added by job 78');
+        expect(within(row).getByRole('link', { name: 'job 78' })).toHaveAttribute('href', '/history/78');
+        expect(row).not.toHaveTextContent('Skipped by Engram');
+        expect(item).toHaveTextContent('Engram skipped 1 track before the rip: Already in the library.');
+        fireEvent.click(within(row).getByRole('button', { name: 'Rip track 2 anyway' }));
+        await waitFor(() => expect(within(item).getByRole('status')).toHaveTextContent('Track 2 will be ripped.'));
+        expect(requests).toContainEqual(expect.objectContaining({ method: 'POST', path: '/api/jobs/8/titles/81/unskip-rip' }));
+    });
+
+    it('TheDiscDB evidence names the episode without a job link', async () => {
+        stubServer();
+        await renderHome({
+            jobs: [job({ id: 8, state: 'review_needed', content_type: 'tv', detected_title: 'Firefly', detected_season: 1, review_reason: HOLD })],
+            titles: { 8: [title({ id: 81, job_id: 8, title_index: 1, state: 'skipped', match_details: inLibrary('S01E03', null) })] },
+        });
+        const row = (await card('Firefly · Season 1')).querySelector('[data-track="81"]') as HTMLElement;
+        expect(row).toHaveTextContent('S01E03');
+        expect(within(row).queryByRole('link')).toBeNull();
+        expect(within(row).getByRole('button', { name: 'Rip track 2 anyway' })).toBeEnabled();
+    });
+
+    it('while ripping: says so, but offers no Rip anyway (the rip already has its tracks)', async () => {
+        stubServer();
+        await renderHome({
+            jobs: [job({ id: 2, state: 'ripping', content_type: 'tv', detected_title: 'Firefly', detected_season: 1, total_titles: 2 })],
+            titles: {
+                2: [
+                    title({ id: 20, job_id: 2, title_index: 0, state: 'ripping' }),
+                    title({ id: 21, job_id: 2, title_index: 1, state: 'skipped', match_details: inLibrary('S01E02') }),
+                ],
+            },
+        });
+        const item = await card('Firefly · Season 1');
+        fireEvent.click(within(item).getByRole('button', { name: 'Show 2 tracks' }));
+        const row = within(item).getByRole('list', { name: 'Tracks' }).querySelector('[data-track="21"]') as HTMLElement;
+        expect(row).toHaveTextContent('Already in the library');
+        expect(within(row).queryByRole('button', { name: /anyway|Un-skip/ })).toBeNull();
+    });
+
+    it('a finished disc with nothing to rip says so', async () => {
+        stubServer();
+        await renderHome({
+            jobs: [job({ id: 5, state: 'completed', tmdb_name: 'Firefly', review_reason: 'Nothing to rip: everything on this disc is already in the library.' })],
+        });
+        const item = await card('Firefly');
+        expect(item).toHaveAttribute('data-phase', 'finished');
+        expect(item).toHaveTextContent('Nothing to rip: everything on this disc is already in the library.');
+    });
+});
