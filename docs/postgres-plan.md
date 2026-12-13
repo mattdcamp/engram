@@ -96,8 +96,8 @@ How it is proven:
   the baseline and `upgrade head` (every revision executes its guard and the one
   unguarded `UPDATE`); the same with some columns and a table really missing;
   `init_db()` twice; the reconcilers; an ORM round trip through asyncpg; the data
-  move round trip including the sequence reset. Written, not yet run (no server
-  here).
+  move round trip including the sequence reset. Run on 2026-12-12 against a
+  scratch Postgres 18.7: all pass (see "What has been tested").
 
 ## The one-off data move
 
@@ -179,21 +179,46 @@ strings (`StrEnum` into `AutoString`), so no native enum types; `LargeBinary`
 becomes `bytea`; the `IN (...)` batching in `history_edit_routes.py:484` is
 harmless on Postgres.
 
-## What can be tested on this machine
+## What has been tested
 
-- No Postgres server is installed here (`psql`, `pg_ctl`, `postgres` not found;
-  no PostgreSQL under Program Files), and Docker is not to be started. So nothing
-  runs against a real Postgres from this machine.
-- Runs here: the existing SQLite tests touched by this change; unit tests for the
-  URL/engine helpers and the portable pass (SQLite DDL unchanged, Postgres DDL
-  compiled without a server); the data-move tool end to end SQLite -> SQLite (the
-  copy, checksums, refusals, orphan handling, read-only source are all
-  engine-independent; only the sequence reset is Postgres-only); engine
-  construction with the real asyncpg/psycopg dialects (no connection).
-- Needs a Postgres: `tests/unit/test_postgres_optin.py`, skipped unless
-  `ENGRAM_TEST_POSTGRES_URL` is set. Run it before any cut-over against a
-  throwaway database (`createdb engram_test`), not the production one: it drops
-  and recreates every Engram table.
+No Postgres is installed on the development machine; on 2026-12-12 a scratch
+Postgres 18.7 (postgres:18.7-alpine, database `engram_test`) was made available
+through a port-forward, and everything below ran against it.
+
+- `tests/unit/test_postgres_optin.py` (`ENGRAM_TEST_POSTGRES_URL`): fresh
+  `create_all` + stamp; every revision from the baseline to head, also with
+  columns and a table really missing; `init_db()` twice; the reconcilers
+  (missing column re-added as `BIGINT DEFAULT 0`, obsolete columns dropped, the
+  app_config row kept); an asyncpg ORM round trip (40 GB size, blob, boolean,
+  aware datetime); the data move from a SQLite file with rows in every table
+  (orphans refused, then fixed; non-empty target refused; `--wipe-target`; every
+  serial sequence checked with `nextval`; source file unchanged; the CLI with
+  the password hidden); the WAL refusal. 9 passed.
+- `tests/postgres/` (`ENGRAM_TEST_POSTGRES_URL`, run in its own pytest process):
+  the real FastAPI app in-process, no lifespan, no port, no subprocess:
+  `init_db()` twice, `/api/config` read and update, two simulated discs, `/api/jobs`,
+  job detail, review plan, rip stats, the note, `/api/jobs/history`,
+  `/api/jobs/stats`, `/api/dashboard/discs`, history detail, drift and spot
+  checks, the Jellyfin link, library gaps, preferences. The same scenario on a
+  SQLite file gives byte-identical responses (timestamps and temp paths blanked;
+  `ENGRAM_TEST_SNAPSHOT` writes them), including after a title row was updated,
+  which moves it in Postgres's heap.
+- Existing unit tests on Postgres (`ENGRAM_TEST_UNIT_POSTGRES_URL` switches the
+  unit tests' database from in-memory SQLite to Postgres): 23 DB-heavy files
+  that start no subprocess (routes for dashboard, history, config, config
+  transfer, episode ordering, library gaps, Jellyfin, review sources; prior
+  rips, alternate versions, namespaces, match language, runtime warning,
+  destination preview, always-review, simulation skip, skip-rip, re-identify,
+  retractions, headless seed). Results are in the branch's last report; no
+  Postgres-specific failure was found.
+- SQLite: the existing migration, backup, pool, config and reconciler tests and
+  the new portable/dialect/data-move tests, with and without the drivers
+  installed.
+
+Not yet proven: the matching, ripping and organizing pipeline on Postgres
+(those paths start MakeMKV, ffmpeg or ffprobe and were not run), behaviour
+under concurrent load (pool size, interleaved writers), and the move on the
+real production file.
 
 ## Cut-over in the homelab (when it is time; not tonight)
 
@@ -201,7 +226,8 @@ harmless on Postgres.
    18, database `engram`, owner `engram`.
 2. Secret `engram-db` with `DATABASE_URL=postgresql+asyncpg://engram:...@engram-postgres:5432/engram`.
    Do not set it on the deployment yet.
-3. Run the opt-in tests once against a scratch database on that server.
+3. Run the opt-in tests (`tests/unit/test_postgres_optin.py`, `tests/postgres`)
+   once against a scratch database on that server.
 4. Build and roll out the image from this branch with the SQLite URL still in
    place; confirm nothing changed (it should be a no-op).
 5. Wait until Engram is idle; scale the deployment to 0.
@@ -231,8 +257,13 @@ Postgres stays in Postgres.
    for Windows users, but the Dockerfile's `uv sync` needs `--extra postgres`)?
 3. Where should the Postgres pool sit? 10 + 20 is a guess for one pod against a
    small instance; the old SQLite pool was 20 + 80.
-4. Do you want the `ORDER BY` audit (risk 14) done before the switch? It touches
-   many queries in `job_manager.py` and the coordinators.
+4. Do you want the `ORDER BY` audit (risk 14) done before the switch? The API
+   responses exercised so far come out identical on both engines, but the
+   pipeline's internal queries (`job_manager.py`, the coordinators) were not
+   exercised on Postgres.
+7. Before the switch, do you want a run of the real pipeline on Postgres (a
+   simulated rip with matching on a dev machine, or one real disc right after
+   the cut-over with the SQLite file kept for rollback)?
 5. Is the SQLite file at `/config/engram.db` (your note) or
    `/config/.engram/engram.db` (the image default)? The cut-over Job needs the
    right path.
