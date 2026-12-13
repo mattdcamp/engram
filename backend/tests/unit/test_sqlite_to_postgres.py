@@ -17,6 +17,7 @@ from sqlmodel import Session, SQLModel
 import app.models  # noqa: F401
 from app.models import (
     AppConfig,
+    BoxSet,
     DiscContribution,
     DiscJob,
     DiscTitle,
@@ -27,6 +28,7 @@ from app.models import (
     UiPreference,
 )
 from app.models.fingerprint import FingerprintRetraction
+from app.models.push import PushDevice, PushVapidKeys
 from app.scripts import sqlite_to_postgres as mover
 
 BIG = 40 * 1024**3  # a 40 GB title: past 32-bit INTEGER
@@ -185,6 +187,17 @@ def _make_source(path, *, orphan=False):
         )
         session.add(
             ShowOrderingPreference(tmdb_id=1400, ordering="dvd", tvdb_suggestion_dismissed=True)
+        )
+        session.add(BoxSet(kind="show", name="Show", tmdb_id=1400, season_first=1, season_last=2))
+        session.add(PushVapidKeys(public_key="pub", private_key_pem="pem", created_at=when))
+        session.add(
+            PushDevice(
+                endpoint="https://push.invalid/1",
+                p256dh="k",
+                auth="a",
+                label="phone",
+                created_at=when,
+            )
         )
         session.commit()
     if orphan:
