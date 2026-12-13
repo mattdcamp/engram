@@ -12,10 +12,12 @@ event loop.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, fields, replace
 from pathlib import Path
 
 from app.core.episode_codes import parse_episode_code
+from app.core.media_compare import Comparison, MediaFacts, compare
 from app.core.media_formats import library_suffix
 from app.core.organizer import (
     _existing_media,
@@ -64,6 +66,8 @@ class Destination:
     # Another file already holds this place in the library.
     exists: bool = False
     problem: str | None = None
+    # When ``exists``: that copy beside this rip, with a verdict (``add_comparisons``).
+    comparison: Comparison | None = None
 
 
 def _relative(path: Path, root: Path) -> str:
@@ -169,3 +173,87 @@ def preview_destinations(
             continue
         found.append(_one(info, track, sources.get(decision.title_id), decision, roots))
     return found
+
+
+def stored_rip_facts(
+    size_bytes: int | None, duration_seconds: float | None, resolution: str | None
+) -> MediaFacts:
+    """What the job already recorded about a rip (the scan's size, length and label)."""
+    known = resolution if resolution in {"4K", "1080p", "720p", "576p", "480p"} else None
+    return MediaFacts(
+        size_bytes=size_bytes or None,
+        duration_seconds=float(duration_seconds) if duration_seconds else None,
+        resolution=known,
+    )
+
+
+def _fill(read: MediaFacts, stored: MediaFacts) -> MediaFacts:
+    """The file's own facts, with the stored ones where it said nothing."""
+    gaps = {
+        f.name: getattr(stored, f.name)
+        for f in fields(MediaFacts)
+        if getattr(read, f.name) is None and getattr(stored, f.name) is not None
+    }
+    return replace(read, **gaps) if gaps else read
+
+
+#: Reads the given files: facts for those on disk, and those left for the next request.
+Probe = Callable[[Sequence[Path]], tuple[dict[Path, MediaFacts], set[Path]]]
+
+
+def add_comparisons(
+    found: list[Destination],
+    sources: dict[int, str | None],
+    stored: dict[int, MediaFacts],
+    probe: Probe,
+) -> list[Destination]:
+    """Describe the library copy beside each rip that would land on one.
+
+    The library copy is read from disk; the rip from its staged file, with the
+    job's stored facts filling any gap (or standing alone when the staged file
+    is gone), so both sides are measured the same way. Never raises: a file
+    that cannot be read keeps what is known (size and time) and the verdict
+    works with that.
+    """
+    pairs: dict[int, tuple[Path | None, Path | None]] = {}
+    for dest in found:
+        if not dest.exists or dest.is_folder or not dest.path:
+            continue
+        try:
+            library = _existing_media(Path(dest.path))
+        except OSError:
+            library = None
+        source = sources.get(dest.title_id)
+        pairs[dest.title_id] = (library, Path(source) if source else None)
+    if not pairs:
+        return found
+
+    # Library copy then rip, track by track, so a capped request finishes whole pairs first.
+    order = [p for pair in pairs.values() for p in pair if p is not None]
+    try:
+        facts, pending = probe(order)
+    except Exception:  # noqa: BLE001 — the preview never fails over a comparison
+        facts, pending = {}, set(order)
+
+    out = []
+    for dest in found:
+        pair = pairs.get(dest.title_id)
+        if pair is None:
+            out.append(dest)
+            continue
+        library_path, rip_path = pair
+        library = facts.get(library_path) if library_path else None
+        rip = facts.get(rip_path) if rip_path else None
+        rip_stored = stored.get(dest.title_id, MediaFacts())
+        complete = not ({library_path, rip_path} & pending)
+        out.append(
+            replace(
+                dest,
+                comparison=compare(
+                    _fill(rip, rip_stored) if rip else rip_stored,
+                    library or MediaFacts(),
+                    complete=complete,
+                ),
+            )
+        )
+    return out

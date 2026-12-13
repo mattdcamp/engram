@@ -1764,7 +1764,13 @@ export const submitReviewBatchApiJobsJobIdReviewBatchPostMutation = (options?: P
  * Where the given review decisions would file each track. Moves nothing.
  *
  * The paths come from the organizer's own naming, so they are the ones filing
- * would use; ``exists`` says a file is already in that place.
+ * would use; ``exists`` says a file is already in that place, and
+ * ``comparison`` then sets that copy beside the rip (size, length, codec,
+ * resolution, HDR, audio, subtitles, modified time) with a verdict. Files
+ * are read with ffprobe, a few per request with a short timeout each and
+ * cached by path, size and time; ``comparison.complete`` is false for one
+ * left for the next request. A file that can't be read still gives its size
+ * and time.
  */
 export const previewReviewDestinationsApiJobsJobIdReviewDestinationsPostMutation = (options?: Partial<Options<PreviewReviewDestinationsApiJobsJobIdReviewDestinationsPostData>>): UseMutationOptions<PreviewReviewDestinationsApiJobsJobIdReviewDestinationsPostResponse, PreviewReviewDestinationsApiJobsJobIdReviewDestinationsPostError, Options<PreviewReviewDestinationsApiJobsJobIdReviewDestinationsPostData>> => {
     const mutationOptions: UseMutationOptions<PreviewReviewDestinationsApiJobsJobIdReviewDestinationsPostResponse, PreviewReviewDestinationsApiJobsJobIdReviewDestinationsPostError, Options<PreviewReviewDestinationsApiJobsJobIdReviewDestinationsPostData>> = {

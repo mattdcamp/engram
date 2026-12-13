@@ -37,6 +37,8 @@ export type {
     ReviewPlanResponse as ReviewPlan,
     ReviewSourceResponse as ReviewSource,
     DestinationResponse as Destination,
+    ComparisonResponse as Comparison,
+    MediaFactsResponse as MediaFacts,
     ReviewTrackResponse as ReviewTrack,
     RosterEpisode,
     TitleResponse as Title,
