@@ -6,8 +6,9 @@ either server: it writes files beside the media, in the library folders Engram a
 the media servers pick them up as **local** art and metadata on their next library scan. Jellyfin
 and Plex can keep the library mounted read-only.
 
-In the interface: **Art** in the top navigation (`/art`: a grid of every movie and show, with
-search and filters; `/art/collections`: the collections), an item's page (`/art/movie/<folder>`),
+In the interface: the **Library** section (nav "Library"), tabs Gaps, **Art** (`/library/art`: a grid of every
+movie and show, with search and filters) and **Collections** (`/library/collections`), an item's page
+(`/library/art/movie/<folder>`; the first `/art...` addresses redirect there),
 and **Choose art** on the History page of a disc that was added to the library. Settings, Metadata,
 "Artwork and collections" holds the fanart.tv key and the two add-time options.
 

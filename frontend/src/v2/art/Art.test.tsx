@@ -125,13 +125,13 @@ async function renderAt(path: string) {
 describe('Art grid', () => {
     it('lists the library with which art each title has, and filters', async () => {
         stubServer();
-        await renderAt('/art');
+        await renderAt('/library/art');
         const list = await screen.findByRole('list', { name: 'Library titles' });
         const tiles = within(list).getAllByRole('listitem');
         expect(tiles).toHaveLength(3);
         expect(tiles[0]).toHaveTextContent('The Matrix (1999)');
         expect(within(tiles[0]).getByLabelText('Has poster')).toBeInTheDocument();
-        expect(within(tiles[0]).getByRole('link')).toHaveAttribute('href', `/art/movie/${encodeURIComponent(MATRIX)}`);
+        expect(within(tiles[0]).getByRole('link')).toHaveAttribute('href', `/library/art/movie/${encodeURIComponent(MATRIX)}`);
         expect(tiles[1]).toHaveTextContent('No poster');
 
         fireEvent.change(screen.getByLabelText('Show'), { target: { value: 'no-poster' } });
@@ -152,7 +152,7 @@ describe('Art grid', () => {
 describe('Art item', () => {
     it('shows each slot with candidates by source, and choosing one saves it', async () => {
         stubServer();
-        await renderAt(`/art/movie/${encodeURIComponent(MATRIX)}`);
+        await renderAt(`/library/art/movie/${encodeURIComponent(MATRIX)}`);
         const logo = await screen.findByRole('region', { name: 'Logo' });
         expect(within(logo).getByText('None yet')).toBeInTheDocument();
         expect(within(logo).getByRole('list', { name: 'Logo from TMDB' })).toBeInTheDocument();
@@ -178,7 +178,7 @@ describe('Art item', () => {
 
     it('offers the collection for writing', async () => {
         stubServer();
-        await renderAt(`/art/movie/${encodeURIComponent(MATRIX)}`);
+        await renderAt(`/library/art/movie/${encodeURIComponent(MATRIX)}`);
         const line = await screen.findByRole('region', { name: 'Collection' });
         expect(line).toHaveTextContent('The Matrix Collection');
         expect(within(line).getByRole('button', { name: 'Write to library' })).toBeEnabled();
@@ -188,17 +188,31 @@ describe('Art item', () => {
 describe('Collections', () => {
     it('lists parts in and missing, and writes a collection to the library', async () => {
         stubServer();
-        await renderAt('/art/collections');
+        await renderAt('/library/collections');
         const list = await screen.findByRole('list', { name: 'The Matrix Collection parts' });
         const parts = within(list).getAllByRole('listitem');
         expect(parts[0]).toHaveTextContent('The Matrix (1999)');
         expect(parts[0]).toHaveTextContent('In library');
-        expect(within(parts[0]).getByRole('link')).toHaveAttribute('href', `/art/movie/${encodeURIComponent(MATRIX)}`);
+        expect(within(parts[0]).getByRole('link')).toHaveAttribute('href', `/library/art/movie/${encodeURIComponent(MATRIX)}`);
         expect(parts[1]).toHaveTextContent('Not in library');
         expect(within(parts[1]).queryByRole('link')).toBeNull();
         expect(screen.getByText('1 movie without a TMDB id couldn’t be looked up.')).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole('button', { name: 'Write to library' }));
         await waitFor(() => expect(requests.some((r) => r.method === 'PUT' && r.path === '/api/art/collections/2344')).toBe(true));
+    });
+});
+
+describe('Art under Library', () => {
+    it('keeps the old /art addresses working as redirects', async () => {
+        stubServer();
+        const router = await renderAt('/art?filter=no-poster');
+        await screen.findByRole('list', { name: 'Library titles' });
+        expect(router.state.location.pathname).toBe('/library/art');
+        expect(router.state.location.search).toEqual({ filter: 'no-poster' });
+        expect(screen.getByRole('link', { name: 'Gaps' })).toHaveAttribute('href', '/library');
+        await router.navigate({ to: `/art/movie/${encodeURIComponent(MATRIX)}` as '/' });
+        await screen.findByRole('region', { name: 'Logo' });
+        expect(decodeURIComponent(router.state.location.pathname)).toBe(`/library/art/movie/${MATRIX}`);
     });
 });

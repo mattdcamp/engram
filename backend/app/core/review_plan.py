@@ -35,6 +35,8 @@ ReasonCode = Literal[
     "too_short",
     "user_skipped",
     "play_all",
+    # Settled: its content is already in the library (rip_only_missing)
+    "already_in_library",
     # Extras
     "extra_runtime",
     "not_feature",
@@ -126,6 +128,9 @@ REVIEW_NOTICE_CODES = frozenset(
         "discdb_disagreement",
     }
 )
+# library_presence.IN_LIBRARY_KEY: the evidence a track skipped before the rip
+# because the library already holds it carries (the rip_only_missing setting).
+IN_LIBRARY_KEY = "already_in_library"
 # Hand-imported files are the user's originals: Select never deletes them.
 IMPORT_DRIVE_ID = "import"
 
@@ -303,6 +308,19 @@ def _settled_reason(title: Any, details: dict, is_movie: bool) -> tuple[GroupKey
         if details.get("stopped"):
             return "not_ripped", Reason("stopped", "Stopped while it was ripping")
         if details.get("auto_skipped"):
+            found = details.get(IN_LIBRARY_KEY)
+            if isinstance(found, dict):
+                # Not an extra and not missing: its episode is in the library.
+                return "done", Reason(
+                    "already_in_library",
+                    details.get("reason") or "Already in the library",
+                    {
+                        "episode": found.get("episode"),
+                        "library_path": found.get("library_path"),
+                        "job_id": found.get("job_id"),
+                        "evidence": found.get("evidence"),
+                    },
+                )
             if isinstance(details.get("duplicate_of"), int):
                 of = details["duplicate_of"]
                 return "not_ripped", Reason(

@@ -433,3 +433,49 @@ async def test_fanart_key_stored_like_other_secrets(tmp_path):
     stored = await config_service.get_config()
     assert stored.fanart_api_key == "new-key" and stored.art_fetch_on_add is True
     assert stored.art_write_collection_on_add is False
+
+
+class TestCrossSite:
+    """CrossSiteGuardMiddleware covers the art routes: no per-route guard, like the
+    other v2 routes that change the library (History edits, notes)."""
+
+    @pytest.mark.parametrize(
+        "headers",
+        [
+            {"sec-fetch-site": "cross-site"},
+            {"sec-fetch-site": "same-site"},
+            {"origin": "https://evil.example"},  # an older browser: no Sec-Fetch-Site
+        ],
+    )
+    @pytest.mark.parametrize("method", ["PUT", "POST"])
+    async def test_upload_and_link_refused_cross_site(self, client, lib, headers, method):
+        base = _item_url("movie", MOVIE) + "/slots/poster"
+        upload = await client.request(
+            method,
+            base + "/upload",
+            content=jpeg_bytes(),
+            headers={"content-type": "image/jpeg", **headers},
+        )
+        assert upload.status_code == 403
+        # A plain HTML form can only send these content types.
+        form = await client.request(
+            method,
+            base,
+            content=b"url=https%3A%2F%2Fimage.tmdb.org%2Ft%2Fp%2Foriginal%2Fp.jpg",
+            headers={"content-type": "application/x-www-form-urlencoded", **headers},
+        )
+        assert form.status_code == 403
+        assert library_art.current_file(lib.movies / MOVIE, "poster") is None
+        assert lib.http == []
+
+    async def test_same_origin_allowed(self, client, lib):
+        resp = await client.put(
+            _item_url("movie", MOVIE) + "/slots/poster/upload",
+            content=jpeg_bytes(),
+            headers={
+                "content-type": "image/jpeg",
+                "sec-fetch-site": "same-origin",
+                "origin": "http://test",
+            },
+        )
+        assert resp.status_code == 200

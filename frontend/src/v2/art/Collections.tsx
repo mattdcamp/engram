@@ -12,7 +12,7 @@ import {
 import { errorText } from '../api/queries';
 import { plural } from '../format';
 import { BUTTON, FOCUS } from '../history/styles';
-import { ArtTabs } from './ArtTabs';
+import { LibraryTabs } from './LibraryTabs';
 
 const STATE_TEXT: Record<CollectionPart['state'], string> = {
     missing: 'Not in library',
@@ -60,7 +60,7 @@ function CollectionCard({ collection }: { collection: CollectionSummary }) {
                         <li key={part.tmdb_id} className="flex flex-wrap items-baseline justify-between gap-x-3 py-1">
                             {part.folder ? (
                                 <Link
-                                    to="/art/$kind/$folder"
+                                    to="/library/art/$kind/$folder"
                                     params={{ kind: 'movie', folder: part.folder }}
                                     className={`rounded break-words hover:underline ${FOCUS}`}
                                 >
@@ -108,13 +108,13 @@ export function Collections() {
     return (
         <div className="flex flex-col gap-4">
             <div>
-                <h1 className="text-xl font-semibold">Art</h1>
+                <h1 className="text-xl font-semibold">Library</h1>
                 <p className="mt-1 text-sm text-muted text-pretty">
                     Writing a collection puts a small .nfo beside each of its movies. Jellyfin groups them into a collection
                     when the library has Automatically add to collection on. Plex doesn’t read it.
                 </p>
             </div>
-            <ArtTabs />
+            <LibraryTabs />
             {data.unidentified > 0 && (
                 <p className="text-sm text-muted">{plural(data.unidentified, 'movie')} without a TMDB id couldn’t be looked up.</p>
             )}

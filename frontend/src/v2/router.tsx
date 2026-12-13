@@ -6,11 +6,13 @@ import {
     createRouter,
     lazyRouteComponent,
     notFound,
+    redirect,
 } from '@tanstack/react-router';
 import { artItemQuery, artLibraryQuery, collectionsQuery, type ArtKind } from './api/art';
 import { parseArtSearch } from './art/search';
 import { historyDetailQuery, historyListQuery, parseHistoryFilters } from './api/history';
 import { importDefaultsQuery } from './api/importing';
+import { libraryGapsQuery } from './api/library';
 import { preferencesQuery } from './api/preferences';
 import { jobsQuery, reviewPlanQuery } from './api/queries';
 import { configQuery } from './api/settings';
@@ -115,11 +117,21 @@ const historyDetailRoute = createRoute({
     component: lazyRouteComponent(() => import('./history/HistoryDetail'), 'HistoryDetail'),
 });
 
-// Art and collections for the library. Another branch adds `/library` (gaps);
-// the two should become one Library section once both are in.
+// Library gaps: the server walks the library (a network share), which can be
+// slow the first time, so the page opens at once and shows that it is checking.
+const libraryRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/library',
+    loader: ({ context }) => {
+        void context.queryClient.prefetchQuery(libraryGapsQuery());
+    },
+    component: lazyRouteComponent(() => import('./routes/Library'), 'Library'),
+});
+
+// Art and collections, under the Library section beside the gaps page.
 const artRoute = createRoute({
     getParentRoute: () => rootRoute,
-    path: '/art',
+    path: '/library/art',
     validateSearch: parseArtSearch,
     loader: ({ context }) => context.queryClient.ensureQueryData({ ...artLibraryQuery(), revalidateIfStale: true }),
     component: lazyRouteComponent(() => import('./art/ArtLibrary'), 'ArtLibrary'),
@@ -127,30 +139,62 @@ const artRoute = createRoute({
 
 const artCollectionsRoute = createRoute({
     getParentRoute: () => rootRoute,
-    path: '/art/collections',
+    path: '/library/collections',
     loader: ({ context }) => context.queryClient.ensureQueryData({ ...collectionsQuery(), revalidateIfStale: true }),
     component: lazyRouteComponent(() => import('./art/Collections'), 'Collections'),
 });
 
+const artItemParams = {
+    parse: ({ kind, folder }: { kind: string; folder: string }) => {
+        if (kind !== 'movie' && kind !== 'show') throw notFound();
+        return { kind: kind as ArtKind, folder };
+    },
+    stringify: ({ kind, folder }: { kind: ArtKind; folder: string }) => ({ kind, folder }),
+};
+
 const artItemRoute = createRoute({
     getParentRoute: () => rootRoute,
-    path: '/art/$kind/$folder',
-    params: {
-        parse: ({ kind, folder }) => {
-            if (kind !== 'movie' && kind !== 'show') throw notFound();
-            return { kind: kind as ArtKind, folder };
-        },
-        stringify: ({ kind, folder }) => ({ kind, folder }),
-    },
+    path: '/library/art/$kind/$folder',
+    params: artItemParams,
     loader: ({ context, params }) =>
         context.queryClient.ensureQueryData({ ...artItemQuery(params.kind, params.folder), revalidateIfStale: true }),
     component: lazyRouteComponent(() => import('./art/ArtItem'), 'ArtItem'),
+});
+
+// Art's first addresses, kept as redirects.
+const oldArtRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/art',
+    validateSearch: parseArtSearch,
+    beforeLoad: ({ search }) => {
+        throw redirect({ to: '/library/art', search, replace: true });
+    },
+});
+
+const oldArtCollectionsRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/art/collections',
+    beforeLoad: () => {
+        throw redirect({ to: '/library/collections', replace: true });
+    },
+});
+
+const oldArtItemRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/art/$kind/$folder',
+    params: artItemParams,
+    beforeLoad: ({ params }) => {
+        throw redirect({ to: '/library/art/$kind/$folder', params, replace: true });
+    },
 });
 
 export const routeTree = rootRoute.addChildren([
     artRoute,
     artCollectionsRoute,
     artItemRoute,
+    oldArtRoute,
+    oldArtCollectionsRoute,
+    oldArtItemRoute,
     homeRoute,
     queueRoute,
     reviewRoute,
@@ -158,6 +202,7 @@ export const routeTree = rootRoute.addChildren([
     importRoute,
     historyRoute,
     historyDetailRoute,
+    libraryRoute,
 ]);
 
 /** `history` is for tests; the app uses the browser's. */

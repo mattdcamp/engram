@@ -3,10 +3,10 @@ import { Link, getRouteApi } from '@tanstack/react-router';
 import { useId } from 'react';
 import { artLibraryQuery, type ArtItemSummary } from '../api/art';
 import { FIELD, FOCUS } from '../history/styles';
-import { ArtTabs } from './ArtTabs';
+import { LibraryTabs } from './LibraryTabs';
 import { matches, type ArtFilter, type ArtSearch } from './search';
 
-const route = getRouteApi('/art');
+const route = getRouteApi('/library/art');
 
 const ART_MARKS: { key: string; short: string; label: string }[] = [
     { key: 'poster', short: 'P', label: 'poster' },
@@ -24,7 +24,7 @@ function ArtTile({ item }: { item: ArtItemSummary }) {
     return (
         <li>
             <Link
-                to="/art/$kind/$folder"
+                to="/library/art/$kind/$folder"
                 params={{ kind: item.kind, folder: item.folder }}
                 className={`group flex flex-col gap-1.5 rounded-lg ${FOCUS}`}
             >
@@ -74,12 +74,12 @@ export function ArtLibrary() {
     return (
         <div className="flex flex-col gap-4">
             <div>
-                <h1 className="text-xl font-semibold">Art</h1>
+                <h1 className="text-xl font-semibold">Library</h1>
                 <p className="mt-1 text-sm text-muted text-pretty">
                     Posters, backdrops, logos and more, saved beside the media for Jellyfin and Plex to pick up on their next scan.
                 </p>
             </div>
-            <ArtTabs />
+            <LibraryTabs />
             {!data.sources.includes('tmdb') && (
                 <p role="note" className="rounded-md bg-warn/10 px-3 py-2 text-sm text-warn">
                     No TMDB token in Settings, so only pasted links and uploads can be used.

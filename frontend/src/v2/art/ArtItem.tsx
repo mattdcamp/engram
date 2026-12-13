@@ -22,7 +22,7 @@ import {
 import { errorText } from '../api/queries';
 import { BUTTON, FIELD, FOCUS } from '../history/styles';
 
-const route = getRouteApi('/art/$kind/$folder');
+const route = getRouteApi('/library/art/$kind/$folder');
 
 /** How each kind of art is shaped, for its frames. */
 const SHAPE: Record<ArtSlot, { frame: string; grid: string; fit: string }> = {
@@ -278,8 +278,8 @@ export function ArtItem() {
 
     return (
         <div className="flex flex-col gap-3">
-            <Link to="/art" className={`self-start rounded-md text-sm text-muted hover:text-ink ${FOCUS}`}>
-                ← Art
+            <Link to="/library/art" className={`self-start rounded-md text-sm text-muted hover:text-ink ${FOCUS}`}>
+                ← Library art
             </Link>
             <div>
                 <h1 className="text-xl font-semibold text-balance break-words">

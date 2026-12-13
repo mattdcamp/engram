@@ -65,6 +65,7 @@ class ConfigUpdate(BaseModel):
     movie_dialogue_check: bool | None = None
     skip_duplicate_titles: bool | None = None
     skip_alternate_versions: bool | None = None
+    rip_only_missing: bool | None = None
     stop_track_enabled: bool | None = None
     hold_before_rip: bool | None = None
     naming_season_format: str | None = None
@@ -128,6 +129,11 @@ class ConfigUpdate(BaseModel):
     discord_notify_ripped: bool | None = None
     discord_mention_review: str | None = None
     dashboard_base_url: str | None = None
+    # Jellyfin handoff
+    jellyfin_url: str | None = None
+    jellyfin_api_key: str | None = None
+    jellyfin_public_url: str | None = None
+    jellyfin_scan_after_add: bool | None = None
 
 
 async def validate_config_update(update_data: dict, *, probe_paths: bool = True) -> dict:
@@ -239,6 +245,35 @@ async def validate_config_update(update_data: dict, *, probe_paths: bool = True)
             raise HTTPException(
                 status_code=422,
                 detail="dashboard_base_url must be an http/https URL with no embedded credentials",
+            )
+
+    # Jellyfin. The server address is called with the API key, so it gets the
+    # local-server URL rule (a LAN or in-cluster host is the expected value, but
+    # no credentials, query or metadata host). The link address is only ever put
+    # in a link, so it gets the dashboard rule. Blank turns either off/back to
+    # the default and stays allowed. A trailing slash is dropped so paths join.
+    if update_data.get("jellyfin_url"):
+        from app.core.security import is_safe_local_ai_url
+
+        update_data["jellyfin_url"] = str(update_data["jellyfin_url"]).strip().rstrip("/")
+        if not is_safe_local_ai_url(update_data["jellyfin_url"]):
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    "jellyfin_url must be a plain http(s) address with no credentials "
+                    "or query string, such as 'http://jellyfin:8096'"
+                ),
+            )
+    if update_data.get("jellyfin_public_url"):
+        from app.core.security import is_safe_dashboard_url
+
+        update_data["jellyfin_public_url"] = (
+            str(update_data["jellyfin_public_url"]).strip().rstrip("/")
+        )
+        if not is_safe_dashboard_url(update_data["jellyfin_public_url"]):
+            raise HTTPException(
+                status_code=422,
+                detail="jellyfin_public_url must be an http/https URL with no embedded credentials",
             )
 
     # Validate naming format strings before persisting

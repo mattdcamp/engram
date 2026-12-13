@@ -179,3 +179,85 @@ def test_v2_addresses_move_to_the_same_page_at_the_root():
     assert moved_from_v2("review/12") is None
     assert moved_from_v2("v2x") is None
     assert moved_from_v2("v1/review/12") is None
+
+
+@pytest.fixture()
+def built_frontend(tmp_path):
+    """A build laid out like backend/app/static: the two pages, the web app
+    manifest and icons, a hashed asset."""
+    (tmp_path / "index.html").write_text("main")
+    (tmp_path / "v1").mkdir()
+    (tmp_path / "v1" / "index.html").write_text("old")
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "assets" / "index-AbC123.js").write_text("console.log('engram');")
+    (tmp_path / "manifest.webmanifest").write_text('{"name": "Engram"}')
+    web = tmp_path / "brand" / "web"
+    web.mkdir(parents=True)
+    for name in ("icon-192.png", "maskable-512.png", "apple-touch-icon.png"):
+        (web / name).write_bytes(b"\x89PNG\r\n\x1a\n")
+    return tmp_path
+
+
+async def _get(static_dir, *paths):
+    from app.main import mount_frontend
+
+    app = FastAPI()
+    mount_frontend(app, static_dir)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        return [await client.get(path) for path in paths]
+
+
+async def test_web_app_manifest_is_served_as_a_manifest(built_frontend):
+    """The installable app's manifest is a root file, not an SPA route: as
+    application/manifest+json, revalidated on each fetch so a changed name or
+    icon reaches installed apps."""
+    mimetypes.add_type("application/manifest+json", ".webmanifest")
+    (manifest,) = await _get(built_frontend, "/manifest.webmanifest")
+
+    assert manifest.status_code == 200
+    assert manifest.headers["content-type"].startswith("application/manifest+json")
+    assert manifest.headers["cache-control"] == "no-cache"
+    assert manifest.json() == {"name": "Engram"}
+
+
+async def test_web_app_icons_are_served_as_images(built_frontend):
+    icon, maskable, touch = await _get(
+        built_frontend,
+        "/brand/web/icon-192.png",
+        "/brand/web/maskable-512.png",
+        "/brand/web/apple-touch-icon.png",
+    )
+    for response in (icon, maskable, touch):
+        assert response.status_code == 200
+        assert response.headers["content-type"] == "image/png"
+
+
+async def test_spa_fallback_still_serves_both_pages(built_frontend):
+    """Root files don't swallow routes: screens get the main page, /v1 the old
+    one, an unknown root file the main page (not a 500), /v2 moves to /."""
+    review, history, old, unknown, moved, asset = await _get(
+        built_frontend,
+        "/review/12",
+        "/history",
+        "/v1/review/12",
+        "/sw.js",
+        "/v2/history",
+        "/assets/index-AbC123.js",
+    )
+    assert review.text == "main"
+    assert review.headers["cache-control"] == "no-cache"
+    assert history.text == "main"
+    assert old.text == "old"
+    assert unknown.status_code == 200
+    assert unknown.text == "main"
+    assert moved.status_code == 307
+    assert moved.headers["location"] == "/history"
+    assert "immutable" in asset.headers["cache-control"]
+
+
+def test_root_static_files_lists_only_root_files(built_frontend):
+    from app.main import root_static_files
+
+    files = root_static_files(built_frontend)
+    assert set(files) == {"manifest.webmanifest"}
+    assert files["manifest.webmanifest"] == built_frontend / "manifest.webmanifest"

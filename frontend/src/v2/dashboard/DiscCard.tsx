@@ -11,7 +11,18 @@ import { JobStatus } from '../ui/JobStatus';
 import { Poster } from '../ui/Poster';
 import { RipGraph } from '../ui/RipGraph';
 import { ConfirmDialog } from './ConfirmDialog';
-import { bytes, isPhysical, nothingRippedYet, phaseOf, promptKind, promptLabel, rerippable, shortDate, type Phase } from './discPhase';
+import {
+    bytes,
+    isPhysical,
+    NOTHING_MISSING_MESSAGE,
+    nothingRippedYet,
+    phaseOf,
+    promptKind,
+    promptLabel,
+    rerippable,
+    shortDate,
+    type Phase,
+} from './discPhase';
 import { TrackList } from './TrackList';
 import { useDiscActions, type Outcome } from './useDiscActions';
 
@@ -171,6 +182,7 @@ export function DiscCard({ job, summary }: { job: Job; summary?: DiscSummary }) 
                         </Link>
                     </Note>
                 )}
+                {phase === 'finished' && job.review_reason === NOTHING_MISSING_MESSAGE && <Note tone="info">{NOTHING_MISSING_MESSAGE}</Note>}
                 {phase === 'held' && <Note tone="info">Nothing ripped yet. Leave the disc in the drive, skip the tracks you don't want, then start the rip.</Note>}
                 {phase === 'review' && job.review_reason && <p className="text-sm break-words text-muted">{job.review_reason}</p>}
                 {phase === 'review' && titles && titles.length > 0 && isPhysical(job) && (

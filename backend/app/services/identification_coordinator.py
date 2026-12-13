@@ -76,6 +76,10 @@ NO_TITLE_REVIEW_REASON = "Could not determine title. Please enter the title to c
 # the card, so keep the two in step. job_manager imports it, like the one above.
 RIP_HOLD_REASON = "Holding before the rip. Skip the tracks you don't want, then start the rip."
 
+# classification_source values that mean the user asserted the identity: "manual"
+# from an armed drive, "manual_correction" from re-identify.
+_MANUAL_CLASSIFICATION_SOURCES = frozenset({"manual", "manual_correction"})
+
 # Permissive title-selection floor for identity-unknown discs (walk-away B2):
 # anything >= 15 minutes could plausibly be an episode or a feature.
 PERMISSIVE_MIN_DURATION_SECONDS = 900
@@ -392,6 +396,35 @@ def _resolve_year(content_type, tmdb_id: int | None, signal=None) -> int | None:
     if content_type == ContentType.MOVIE:
         return _resolve_movie_year(tmdb_id, signal)
     return _resolve_show_year(tmdb_id, signal)
+
+
+def _same_name(name: str, *known: str | None) -> bool:
+    """True when ``name`` matches any of ``known``, ignoring case and outer spaces."""
+    wanted = name.strip().casefold()
+    return any(k is not None and k.strip().casefold() == wanted for k in known)
+
+
+def _clear_tmdb_identity(job: DiscJob) -> None:
+    """Drop a job's TMDB identity and every decision made for that show.
+
+    Covers the id, name, year, same-name candidates (the twin quick-picks go
+    too), the episode numbering decision and the match language. The subtitle
+    download decides numbering and language again for whatever identity
+    replaces it; left in place, a failed re-resolve would keep the old show's.
+    """
+    from app.core.episode_namespace import NAMESPACE_TMDB
+
+    job.tmdb_id = None
+    job.tmdb_name = None
+    job.tmdb_year = None
+    job.candidates_json = None
+    job.episode_namespace = NAMESPACE_TMDB
+    job.episode_crosswalk_json = None
+    job.tvdb_divergence_json = None
+    job.episode_namespace_note = None
+    job.content_language = None
+    job.match_language = None
+    job.match_language_note = None
 
 
 def _resolve_tmdb_display_name(tmdb_id: int, content_type: ContentType) -> str | None:
@@ -739,6 +772,82 @@ class IdentificationCoordinator:
             + "; ".join(
                 f"title {dt.title_index} ({source[dt.title_index]}) is a version of "
                 f"title {alternates[dt.title_index]} ({source[alternates[dt.title_index]]})"
+                for dt in skipped
+            )
+        )
+
+    async def _skip_already_in_library_before_rip(
+        self, session, job_id: int, *, trust_identity: bool
+    ) -> None:
+        """Mark tracks whose content is already in the library SKIPPED before the rip.
+
+        Opt-in: runs only with the ``rip_only_missing`` setting on. The rule and
+        its evidence live in :mod:`app.services.library_presence`; it skips only
+        when Engram knows (the same track was added before and its file is still
+        there, or TheDiscDB names an episode the library holds at this quality
+        or better). The rows land in the same state as the other pre-rip skips,
+        so the card says why and the un-skip works while the disc is in.
+
+        Runs again when the identity is corrected before the rip: the skips this
+        rule made under the old identity are put back first, so a wrong show's
+        library never decides what this disc rips. ``trust_identity`` False keeps
+        TheDiscDB's evidence out (it names a place in the identified show's
+        folder); the same-disc evidence does not depend on the identity.
+        """
+        from app.services.config_service import get_config
+        from app.services.library_presence import find_already_in_library, is_in_library_skip
+
+        cfg = await get_config()
+        # getattr: a config stub written before the setting existed has no such
+        # field, and means "off" like the default.
+        if not getattr(cfg, "rip_only_missing", False):
+            return
+
+        job = await session.get(DiscJob, job_id)
+        if job is None:
+            return
+        db_titles = (
+            (await session.execute(select(DiscTitle).where(DiscTitle.job_id == job_id)))
+            .scalars()
+            .all()
+        )
+        restored = [t for t in db_titles if is_in_library_skip(t) and not t.output_filename]
+        for t in restored:
+            t.state = TitleState.PENDING
+            t.is_selected = True
+            t.match_details = None
+            session.add(t)
+        if restored:
+            await session.commit()
+
+        found = await find_already_in_library(
+            session,
+            job,
+            list(db_titles),
+            mappings=self._get_discdb_mappings(job_id),
+            cfg=cfg,
+            use_discdb=trust_identity,
+        )
+        again = {t.title_index for t in restored}
+        for t in restored:
+            if t.title_index not in found:
+                await ws_manager.broadcast_title_update(job_id, t.id, TitleState.PENDING.value)
+        if not found:
+            return
+        skipped = await self._mark_skipped_before_rip(
+            session,
+            job_id,
+            db_titles,
+            {index: hit.reason for index, hit in found.items()},
+            extra={index: hit.details() for index, hit in found.items()},
+        )
+        logger.info(
+            f"Job {job_id}: rip_only_missing skipped {len(skipped)} track(s) already in the "
+            f"library: "
+            + "; ".join(
+                f"title {dt.title_index}: {found[dt.title_index].reason} "
+                f"({found[dt.title_index].evidence}, {found[dt.title_index].library_path})"
+                + (" [again]" if dt.title_index in again else "")
                 for dt in skipped
             )
         )
@@ -1176,9 +1285,16 @@ class IdentificationCoordinator:
                 # A and B returned above: with no usable identity they rip
                 # permissively by design. Duplicates first, so the short-title
                 # filter sees them as already decided. Then a localized version
-                # of the film, so only the original is ripped.
+                # of the film, so only the original is ripped. Then what the
+                # library already holds (rip_only_missing), once the copies are
+                # settled, so a skipped copy is not weighed again.
                 await self._skip_duplicate_titles_before_rip(session, job_id, titles)
                 await self._skip_alternate_versions_before_rip(session, job_id, titles)
+                await self._skip_already_in_library_before_rip(
+                    session,
+                    job_id,
+                    trust_identity=not _collision and not analysis.identity_unconfirmed,
+                )
                 await self._skip_short_titles_before_rip(
                     job,
                     session,
@@ -1595,6 +1711,14 @@ class IdentificationCoordinator:
                     if job.tmdb_id and job.content_type in (ContentType.TV, ContentType.MOVIE)
                     else None
                 )
+                # A retry of a job the user corrected keeps saying so: the title is
+                # their answer, which neither the label classification below nor
+                # the "name the show as TMDB does" step may replace (#970).
+                manual_source = (
+                    job.classification_source
+                    if job.classification_source in _MANUAL_CLASSIFICATION_SOURCES
+                    else None
+                )
 
                 staging_dir = Path(job.staging_path)
                 if job.import_manifest_json:
@@ -1648,7 +1772,9 @@ class IdentificationCoordinator:
                 job.total_titles = len(titles)
                 job.updated_at = datetime.now(UTC)
                 job.classification_confidence = analysis.confidence
-                job.classification_source = analysis.classification_source or "staging_import"
+                job.classification_source = (
+                    manual_source or analysis.classification_source or "staging_import"
+                )
                 job.tmdb_degraded_reason = getattr(analysis, "tmdb_degraded_reason", None)
                 job.tmdb_id = analysis.tmdb_id
                 job.tmdb_name = analysis.tmdb_name
@@ -1779,8 +1905,14 @@ class IdentificationCoordinator:
                 # (ambiguous twins returned above), name it as TMDB does: matching already
                 # keys on tmdb_id, and every organize call site reads detected_title, so
                 # leaving the hint here filed "Psych Season 3" under TV/Psych Season 3/
-                # (#667). Mirrors re_identify.
-                if job.content_type == ContentType.TV and job.tmdb_id and job.tmdb_name:
+                # (#667). Mirrors re_identify. A user-corrected title is not a hint:
+                # it stays, even if a carried tmdb_name disagrees (#970).
+                if (
+                    manual_source is None
+                    and job.content_type == ContentType.TV
+                    and job.tmdb_id
+                    and job.tmdb_name
+                ):
                     if job.detected_title != job.tmdb_name:
                         logger.info(
                             f"Job {job_id}: naming show '{job.tmdb_name}' from TMDB "
@@ -1959,6 +2091,7 @@ class IdentificationCoordinator:
                 raise ValueError(f"Cannot set name on job in state: {job.state}")
 
             mid_rip = job.state == JobState.RIPPING
+            _prev_tmdb_id = job.tmdb_id
             restored: list[DiscTitle] = []
             if not mid_rip and ContentType(content_type_str) != ContentType.TV:
                 # Before the ripped check: an unripped Play All tag reads as ripped.
@@ -1967,6 +2100,25 @@ class IdentificationCoordinator:
             # at rip end, so resuming must route to matching/movie resolution,
             # never a second rip.
             has_ripped = not mid_rip and await _disc_already_ripped(session, job)
+
+            # A name that is neither the job's title nor its TMDB name is a
+            # different show: the old id and name belong to the identity the user
+            # just replaced. Left in place, the id blocked the re-resolution below
+            # (it only runs for a null id) and the stale name renamed the show on
+            # a retry (#970). The season prompt re-sends the show's own name,
+            # which keeps the resolved identity. A typed variant ("Doctor Who
+            # (2005)") counts as a new name and is resolved afresh.
+            if job.tmdb_id is not None and not _same_name(name, job.detected_title, job.tmdb_name):
+                logger.info(
+                    "Job %s: name '%s' replaces '%s', dropping TMDB identity %s ('%s') "
+                    "to re-resolve",
+                    sanitize_log_value(job_id),
+                    sanitize_log_value(name),
+                    sanitize_log_value(job.detected_title),
+                    sanitize_log_value(job.tmdb_id),
+                    sanitize_log_value(job.tmdb_name),
+                )
+                _clear_tmdb_identity(job)
 
             job.detected_title = name
             job.content_type = ContentType(content_type_str)
@@ -2023,6 +2175,16 @@ class IdentificationCoordinator:
             job.updated_at = datetime.now(UTC)
             await session.commit()
             await _broadcast_restored_titles(job_id, restored)
+            if resume_action in ("start_rip", "start_backup"):
+                # Pre-rip: what the library holds is weighed again for the
+                # corrected identity. TheDiscDB's episodes are trusted only
+                # when the show did not change: its mappings came with the
+                # identity the disc was first given.
+                await self._skip_already_in_library_before_rip(
+                    session,
+                    job_id,
+                    trust_identity=job.tmdb_id is not None and job.tmdb_id == _prev_tmdb_id,
+                )
 
             await ws_manager.broadcast_job_update(
                 job_id,
@@ -2142,6 +2304,18 @@ class IdentificationCoordinator:
             _signal = None
             if tmdb_id is not None:
                 job.tmdb_id = tmdb_id
+                # tmdb_name must name the id it sits beside. Setting only the id
+                # left the rejected auto-pick's name on the job, and a retry from
+                # staging then renamed the show back to it (#970). The title the
+                # user typed stays in detected_title; tmdb_name is TMDB's own
+                # name for the id, or nothing, never the stale one.
+                _name = await asyncio.to_thread(
+                    _resolve_tmdb_display_name, tmdb_id, job.content_type
+                )
+                if _name:
+                    job.tmdb_name = _name
+                elif tmdb_id != _old_tmdb_id:
+                    job.tmdb_name = None
             else:
                 # Try TMDB search with the corrected title
                 try:
@@ -2283,6 +2457,16 @@ class IdentificationCoordinator:
             job.updated_at = datetime.now(UTC)
             await session.commit()
             await _broadcast_restored_titles(job_id, restored)
+            if resume_action in ("start_rip", "start_backup"):
+                # Pre-rip: what the library holds is weighed again for the
+                # corrected identity. TheDiscDB's episodes are trusted only
+                # when the show did not change: its mappings came with the
+                # identity the disc was first given.
+                await self._skip_already_in_library_before_rip(
+                    session,
+                    job_id,
+                    trust_identity=job.tmdb_id is not None and job.tmdb_id == _prev_tmdb_id,
+                )
 
             # Restart subtitle download with the corrected title. The original
             # subtitle attempt likely failed against the unresolvable label,

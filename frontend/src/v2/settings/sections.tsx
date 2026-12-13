@@ -2,7 +2,7 @@
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { configKey, configQuery, localModelsQuery, removeTvdbKey, type Config } from '../api/settings';
-import { AiCheck, DiscordCheck, FanartCheck, GpuPanel, OpenSubtitlesCheck, PathCheck, TmdbCheck, ToolPathCheck, ToolsStatus } from './checks';
+import { AiCheck, DiscordCheck, FanartCheck, GpuPanel, JellyfinCheck, OpenSubtitlesCheck, PathCheck, TmdbCheck, ToolPathCheck, ToolsStatus } from './checks';
 import { Group, NumberSetting, SecretSetting, SelectSetting, TextSetting, ToggleSetting } from './fields';
 import { NAMING_PRESETS, presetOf, previewFormat } from './naming';
 
@@ -28,6 +28,11 @@ export function RippingSection() {
                     field="skip_alternate_versions"
                     label="Rip only the original version of a film"
                     help="Some discs hold the film once per language, alike but for the scenes with on-screen text. When three or more such versions show which one the others came from, the others are skipped. A skipped version can be un-skipped."
+                />
+                <ToggleSetting
+                    field="rip_only_missing"
+                    label="Rip only what's missing"
+                    help="Skip a track when Engram knows it is already in the library: the same track from this disc was added before and its file is still there, or TheDiscDB names an episode the library holds at the same quality or better. A skipped track can be ripped anyway before the rip starts."
                 />
                 <ToggleSetting
                     field="disc_episode_entry"
@@ -494,6 +499,44 @@ export function ToolsSection() {
                 setText="Key saved"
                 help="In MakeMKV under Help → Register. Without one, MakeMKV uses its beta key, which needs updating now and then."
             />
+        </Group>
+    );
+}
+
+export function JellyfinSection() {
+    const config = useConfig();
+    return (
+        <Group title="Jellyfin" help="Optional. Tells Jellyfin when something is added and links each finished disc to it.">
+            <TextSetting
+                field="jellyfin_url"
+                label="Server address"
+                help="The address Engram calls. In Kubernetes, the service address."
+                placeholder="http://jellyfin:8096"
+                type="url"
+            />
+            <SecretSetting
+                field="jellyfin_api_key"
+                label="API key"
+                setText="Key saved"
+                help="Create one in Jellyfin under Dashboard → API Keys. Sent only to the saved server address."
+                check={(typed) => <JellyfinCheck typed={typed} />}
+            />
+            <TextSetting
+                field="jellyfin_public_url"
+                label="Address for links"
+                help="What your browser opens for Play in Jellyfin. Blank uses the server address."
+                placeholder={config.jellyfin_url || 'https://jellyfin.example.com'}
+                type="url"
+            />
+            {config.jellyfin_configured ? (
+                <ToggleSetting
+                    field="jellyfin_scan_after_add"
+                    label="Scan Jellyfin after adding to the library"
+                    help="Jellyfin scans its libraries shortly after a disc is added, instead of at its next scheduled scan. Adds close together make one scan. If Jellyfin is down, the add still goes ahead."
+                />
+            ) : (
+                <p className="px-3 py-2.5 text-sm text-muted">Scanning after an add needs a server address and an API key.</p>
+            )}
         </Group>
     );
 }
