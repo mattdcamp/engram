@@ -25,6 +25,10 @@ redirect to the same page at the root.
 
 `GET /api/library/gaps` (`backend/app/api/library_routes.py`, rules in `backend/app/services/library_gaps.py`) walks the TV library and compares each show folder carrying a `{tmdb-N}` (or `[tmdbid-N]`) id with TMDB's aired episodes; other folders are listed as "Not checked". Seasons with nothing in the library yet are "not started" and folded away on the page. The disc named under a missing episode comes from past rips (any outcome) that matched a track to it; with none, nothing is said. The server keeps the walk for five minutes; "Check the library again" (`library.refresh`) walks it now.
 
+## Alerts on a phone
+
+Settings, **Alerts** (`settings/Alerts.tsx`, below the sections beside "Install as an app"): Web Push, off by default (`push_enabled`). "Turn on alerts on this device" asks for notification permission, calls `POST /api/push/start` (the server makes its VAPID key pair the first time and switches alerts on), registers `public/sw.js`, subscribes with the server's public key and saves the subscription (`POST /api/push/devices`). The service worker is registered only then, and unregistered when this browser's device is removed (`ui/push.ts`); it handles `push` and `notificationclick` only, with no `fetch` handler and no cache. The device list (`GET /api/push/devices`) carries `endpoint_tag`, the first 16 hex digits of the endpoint's SHA-256, so the browser finds its own row without the server returning endpoints. States: no Push API, notifications blocked, iPhone/iPad outside the Home Screen app (`isIos`/`isStandalone` from `ui/install.ts`), alerts off for every device. Per-event switches: `push_notify_review`, `push_notify_completed`, `push_notify_failed` (`AlertSwitches` in `settings/sections.tsx`). The server side is `backend/app/core/web_push.py` (allowed push hosts, alert text, the request) and `backend/app/services/push_service.py` (keys, devices, sending from the same event stream as Discord). See `docs/alerts.md`.
+
 ## The stack, and why
 
 - **TanStack Query** is the server-data cache every screen shares. Going back to a
