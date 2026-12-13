@@ -19,6 +19,7 @@ AUTH_COLUMNS = {
     "auth_client_id",
     "auth_client_secret",
     "auth_allowed_groups",
+    "auth_admin_groups",
     "auth_groups_claim",
     "auth_scopes",
     "auth_session_hours",

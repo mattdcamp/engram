@@ -22,7 +22,7 @@ import logging
 import os
 import secrets
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -36,7 +36,10 @@ SIGNED_OUT_PATH = "/signed-out"
 DEFAULT_GROUPS_CLAIM = "groups"
 DEFAULT_SCOPES = "openid profile email"
 DEFAULT_SESSION_HOURS = 168  # 7 days
-MAX_SESSION_HOURS = 24 * 366
+MAX_SESSION_HOURS = 24 * 30
+# Trusted networks skip sign-in, so none may be wider than this.
+MIN_IPV4_PREFIX = 8
+MIN_IPV6_PREFIX = 32
 
 # setting name -> (app_config column, environment variable)
 FIELDS: dict[str, tuple[str, str]] = {
@@ -45,6 +48,7 @@ FIELDS: dict[str, tuple[str, str]] = {
     "client_id": ("auth_client_id", "ENGRAM_AUTH_CLIENT_ID"),
     "client_secret": ("auth_client_secret", "ENGRAM_AUTH_CLIENT_SECRET"),
     "allowed_groups": ("auth_allowed_groups", "ENGRAM_AUTH_ALLOWED_GROUPS"),
+    "admin_groups": ("auth_admin_groups", "ENGRAM_AUTH_ADMIN_GROUPS"),
     "groups_claim": ("auth_groups_claim", "ENGRAM_AUTH_GROUPS_CLAIM"),
     "scopes": ("auth_scopes", "ENGRAM_AUTH_SCOPES"),
     "session_hours": ("auth_session_hours", "ENGRAM_AUTH_SESSION_HOURS"),
@@ -66,14 +70,36 @@ def split_list(value: str | None) -> tuple[str, ...]:
 
 
 def parse_networks(value: str | None) -> tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...]:
-    """CIDRs (or single addresses) from a list. Raises ValueError naming a bad one."""
+    """CIDRs (or single addresses) from a list. Raises ValueError naming a bad one.
+
+    A network wider than /8 (IPv4) or /32 (IPv6) is refused: everyone in a
+    trusted network skips sign-in, and ``0.0.0.0/0`` would be everyone at all.
+    """
     networks = []
     for item in split_list((value or "").replace(" ", ",")):
         try:
-            networks.append(ipaddress.ip_network(item, strict=False))
+            network = ipaddress.ip_network(item, strict=False)
         except ValueError as exc:
             raise ValueError(f"not a network: {item}") from exc
+        if _too_wide(network):
+            raise ValueError(
+                f"{network} is too wide. Everyone in a trusted network skips sign-in, so "
+                f"none may be wider than /{MIN_IPV4_PREFIX} (IPv4) or /{MIN_IPV6_PREFIX} (IPv6)"
+            )
+        networks.append(network)
     return tuple(networks)
+
+
+_IPV4_MAPPED = ipaddress.ip_network("::ffff:0:0/96")
+
+
+def _too_wide(network: ipaddress.IPv4Network | ipaddress.IPv6Network) -> bool:
+    if network.version == 4:
+        return network.prefixlen < MIN_IPV4_PREFIX
+    if network.subnet_of(_IPV4_MAPPED):
+        # ::ffff:a.b.c.d/n covers IPv4 addresses too (the bypass unwraps them).
+        return network.prefixlen - 96 < MIN_IPV4_PREFIX
+    return network.prefixlen < MIN_IPV6_PREFIX
 
 
 def parse_bool(value: str) -> bool:
@@ -116,6 +142,9 @@ class AuthConfig:
     client_id: str = ""
     client_secret: str = ""
     allowed_groups: tuple[str, ...] = ()
+    # Who may change these settings (or turn sign-in off) while it is on.
+    # Blank: the same people as allowed_groups.
+    admin_groups: tuple[str, ...] = ()
     groups_claim: str = DEFAULT_GROUPS_CLAIM
     scopes: str = DEFAULT_SCOPES
     session_hours: int = DEFAULT_SESSION_HOURS
@@ -155,6 +184,15 @@ class AuthConfig:
         if not self.allowed_groups:
             return True
         wanted = {g.casefold() for g in self.allowed_groups}
+        return any(str(g).casefold() in wanted for g in groups)
+
+    def is_admin(self, groups: list[str] | tuple[str, ...]) -> bool:
+        """Whether a signed-in user in ``groups`` may change the Sign-in settings."""
+        if not self.groups_allowed(groups):
+            return False
+        if not self.admin_groups:
+            return True
+        wanted = {g.casefold() for g in self.admin_groups}
         return any(str(g).casefold() in wanted for g in groups)
 
 
@@ -210,6 +248,7 @@ def resolve(row: Mapping[str, Any] | Any, environ: Mapping[str, str] | None = No
         client_id=(values["client_id"] or "").strip(),
         client_secret=values["client_secret"] or "",
         allowed_groups=split_list(values["allowed_groups"]),
+        admin_groups=split_list(values["admin_groups"]),
         groups_claim=(values["groups_claim"] or "").strip() or DEFAULT_GROUPS_CLAIM,
         scopes=" ".join((values["scopes"] or "").split()) or DEFAULT_SCOPES,
         session_hours=hours,
@@ -247,6 +286,16 @@ async def _row():
     return await get_config()
 
 
+def mark_enabled() -> None:
+    """Sign-in is on, in memory, before anything else is read.
+
+    Called straight after ``auth_enabled=True`` is written, so a ``reload`` that
+    then fails leaves the switch matching the database: on (fail closed).
+    """
+    _state.config = replace(_state.config, enabled=True)
+    _state.enabled = True
+
+
 async def reload() -> AuthConfig:
     """Read the settings again and make them the ones in force.
 
@@ -272,6 +321,14 @@ async def _row_with_secret():
         await write(auth_session_secret=secrets.token_urlsafe(48))
         row = await _row()
     return row
+
+
+def existing_session_secret() -> str:
+    """The session secret if there is one already, else "". Never makes one."""
+    config = current()
+    if config.session_secret:
+        return config.session_secret
+    return _env_value(os.environ, FIELDS["session_secret"][1]) or ""
 
 
 async def ensure_session_secret() -> str:

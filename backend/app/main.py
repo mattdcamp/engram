@@ -261,8 +261,15 @@ async def websocket_endpoint(websocket: WebSocket):
 
 @app.get("/health")
 async def health_check():
-    """Health check endpoint."""
-    return {"status": "healthy"}
+    """Health check endpoint.
+
+    ``sign_in`` says whether Engram's own sign-in is on, so the page's
+    reachability check asks ``/api/auth/me`` only then. A signed-out caller
+    learns nothing more from it than from the 401 every other route gives.
+    """
+    from app.auth import config as auth_config
+
+    return {"status": "healthy", "sign_in": auth_config.is_enabled()}
 
 
 def _under(full_path: str, prefix: str) -> bool:

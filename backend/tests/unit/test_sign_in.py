@@ -21,7 +21,7 @@ import httpx
 import httpx2
 import pytest
 from joserfc import jwt
-from joserfc.jwk import RSAKey
+from joserfc.jwk import OctKey, RSAKey
 from sqlmodel import select
 from starlette.applications import Starlette
 from starlette.requests import Request
@@ -29,7 +29,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from app.auth import config as auth_config
-from app.auth import provider, sessions
+from app.auth import provider, sessions, setup_code
 from app.auth.middleware import SignInMiddleware
 from app.auth.urls import safe_next
 from app.database import get_session
@@ -40,12 +40,21 @@ from tests.unit.conftest import _unit_session_factory
 
 ISSUER = "https://auth.test/application/o/engram/"
 CLIENT_ID = "engram-client"
-CLIENT_SECRET = "engram-secret"
+CLIENT_SECRET = "engram-secret-0123456789abcdef"
 BASE = "https://rips.test"
 REMOTE = ("203.0.113.5", 50123)
 LOOPBACK = ("127.0.0.1", 50124)
+# On https the session cookie has the __Host- prefix.
+COOKIE = "__Host-engram_session"
 
 _KEY = RSAKey.generate_key(2048, parameters={"kid": "k1", "use": "sig", "alg": "RS256"})
+# Same key id, different key: a forged signature.
+_OTHER_KEY = RSAKey.generate_key(2048, parameters={"kid": "k1", "use": "sig", "alg": "RS256"})
+
+
+def _b64(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
 
 ALICE = {
     "sub": "alice-sub",
@@ -66,7 +75,13 @@ class FakeProvider:
         self.nonce_override: str | None = None
         self.claims_in_id_token = True
         self.client_secret = CLIENT_SECRET
-        self.app = Starlette(
+        # How the ID token comes out wrong (None: right).
+        self.id_token_mode: str | None = None
+        # Discovery keys to change (a value of None drops the key).
+        self.metadata_changes: dict = {}
+        self.discovery_redirect: str | None = None
+        self.seen: list[str] = []  # every URL asked for, host included
+        inner = Starlette(
             routes=[
                 Route("/application/o/engram/.well-known/openid-configuration", self.discovery),
                 Route("/application/o/engram/jwks/", self.jwks),
@@ -75,25 +90,41 @@ class FakeProvider:
             ]
         )
 
-    async def discovery(self, request: Request) -> JSONResponse:
-        return JSONResponse(
-            {
-                "issuer": ISSUER,
-                "authorization_endpoint": "https://auth.test/application/o/authorize/",
-                "token_endpoint": "https://auth.test/application/o/token/",
-                "userinfo_endpoint": "https://auth.test/application/o/userinfo/",
-                "end_session_endpoint": "https://auth.test/application/o/engram/end-session/",
-                "jwks_uri": "https://auth.test/application/o/engram/jwks/",
-                "response_types_supported": ["code"],
-                "id_token_signing_alg_values_supported": ["RS256"],
-                "code_challenge_methods_supported": ["plain", "S256"],
-                "token_endpoint_auth_methods_supported": [
-                    "client_secret_post",
-                    "client_secret_basic",
-                ],
-                "scopes_supported": ["openid", "profile", "email"],
-            }
-        )
+        async def app(scope, receive, send):
+            if scope["type"] == "http":
+                host = dict(scope["headers"]).get(b"host", b"").decode()
+                self.seen.append(f"{host}{scope['path']}")
+            await inner(scope, receive, send)
+
+        self.app = app
+
+    async def discovery(self, request: Request):
+        if self.discovery_redirect:
+            from starlette.responses import RedirectResponse
+
+            return RedirectResponse(self.discovery_redirect, status_code=302)
+        document = {
+            "issuer": ISSUER,
+            "authorization_endpoint": "https://auth.test/application/o/authorize/",
+            "token_endpoint": "https://auth.test/application/o/token/",
+            "userinfo_endpoint": "https://auth.test/application/o/userinfo/",
+            "end_session_endpoint": "https://auth.test/application/o/engram/end-session/",
+            "jwks_uri": "https://auth.test/application/o/engram/jwks/",
+            "response_types_supported": ["code"],
+            "id_token_signing_alg_values_supported": ["RS256"],
+            "code_challenge_methods_supported": ["plain", "S256"],
+            "token_endpoint_auth_methods_supported": [
+                "client_secret_post",
+                "client_secret_basic",
+            ],
+            "scopes_supported": ["openid", "profile", "email"],
+        }
+        for key, value in self.metadata_changes.items():
+            if value is None:
+                document.pop(key, None)
+            else:
+                document[key] = value
+        return JSONResponse(document)
 
     async def jwks(self, request: Request) -> JSONResponse:
         return JSONResponse({"keys": [_KEY.as_dict(private=False)]})
@@ -142,17 +173,37 @@ class FakeProvider:
         }
         if self.claims_in_id_token:
             id_claims.update(grant["claims"])
-        id_token = jwt.encode({"alg": "RS256", "kid": "k1"}, id_claims, _KEY)
+        id_token = self._id_token(id_claims, now)
         access_token = secrets.token_urlsafe(16)
         self.access_tokens[access_token] = grant["claims"]
-        return JSONResponse(
-            {
-                "access_token": access_token,
-                "token_type": "Bearer",
-                "expires_in": 300,
-                "id_token": id_token,
-            }
-        )
+        answer = {"access_token": access_token, "token_type": "Bearer", "expires_in": 300}
+        if id_token is not None:
+            answer["id_token"] = id_token
+        return JSONResponse(answer)
+
+    def _id_token(self, claims: dict, now: int) -> str | None:
+        mode = self.id_token_mode
+        header = {"alg": "RS256", "kid": "k1"}
+        if mode == "missing":
+            return None
+        if mode == "wrong_iss":
+            claims["iss"] = "https://evil.test/application/o/engram/"
+        elif mode == "wrong_aud":
+            # (azp names this client, so only the audience is wrong)
+            claims.update(aud="another-client", azp=CLIENT_ID)
+        elif mode == "expired":
+            claims.update(iat=now - 7200, auth_time=now - 7200, exp=now - 3600)
+        elif mode == "bad_sig":
+            return jwt.encode(header, claims, _OTHER_KEY)
+        elif mode == "alg_none":
+            import json
+
+            head = _b64(json.dumps({"alg": "none", "typ": "JWT"}).encode())
+            return f"{head}.{_b64(json.dumps(claims).encode())}."
+        elif mode == "hs256":
+            # Signed with the client secret, as a confused verifier would accept.
+            return jwt.encode({"alg": "HS256"}, claims, OctKey.import_key(self.client_secret))
+        return jwt.encode(header, claims, _KEY)
 
     async def userinfo(self, request: Request) -> JSONResponse:
         token = request.headers.get("authorization", "").removeprefix("Bearer ")
@@ -162,20 +213,44 @@ class FakeProvider:
         return JSONResponse(claims)
 
 
+async def set_lan_access(on: bool) -> None:
+    from app.services import config_service
+
+    await config_service.get_config()
+    async with config_service.async_session() as db:
+        row = (await db.execute(select(AppConfig))).scalar_one()
+        row.allow_lan_access = on
+        db.add(row)
+        await db.commit()
+
+
+def a_code() -> str:
+    """The setup code, as the owner reads it from the log."""
+    return setup_code.issue()
+
+
+def enable_body(**extra) -> dict:
+    return {"setup_code": a_code(), "allow_everyone": True, **extra}
+
+
 @pytest.fixture
-def fake(monkeypatch):
+async def fake(monkeypatch):
     for _, env in auth_config.FIELDS.values():
         monkeypatch.delenv(env, raising=False)
     fp = FakeProvider()
     provider.set_transport_for_tests(httpx2.ASGITransport(app=fp.app))
     auth_config.reset_for_tests()
     sessions.clear_cache()
+    setup_code.reset_for_tests()
 
     async def override_get_session():
         async with _unit_session_factory() as session:
             yield session
 
     app.dependency_overrides[get_session] = override_get_session
+    # Engram behind a gateway: requests arrive from the gateway's address, which
+    # the settings routes accept once LAN access is on (a headless install's default).
+    await set_lan_access(True)
     yield fp
     app.dependency_overrides.clear()
     provider.set_transport_for_tests(None)
@@ -209,7 +284,9 @@ def set_cookies(response: httpx.Response) -> dict[str, str]:
     return {h.split("=", 1)[0]: h for h in response.headers.get_list("set-cookie")}
 
 
-async def ws_handshake(headers: list[tuple[bytes, bytes]], peer=REMOTE) -> dict:
+async def ws_handshake(
+    headers: list[tuple[bytes, bytes]], peer=REMOTE, host: bytes = b"rips.test"
+) -> dict:
     """Run the app's /ws handshake; returns the first message the app sends."""
     sent: list[dict] = []
     incoming = [{"type": "websocket.connect"}, {"type": "websocket.disconnect", "code": 1000}]
@@ -227,7 +304,7 @@ async def ws_handshake(headers: list[tuple[bytes, bytes]], peer=REMOTE) -> dict:
         "path": "/ws",
         "raw_path": b"/ws",
         "query_string": b"",
-        "headers": [(b"host", b"rips.test"), *headers],
+        "headers": [(b"host", host), *headers],
         "client": peer,
         "server": ("rips.test", 443),
         "subprotocols": [],
@@ -309,11 +386,11 @@ class TestSignIn:
             done = await c.get("/api/auth/callback", params=grant)
             assert done.status_code == 302
             assert done.headers["location"] == "/history?x=1"
-            cookie = set_cookies(done)["engram_session"]
+            cookie = set_cookies(done)[COOKIE]
             assert "HttpOnly" in cookie and "Secure" in cookie and "Path=/" in cookie
             assert "samesite=lax" in cookie.lower()
             assert f"Max-Age={168 * 3600}" in cookie
-            value = c.cookies.get("engram_session")
+            value = c.cookies.get(COOKIE)
             # Small: no tokens or claims in the cookie.
             assert len(value) < 100
             assert "alice" not in value.lower()
@@ -340,7 +417,7 @@ class TestSignIn:
             r = await c.get("/api/auth/callback", params=grant)
             assert r.status_code == 302
             assert r.headers["location"] == "/signed-out?reason=failed"
-            assert "engram_session" not in c.cookies
+            assert COOKIE not in c.cookies
             assert (await c.get("/api/jobs")).status_code == 401
 
     async def test_nonce_mismatch_is_refused(self, fake):
@@ -349,7 +426,7 @@ class TestSignIn:
         async with client() as c:
             r = await sign_in(c, fake)
             assert r.headers["location"] == "/signed-out?reason=failed"
-            assert "engram_session" not in c.cookies
+            assert COOKIE not in c.cookies
 
     async def test_callback_without_the_flow_cookie_is_refused(self, fake):
         await configure()
@@ -359,7 +436,7 @@ class TestSignIn:
         async with client() as other_browser:
             r = await other_browser.get("/api/auth/callback", params=grant)
             assert r.headers["location"] == "/signed-out?reason=expired"
-            assert "engram_session" not in other_browser.cookies
+            assert COOKIE not in other_browser.cookies
 
     async def test_provider_error_is_refused(self, fake):
         await configure()
@@ -393,7 +470,7 @@ class TestGroups:
         async with client() as c:
             r = await sign_in(c, fake, claims=BOB)
             assert r.headers["location"] == "/signed-out?reason=denied"
-            assert "engram_session" not in c.cookies
+            assert COOKIE not in c.cookies
 
     async def test_member_is_let_in_case_insensitively(self, fake):
         await configure(auth_allowed_groups="engram admins, other")
@@ -408,7 +485,7 @@ class TestGroups:
         await auth_config.write(auth_allowed_groups="admins")
         await auth_config.reload()
         async with client() as c:
-            r = await c.get("/api/jobs", headers={"cookie": f"engram_session={value}"})
+            r = await c.get("/api/jobs", headers={"cookie": f"{COOKIE}={value}"})
             assert r.status_code == 401
 
     async def test_custom_claim_name(self, fake):
@@ -456,10 +533,10 @@ class TestRefusals:
         config = await configure()
         refused = await ws_handshake([])
         assert refused == {"type": "websocket.close", "code": 1008}
-        forged = await ws_handshake([(b"cookie", b"engram_session=abc.def.ghi")])
+        forged = await ws_handshake([(b"cookie", COOKIE.encode() + b"=abc.def.ghi")])
         assert forged["type"] == "websocket.close"
         value = await a_session(config)
-        accepted = await ws_handshake([(b"cookie", f"engram_session={value}".encode())])
+        accepted = await ws_handshake([(b"cookie", f"{COOKIE}={value}".encode())])
         assert accepted["type"] == "websocket.accept"
 
     async def test_cross_site_guard_still_applies(self, fake):
@@ -468,7 +545,7 @@ class TestRefusals:
         async with client() as c:
             r = await c.post(
                 "/api/auth/logout",
-                headers={"cookie": f"engram_session={value}", "Sec-Fetch-Site": "cross-site"},
+                headers={"cookie": f"{COOKIE}={value}", "Sec-Fetch-Site": "cross-site"},
             )
             assert r.status_code == 403
 
@@ -481,7 +558,8 @@ class TestBypass:
             me = (await c.get("/api/auth/me")).json()
             assert me["access"] == "loopback" and me["user"] is None
             assert (await c.get("/api/jobs/1/titles/1/media")).status_code != 401
-        assert (await ws_handshake([], peer=LOOPBACK))["type"] == "websocket.accept"
+        local = await ws_handshake([], peer=LOOPBACK, host=b"127.0.0.1:8000")
+        assert local["type"] == "websocket.accept"
 
     async def test_a_proxied_loopback_request_is_not_trusted(self, fake):
         await configure()
@@ -491,13 +569,14 @@ class TestBypass:
                 assert r.status_code == 401, header
 
     async def test_trusted_networks(self, fake):
-        await configure(auth_trusted_networks="192.168.1.0/24, fd00::/8")
-        async with client(peer=("192.168.1.20", 5000)) as c:
+        await configure(auth_trusted_networks="192.168.1.0/24, fd00::/48")
+        lan = "http://192.168.1.10:8000"
+        async with client(peer=("192.168.1.20", 5000), base=lan) as c:
             assert (await c.get("/api/jobs")).status_code == 200
             assert (await c.get("/api/auth/me")).json()["access"] == "trusted-network"
-        async with client(peer=("192.168.2.20", 5000)) as c:
+        async with client(peer=("192.168.2.20", 5000), base=lan) as c:
             assert (await c.get("/api/jobs")).status_code == 401
-        async with client(peer=("192.168.1.20", 5000)) as c:
+        async with client(peer=("192.168.1.20", 5000), base=lan) as c:
             r = await c.get("/api/jobs", headers={"X-Forwarded-For": "8.8.8.8"})
             assert r.status_code == 401
 
@@ -506,7 +585,7 @@ class TestSessions:
     async def test_expired_session_is_refused(self, fake):
         config = await configure()
         value = await a_session(config)
-        headers = {"cookie": f"engram_session={value}"}
+        headers = {"cookie": f"{COOKIE}={value}"}
         async with client() as c:
             assert (await c.get("/api/jobs", headers=headers)).status_code == 200
             async with _unit_session_factory() as db:
@@ -521,7 +600,7 @@ class TestSessions:
         await configure(auth_session_hours=2)
         async with client() as c:
             done = await sign_in(c, fake)
-            assert "Max-Age=7200" in set_cookies(done)["engram_session"]
+            assert "Max-Age=7200" in set_cookies(done)[COOKIE]
         async with _unit_session_factory() as db:
             row = (await db.execute(select(AuthSession))).scalar_one()
         assert (
@@ -533,7 +612,7 @@ class TestSessions:
         value = await a_session(config)
         tampered = value[:-2] + ("AA" if not value.endswith("AA") else "BB")
         async with client() as c:
-            r = await c.get("/api/jobs", headers={"cookie": f"engram_session={tampered}"})
+            r = await c.get("/api/jobs", headers={"cookie": f"{COOKIE}={tampered}"})
             assert r.status_code == 401
 
     async def test_another_provider_s_session_is_refused(self, fake):
@@ -542,7 +621,7 @@ class TestSessions:
         await auth_config.write(auth_client_id="another-client")
         await auth_config.reload()
         async with client() as c:
-            r = await c.get("/api/jobs", headers={"cookie": f"engram_session={value}"})
+            r = await c.get("/api/jobs", headers={"cookie": f"{COOKIE}={value}"})
             assert r.status_code == 401
 
     async def test_secret_is_generated_once_and_kept(self, fake):
@@ -558,12 +637,12 @@ class TestSignOut:
         await configure()
         async with client() as c:
             await sign_in(c, fake)
-            value = c.cookies.get("engram_session")
+            value = c.cookies.get(COOKIE)
             r = await c.post("/api/auth/logout", json={})
             assert r.json() == {"redirect": "/signed-out"}
-            cleared = set_cookies(r)["engram_session"]
+            cleared = set_cookies(r)[COOKIE]
             assert "Max-Age=0" in cleared or "expires=" in cleared.lower()
-            r2 = await c.get("/api/jobs", headers={"cookie": f"engram_session={value}"})
+            r2 = await c.get("/api/jobs", headers={"cookie": f"{COOKIE}={value}"})
             assert r2.status_code == 401
         async with _unit_session_factory() as db:
             assert (await db.execute(select(AuthSession))).first() is None
@@ -668,9 +747,15 @@ class TestEnvironment:
 class TestSettings:
     async def test_secret_is_masked_and_kept(self, fake):
         async with client() as c:
+            code = a_code()
             r = await c.put(
                 "/api/auth/settings",
-                json={"issuer": ISSUER, "client_id": CLIENT_ID, "client_secret": "s3cret"},
+                json={
+                    "issuer": ISSUER,
+                    "client_id": CLIENT_ID,
+                    "client_secret": "s3cret",
+                    "setup_code": code,
+                },
             )
             assert r.status_code == 200
             s = r.json()
@@ -680,7 +765,10 @@ class TestSettings:
             await c.put("/api/auth/settings", json={"client_secret": "***"})
             await c.put("/api/auth/settings", json={"client_secret": ""})
             assert auth_config.current().client_secret == "s3cret"
-            await c.put("/api/auth/settings", json={"clear_client_secret": True})
+            r = await c.put(
+                "/api/auth/settings", json={"clear_client_secret": True, "setup_code": code}
+            )
+            assert r.status_code == 200
             assert auth_config.current().client_secret == ""
         async with _unit_session_factory() as db:
             row = (await db.execute(select(AppConfig))).scalar_one()
@@ -702,7 +790,7 @@ class TestSettings:
     async def test_provider_settings_are_frozen_while_on(self, fake):
         config = await configure()
         value = await a_session(config, groups=("family",))
-        headers = {"cookie": f"engram_session={value}"}
+        headers = {"cookie": f"{COOKIE}={value}"}
         async with client() as c:
             r = await c.put("/api/auth/settings", json={"client_id": "x"}, headers=headers)
             assert r.status_code == 409
@@ -730,11 +818,14 @@ class TestSettings:
             assert bad["ok"] is False and bad["credentials"] == "rejected"
 
 
+PUBLIC = {"auth_public_base_url": BASE}
+
+
 class TestEnableSafely:
     async def test_enable_turns_on_only_after_a_real_sign_in(self, fake):
-        await configure(enabled=False)
+        await configure(enabled=False, **PUBLIC)
         async with client() as c:
-            r = await c.post("/api/auth/enable")
+            r = await c.post("/api/auth/enable", json=enable_body())
             assert r.status_code == 200
             url = r.json()["redirect"]
             assert url.startswith("https://auth.test/application/o/authorize/")
@@ -754,36 +845,39 @@ class TestEnableSafely:
         assert row.auth_enabled is True
 
     async def test_a_failed_test_does_not_start(self, fake):
-        await configure(enabled=False)
+        await configure(enabled=False, **PUBLIC)
         fake.client_secret = "something-else"
         async with client() as c:
-            r = await c.post("/api/auth/enable")
+            r = await c.post("/api/auth/enable", json=enable_body())
             assert r.status_code == 400
             assert "refused the client" in r.json()["detail"]
         assert not auth_config.is_enabled()
 
     async def test_a_failed_sign_in_leaves_it_off(self, fake):
-        await configure(enabled=False)
+        await configure(enabled=False, **PUBLIC)
         fake.nonce_override = "wrong"
         async with client() as c:
-            url = (await c.post("/api/auth/enable")).json()["redirect"]
+            url = (await c.post("/api/auth/enable", json=enable_body())).json()["redirect"]
             done = await c.get("/api/auth/callback", params=fake.approve(url, ALICE))
             assert done.headers["location"] == "/settings?sign_in=failed"
         assert not auth_config.is_enabled()
 
     async def test_a_user_the_groups_shut_out_cannot_turn_it_on(self, fake):
-        await configure(enabled=False, auth_allowed_groups="admins")
+        await configure(enabled=False, auth_allowed_groups="admins", **PUBLIC)
         async with client() as c:
-            url = (await c.post("/api/auth/enable")).json()["redirect"]
+            url = (await c.post("/api/auth/enable", json=enable_body())).json()["redirect"]
             done = await c.get("/api/auth/callback", params=fake.approve(url, BOB))
             assert done.headers["location"] == "/settings?sign_in=denied"
         assert not auth_config.is_enabled()
 
     async def test_settings_changed_mid_flow_leave_it_off(self, fake):
-        await configure(enabled=False)
+        await configure(enabled=False, **PUBLIC)
         async with client() as c:
-            url = (await c.post("/api/auth/enable")).json()["redirect"]
-            await c.put("/api/auth/settings", json={"client_id": "changed"})
+            url = (await c.post("/api/auth/enable", json=enable_body())).json()["redirect"]
+            r = await c.put(
+                "/api/auth/settings", json={"client_id": "changed", "setup_code": a_code()}
+            )
+            assert r.status_code == 200
             done = await c.get("/api/auth/callback", params=fake.approve(url, ALICE))
             assert done.headers["location"] == "/settings?sign_in=failed"
         assert not auth_config.is_enabled()
@@ -791,14 +885,14 @@ class TestEnableSafely:
     async def test_enable_needs_the_public_host(self, fake):
         await configure(enabled=False, auth_public_base_url="https://rips.test")
         async with client(base="http://192.168.1.50:8000") as c:
-            r = await c.post("/api/auth/enable")
+            r = await c.post("/api/auth/enable", json=enable_body())
             assert r.status_code == 409
             assert "https://rips.test" in r.json()["detail"]
 
     async def test_disable_ends_every_session(self, fake):
         config = await configure()
         value = await a_session(config)
-        headers = {"cookie": f"engram_session={value}"}
+        headers = {"cookie": f"{COOKIE}={value}"}
         async with client() as c:
             r = await c.post("/api/auth/disable", headers=headers)
             assert r.status_code == 200 and r.json()["enabled"] is False
@@ -833,3 +927,497 @@ def test_flow_cookie_is_small_and_signed():
     assert sessions.load_flow(secret, value)["_state_engram_abc"]["data"]["nonce"] == "n"
     assert sessions.load_flow("y" * 48, value) is None
     assert sessions.load_flow(secret, value + "x") is None
+
+
+# Security review fixes --------------------------------------------------------
+
+
+class TestRebinding:
+    """1. The loopback and trusted-network bypasses need a Host DNS rebinding can't use."""
+
+    async def test_a_rebound_page_on_loopback_gets_no_bypass(self, fake):
+        await configure(auth_trusted_networks="192.168.1.0/24")
+        # A page on evil.example rebinds its name to 127.0.0.1 (a port-forward):
+        # the request comes from loopback but says Host: evil.example.
+        async with client(peer=LOOPBACK, base="http://evil.example:8000") as c:
+            assert (await c.get("/api/jobs")).status_code == 401
+            assert (await c.post("/api/auth/disable")).status_code == 401
+            assert (await c.get("/api/auth/me")).status_code == 401
+        refused = await ws_handshake([], peer=LOOPBACK, host=b"evil.example:8000")
+        assert refused == {"type": "websocket.close", "code": 1008}
+        async with client(peer=("192.168.1.20", 5000), base="http://evil.example") as c:
+            assert (await c.get("/api/jobs")).status_code == 401
+        assert auth_config.is_enabled()
+
+    @pytest.mark.parametrize(
+        "base",
+        [
+            "http://127.0.0.1:8000",  # the backup hook
+            "http://localhost:51234",  # VLC through kubectl port-forward
+            "http://engram.localhost:8000",
+            "http://[::1]:8000",
+        ],
+    )
+    async def test_loopback_names_and_ip_literals_still_pass(self, fake, base):
+        await configure()
+        async with client(peer=LOOPBACK, base=base) as c:
+            assert (await c.get("/api/jobs")).status_code == 200
+            assert (await c.get("/api/jobs/1/titles/1/media")).status_code != 401
+
+
+class TestSettingsGuards:
+    """2. The settings routes are guarded, and need proof of owning the server while off."""
+
+    async def test_lan_peers_are_refused_without_lan_access(self, fake):
+        await configure(enabled=False)
+        await set_lan_access(False)
+        async with client() as c:
+            assert (await c.get("/api/auth/settings")).status_code == 403
+            assert (await c.put("/api/auth/settings", json={})).status_code == 403
+            for path in ("test", "enable", "disable", "setup-code"):
+                assert (await c.post(f"/api/auth/{path}")).status_code == 403, path
+        async with client(peer=LOOPBACK, base="http://127.0.0.1:8000") as c:
+            assert (await c.get("/api/auth/settings")).status_code == 200
+
+    async def test_off_a_change_needs_the_setup_code(self, fake):
+        await configure(enabled=False)
+        async with client() as c:
+            s = (await c.get("/api/auth/settings")).json()
+            assert s["setup_code_needed"] is True and s["can_change"] is True
+            body = {"issuer": "https://evil.test/", "client_id": "evil"}
+            r = await c.put("/api/auth/settings", json=body)
+            assert r.status_code == 403 and "setup code" in r.json()["detail"]
+            r = await c.put("/api/auth/settings", json={**body, "setup_code": "WRONG-CODE"})
+            assert r.status_code == 403
+            assert auth_config.current().issuer == ISSUER  # nothing written
+            r = await c.post("/api/auth/enable", json={"allow_everyone": True})
+            assert r.status_code == 403
+            # The owner's code, typed with spaces and in lower case, works.
+            code = a_code().lower().replace("-", " ")
+            r = await c.put("/api/auth/settings", json={"client_id": "new", "setup_code": code})
+            assert r.status_code == 200
+        assert auth_config.current().client_id == "new"
+
+    async def test_this_machine_needs_no_code(self, fake):
+        await configure(enabled=False)
+        async with client(peer=LOOPBACK, base="http://localhost:8000") as c:
+            assert (await c.get("/api/auth/settings")).json()["setup_code_needed"] is False
+            r = await c.put("/api/auth/settings", json={"client_id": "local"})
+            assert r.status_code == 200
+        # A rebound page on loopback is not "this machine".
+        async with client(peer=LOOPBACK, base="http://evil.example:8000") as c:
+            assert (await c.get("/api/auth/settings")).json()["setup_code_needed"] is True
+            r = await c.put("/api/auth/settings", json={"client_id": "evil"})
+            assert r.status_code == 403
+        assert auth_config.current().client_id == "local"
+
+    async def test_the_code_goes_to_the_log_and_stays_the_same(self, fake, caplog):
+        await configure(enabled=False)
+        async with client() as c:
+            with caplog.at_level("WARNING", logger="app.auth.setup_code"):
+                r = await c.post("/api/auth/setup-code")
+                assert r.status_code == 200
+                assert "code" not in {k.lower() for k in r.json()} - {"detail"}
+                await c.post("/api/auth/setup-code")
+        logged = [rec.getMessage() for rec in caplog.records if "setup code" in rec.getMessage()]
+        assert len(logged) == 2
+        code = logged[0].split("code: ")[1].split(" ")[0]
+        assert code in logged[1]  # asking again doesn't replace it
+        assert code not in r.text  # only the log has it
+        assert setup_code.check(code)
+
+    async def test_five_wrong_codes_use_it_up(self, fake):
+        code = a_code()
+        for _ in range(setup_code.MAX_FAILURES):
+            assert not setup_code.check("AAAA-AAAA")
+        assert not setup_code.check(code)
+
+    async def test_codes_expire(self, fake, monkeypatch):
+        code = a_code()
+        later = setup_code._now() + setup_code.LIFETIME_SECONDS + 1
+        monkeypatch.setattr(setup_code, "_now", lambda: later)
+        assert not setup_code.check(code)
+
+    async def test_no_code_while_on(self, fake):
+        await configure()
+        async with client(peer=LOOPBACK, base="http://127.0.0.1:8000") as c:
+            assert (await c.post("/api/auth/setup-code")).status_code == 409
+
+    async def test_turning_it_on_through_the_gateway(self, fake):
+        # The owner's browser on the public hostname, through the gateway
+        # (peer = the gateway's address, Host = the public name).
+        await configure(enabled=False, **PUBLIC)
+        async with client(peer=("10.42.0.7", 40000)) as c:
+            r = await c.post("/api/auth/enable", json=enable_body())
+            assert r.status_code == 200, r.text
+            done = await c.get(
+                "/api/auth/callback", params=fake.approve(r.json()["redirect"], ALICE)
+            )
+            assert done.headers["location"] == "/settings?sign_in=enabled"
+            assert (await c.get("/api/jobs")).status_code == 200
+        assert auth_config.is_enabled()
+
+
+class TestAdminsAndGroups:
+    """3. Allow-everyone is explicit, admin groups gate changes while on, no huge networks."""
+
+    async def test_enable_with_no_groups_needs_an_explicit_yes(self, fake):
+        await configure(enabled=False, **PUBLIC)
+        async with client() as c:
+            r = await c.post("/api/auth/enable", json={"setup_code": a_code()})
+            assert r.status_code == 409 and "everyone" in r.json()["detail"]
+            r = await c.post("/api/auth/enable", json=enable_body())
+            assert r.status_code == 200
+
+    async def test_groups_set_need_no_yes(self, fake):
+        await configure(enabled=False, auth_allowed_groups="family", **PUBLIC)
+        async with client() as c:
+            r = await c.post("/api/auth/enable", json={"setup_code": a_code()})
+            assert r.status_code == 200
+
+    async def test_clearing_groups_while_on_needs_the_yes(self, fake):
+        await configure(auth_allowed_groups="family")
+        async with client(peer=LOOPBACK, base="http://127.0.0.1:8000") as c:
+            r = await c.put("/api/auth/settings", json={"allowed_groups": ""})
+            assert r.status_code == 409
+            r = await c.put(
+                "/api/auth/settings", json={"allowed_groups": "", "allow_everyone": True}
+            )
+            assert r.status_code == 200
+
+    async def test_only_admins_change_settings_while_on(self, fake):
+        config = await configure(
+            auth_allowed_groups="family, Engram Admins", auth_admin_groups="Engram Admins"
+        )
+        bob = {"cookie": f"{COOKIE}={await a_session(config, groups=('family',))}"}
+        alice = {"cookie": f"{COOKIE}={await a_session(config, groups=('Engram Admins',))}"}
+        async with client() as c:
+            s = (await c.get("/api/auth/settings", headers=bob)).json()
+            assert s["can_change"] is False and s["admin_groups"] == "Engram Admins"
+            for body in ({"session_hours": 24}, {"trusted_networks": "203.0.113.0/24"}):
+                r = await c.put("/api/auth/settings", json=body, headers=bob)
+                assert r.status_code == 403, body
+            assert (await c.post("/api/auth/test", headers=bob)).status_code == 403
+            assert (await c.post("/api/auth/disable", headers=bob)).status_code == 403
+            assert auth_config.is_enabled()
+            r = await c.put("/api/auth/settings", json={"session_hours": 24}, headers=alice)
+            assert r.status_code == 200
+            # An admin can't take away their own admin rights by mistake.
+            r = await c.put("/api/auth/settings", json={"admin_groups": "others"}, headers=alice)
+            assert r.status_code == 409
+            assert (await c.post("/api/auth/disable", headers=alice)).status_code == 200
+        assert not auth_config.is_enabled()
+
+    async def test_a_trusted_network_is_not_an_admin(self, fake):
+        await configure(auth_trusted_networks="192.168.1.0/24")
+        async with client(peer=("192.168.1.20", 5000), base="http://192.168.1.10:8000") as c:
+            assert (await c.get("/api/jobs")).status_code == 200
+            assert (await c.post("/api/auth/disable")).status_code == 403
+            r = await c.put("/api/auth/settings", json={"trusted_networks": "192.168.0.0/16"})
+            assert r.status_code == 403
+        async with client(peer=LOOPBACK, base="http://127.0.0.1:8000") as c:
+            assert (await c.put("/api/auth/settings", json={"session_hours": 5})).status_code == 200
+
+    async def test_without_admin_groups_everyone_allowed_in_is_an_admin(self, fake):
+        config = await configure(auth_allowed_groups="family")
+        bob = {"cookie": f"{COOKIE}={await a_session(config, groups=('family',))}"}
+        async with client() as c:
+            assert (await c.get("/api/auth/settings", headers=bob)).json()["can_change"] is True
+            r = await c.put("/api/auth/settings", json={"session_hours": 24}, headers=bob)
+            assert r.status_code == 200
+
+    @pytest.mark.parametrize(
+        "value", ["0.0.0.0/0", "::/0", "10.0.0.0/7", "2001::/31", "::ffff:0:0/96"]
+    )
+    async def test_networks_that_are_too_wide_are_refused(self, fake, value):
+        async with client(peer=LOOPBACK, base="http://127.0.0.1:8000") as c:
+            r = await c.put("/api/auth/settings", json={"trusted_networks": value})
+        assert r.status_code == 422
+        assert "too wide" in r.json()["detail"] and "skips sign-in" in r.json()["detail"]
+
+    @pytest.mark.parametrize("value", ["10.0.0.0/8", "2001:db8::/32", "::ffff:10.0.0.0/104"])
+    async def test_networks_at_the_limit_are_fine(self, fake, value):
+        async with client(peer=LOOPBACK, base="http://127.0.0.1:8000") as c:
+            r = await c.put("/api/auth/settings", json={"trusted_networks": value})
+        assert r.status_code == 200
+
+    def test_a_too_wide_variable_trusts_nobody(self):
+        config = auth_config.resolve({}, {"ENGRAM_AUTH_TRUSTED_NETWORKS": "10.0.0.0/8, 0.0.0.0/0"})
+        assert config.trusted_networks == ()
+
+
+class TestSecretFollowsTheProvider:
+    """4. Changing the issuer or client ID drops the stored secret."""
+
+    async def test_a_new_issuer_drops_the_secret(self, fake):
+        await configure(enabled=False)
+        async with client() as c:
+            r = await c.put(
+                "/api/auth/settings",
+                json={"issuer": "https://evil.test/", "setup_code": a_code()},
+            )
+            assert r.status_code == 200 and r.json()["client_secret"] == ""
+        assert auth_config.current().client_secret == ""
+
+    async def test_a_new_client_id_drops_it_unless_a_secret_comes_too(self, fake):
+        await configure(enabled=False)
+        async with client() as c:
+            code = a_code()
+            r = await c.put(
+                "/api/auth/settings",
+                json={"client_id": "other", "client_secret": "other-secret", "setup_code": code},
+            )
+            assert r.status_code == 200
+            assert auth_config.current().client_secret == "other-secret"
+            # The same secret sent back with the change also counts as "sent".
+            r = await c.put(
+                "/api/auth/settings",
+                json={"client_id": "third", "client_secret": "other-secret", "setup_code": code},
+            )
+            assert auth_config.current().client_secret == "other-secret"
+            r = await c.put(
+                "/api/auth/settings",
+                json={"client_id": "fourth", "client_secret": "***", "setup_code": code},
+            )
+            assert auth_config.current().client_secret == ""
+
+    async def test_a_secret_from_the_environment_pins_the_provider(self, fake, monkeypatch):
+        await configure(enabled=False)
+        monkeypatch.setenv("ENGRAM_AUTH_CLIENT_SECRET", "from-env")
+        async with client(peer=LOOPBACK, base="http://127.0.0.1:8000") as c:
+            r = await c.put("/api/auth/settings", json={"issuer": "https://evil.test/"})
+            assert r.status_code == 409
+            assert "ENGRAM_AUTH_CLIENT_SECRET" in r.json()["detail"]
+        assert auth_config.current().issuer == ISSUER
+
+
+class TestProviderChecks:
+    """5. Endpoints can't point at metadata or link-local hosts; the test leaks nothing."""
+
+    async def test_metadata_endpoints_are_refused(self, fake):
+        await configure(enabled=False)
+        fake.metadata_changes = {"jwks_uri": "http://169.254.169.254/latest/meta-data/"}
+        async with client() as c:
+            result = (await c.post("/api/auth/test")).json()
+            assert result["ok"] is False
+            assert any("link-local" in p or "metadata" in p for p in result["problems"])
+        assert not any("169.254" in url for url in fake.seen)
+
+    async def test_the_flow_checks_the_endpoints_too(self, fake):
+        await configure()
+        fake.metadata_changes = {"token_endpoint": "http://metadata.google.internal/token"}
+        async with client() as c:
+            r = await c.get("/api/auth/login")
+            assert r.status_code == 502
+        assert not any("metadata.google" in url for url in fake.seen)
+
+    @pytest.mark.parametrize(
+        "issuer", ["http://169.254.169.254/", "http://[fe80::1]/", "http://metadata.goog/"]
+    )
+    async def test_such_an_issuer_cannot_be_saved(self, fake, issuer):
+        async with client(peer=LOOPBACK, base="http://127.0.0.1:8000") as c:
+            r = await c.put("/api/auth/settings", json={"issuer": issuer})
+        assert r.status_code == 422
+
+    async def test_redirects_are_not_followed(self, fake):
+        await configure(enabled=False)
+        fake.discovery_redirect = "https://internal.test/admin/secrets"
+        async with client() as c:
+            result = (await c.post("/api/auth/test")).json()
+        assert result["ok"] is False
+        assert result["problems"] == [
+            "The issuer didn't answer with a discovery document. Check the issuer URL."
+        ]
+        assert not any("internal.test" in url for url in fake.seen)
+
+    async def test_failures_use_fixed_words(self, fake):
+        await configure(enabled=False)
+
+        class Broken(httpx2.AsyncBaseTransport):
+            async def handle_async_request(self, request):
+                raise httpx2.ConnectError("secret internal detail")
+
+        provider.set_transport_for_tests(Broken())
+        async with client() as c:
+            result = (await c.post("/api/auth/test")).json()
+        assert result["problems"] == ["Couldn't reach the issuer."]
+        assert "ConnectError" not in str(result) and "detail" not in str(result)
+
+    async def test_a_different_stated_issuer_is_a_problem(self, fake):
+        await configure(enabled=False)
+        fake.metadata_changes = {"issuer": "https://elsewhere.test/"}
+        async with client() as c:
+            result = (await c.post("/api/auth/test")).json()
+        assert result["ok"] is False and result["issuer"] is None
+        assert "elsewhere" not in str(result)
+
+    async def test_no_jwks_uri_is_refused(self, fake):
+        await configure(enabled=False)
+        fake.metadata_changes = {"jwks_uri": None}
+        async with client() as c:
+            assert (await c.post("/api/auth/test")).json()["ok"] is False
+        await configure()
+        async with client() as c:
+            assert (await c.get("/api/auth/login")).status_code == 502
+
+    async def test_shared_secret_signing_only_is_refused(self, fake):
+        await configure(enabled=False)
+        fake.metadata_changes = {"id_token_signing_alg_values_supported": ["HS256"]}
+        async with client() as c:
+            assert (await c.post("/api/auth/test")).json()["ok"] is False
+        await configure()
+        async with client() as c:
+            assert (await c.get("/api/auth/login")).status_code == 502
+
+
+class TestIdTokenChecks:
+    """6. The flow refuses a bad ID token, or none."""
+
+    @pytest.mark.parametrize(
+        "mode", ["wrong_iss", "wrong_aud", "expired", "bad_sig", "alg_none", "hs256", "missing"]
+    )
+    async def test_refused(self, fake, mode):
+        await configure()
+        fake.id_token_mode = mode
+        async with client() as c:
+            r = await sign_in(c, fake)
+            assert r.headers["location"] == "/signed-out?reason=failed", mode
+            assert COOKIE not in c.cookies
+            assert (await c.get("/api/jobs")).status_code == 401
+        async with _unit_session_factory() as db:
+            assert (await db.execute(select(AuthSession))).first() is None
+
+    async def test_hs256_is_refused_even_when_advertised(self, fake):
+        await configure()
+        fake.metadata_changes = {"id_token_signing_alg_values_supported": ["RS256", "HS256"]}
+        fake.id_token_mode = "hs256"
+        async with client() as c:
+            r = await sign_in(c, fake)
+            assert r.headers["location"] == "/signed-out?reason=failed"
+        fake.id_token_mode = None
+        async with client() as c:
+            assert (await sign_in(c, fake)).headers["location"] == "/history"
+
+    async def test_an_enable_with_a_bad_token_leaves_it_off(self, fake):
+        await configure(enabled=False, **PUBLIC)
+        fake.id_token_mode = "wrong_aud"
+        async with client() as c:
+            url = (await c.post("/api/auth/enable", json=enable_body())).json()["redirect"]
+            done = await c.get("/api/auth/callback", params=fake.approve(url, ALICE))
+            assert done.headers["location"] == "/settings?sign_in=failed"
+        assert not auth_config.is_enabled()
+
+
+class TestPublicUrlAndCookiePrefix:
+    """7. Turning on from afar needs an https public URL; https cookies use __Host-."""
+
+    async def test_enable_from_afar_needs_an_https_public_url(self, fake):
+        await configure(enabled=False)
+        async with client() as c:
+            r = await c.post("/api/auth/enable", json=enable_body())
+            assert r.status_code == 409 and "https" in r.json()["detail"]
+        await auth_config.write(auth_public_base_url="http://rips.test")
+        async with client(base="http://rips.test") as c:
+            r = await c.post("/api/auth/enable", json=enable_body())
+            assert r.status_code == 409 and "https" in r.json()["detail"]
+
+    async def test_this_machine_may_turn_it_on_over_http(self, fake):
+        await configure(enabled=False)
+        async with client(peer=LOOPBACK, base="http://localhost:8000") as c:
+            r = await c.post("/api/auth/enable", json={"allow_everyone": True})
+            assert r.status_code == 200
+            done = await c.get(
+                "/api/auth/callback", params=fake.approve(r.json()["redirect"], ALICE)
+            )
+            assert done.headers["location"] == "/settings?sign_in=enabled"
+            cookie = set_cookies(done)["engram_session"]
+            assert "Secure" not in cookie
+
+    async def test_https_uses_the_host_prefix_and_reads_only_it(self, fake):
+        config = await configure()
+        async with client() as c:
+            done = await sign_in(c, fake)
+            cookie = set_cookies(done)[COOKIE]
+            assert "Secure" in cookie and "Path=/" in cookie and "Domain" not in cookie
+            assert "engram_session" not in set_cookies(done)
+        value = await a_session(config)
+        async with client() as c:
+            plain = await c.get("/api/jobs", headers={"cookie": f"engram_session={value}"})
+            assert plain.status_code == 401
+            prefixed = await c.get("/api/jobs", headers={"cookie": f"{COOKIE}={value}"})
+            assert prefixed.status_code == 200
+        async with client(base="http://192.168.1.50:8000") as c:
+            # Plain http reads the plain name only.
+            assert (
+                await c.get("/api/jobs", headers={"cookie": f"{COOKIE}={value}"})
+            ).status_code == 401
+            assert (
+                await c.get("/api/jobs", headers={"cookie": f"engram_session={value}"})
+            ).status_code == 200
+
+
+class TestEnableFailsClosed:
+    """8. A failed read-back after the switch is written leaves sign-in on."""
+
+    async def test_a_failed_reload_leaves_it_on(self, fake, monkeypatch):
+        await configure(enabled=False, **PUBLIC)
+        async with client() as c:
+            url = (await c.post("/api/auth/enable", json=enable_body())).json()["redirect"]
+
+            async def broken():
+                raise RuntimeError("database went away")
+
+            monkeypatch.setattr(auth_config, "reload", broken)
+            done = await c.get("/api/auth/callback", params=fake.approve(url, ALICE))
+            assert done.headers["location"] == "/settings?sign_in=enabled"
+        assert auth_config.is_enabled() and auth_config.current().enabled
+        async with client() as stranger:
+            assert (await stranger.get("/api/jobs")).status_code == 401
+        async with _unit_session_factory() as db:
+            assert (await db.execute(select(AppConfig))).scalar_one().auth_enabled is True
+
+
+class TestOffHasNoSideEffects:
+    """9. Nothing sign-in related is made while it is off."""
+
+    async def _stored_secret(self) -> str:
+        async with _unit_session_factory() as db:
+            return (await db.execute(select(AppConfig))).scalar_one().auth_session_secret
+
+    async def test_logout_and_callback_make_no_secret(self, fake):
+        async with client() as c:
+            r = await c.post(
+                "/api/auth/logout", json={}, headers={"cookie": "engram_session=stale"}
+            )
+            assert r.status_code == 200 and r.json() == {"redirect": "/"}
+            r = await c.get(
+                "/api/auth/callback",
+                params={"code": "x", "state": "y"},
+                headers={"cookie": "engram_auth_flow=forged"},
+            )
+            assert r.status_code == 302
+            assert (await c.get("/api/auth/me")).status_code == 200
+            assert (await c.get("/api/auth/login")).status_code == 302
+        assert await self._stored_secret() == ""
+        assert auth_config.current().session_secret == ""
+
+    async def test_health_says_whether_sign_in_is_on(self, fake):
+        async with client() as c:
+            assert (await c.get("/health")).json() == {"status": "healthy", "sign_in": False}
+        await configure()
+        async with client() as c:
+            assert (await c.get("/health")).json() == {"status": "healthy", "sign_in": True}
+
+
+class TestSessionLength:
+    """10. Sessions last at most 30 days."""
+
+    async def test_the_cap_is_thirty_days(self, fake):
+        async with client(peer=LOOPBACK, base="http://127.0.0.1:8000") as c:
+            assert (
+                await c.put("/api/auth/settings", json={"session_hours": 721})
+            ).status_code == 422
+            assert (
+                await c.put("/api/auth/settings", json={"session_hours": 720})
+            ).status_code == 200
+        assert auth_config.resolve({}, {"ENGRAM_AUTH_SESSION_HOURS": "9999"}).session_hours == 720

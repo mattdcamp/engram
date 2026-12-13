@@ -4,24 +4,54 @@ Authlib (``authlib.integrations.starlette_client``) does the protocol:
 discovery, the authorization-code flow with PKCE (S256), state and nonce, the
 token exchange, and ID-token validation (signature against the provider's
 JWKS, issuer, audience, expiry, nonce). This module only builds the client
-from the settings in force and reads the user out of the result.
+from the settings in force and reads the user out of the result, and checks
+the provider's discovery document before Authlib uses it (``checked_metadata``):
+
+- the ``issuer`` it states must be the configured one,
+- it must publish ``jwks_uri`` and sign ID tokens with a public-key algorithm
+  (RS*, PS*, ES*, EdDSA): the list of algorithms Authlib accepts is cut down
+  to those, so an HS256 token signed with the client secret (or ``alg: none``)
+  is refused even if the provider advertises it,
+- no endpoint may point at a link-local address or a cloud metadata host,
+  and server-side endpoints must be https when the issuer is,
+- keys inlined in the document are dropped: they are always fetched from
+  ``jwks_uri``.
+
+Redirects are never followed (httpx2's default, and the connection test's).
 """
 
 from __future__ import annotations
 
+import ipaddress
 import logging
 import secrets
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx2
 from authlib.integrations.starlette_client import OAuth
 
-from app.auth.config import AuthConfig, check_url
+from app.auth.config import DISCOVERY_SUFFIX, AuthConfig, check_url
+from app.core.security import _LOCAL_AI_DENIED_HOSTS, _ip_and_embedded_ipv4
 
 logger = logging.getLogger(__name__)
 
 CLIENT_NAME = "engram"
 TIMEOUT_SECONDS = 10.0
+# ID-token signatures Engram accepts: public-key ones only.
+ASYMMETRIC_ALGS = frozenset(
+    {"RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512", "EdDSA"}
+)
+ENDPOINTS = (
+    "authorization_endpoint",
+    "token_endpoint",
+    "userinfo_endpoint",
+    "jwks_uri",
+    "end_session_endpoint",
+)
+# Fetched by the server itself (the rest only send the browser somewhere).
+SERVER_SIDE_ENDPOINTS = ("token_endpoint", "userinfo_endpoint", "jwks_uri")
+_CHECKED = "_engram_checked"
 
 # Tests put an in-process provider here (an httpx2 transport, the client library
 # Authlib's Starlette integration uses). Never set otherwise.
@@ -72,6 +102,114 @@ def forget_clients() -> None:
     _clients.clear()
 
 
+class ProviderRefused(Exception):
+    """The provider's discovery document fails Engram's checks. The message is safe to show."""
+
+
+def check_host(url: str, *, what: str) -> str | None:
+    """Why ``url`` points somewhere a provider never is (metadata, link-local), or None."""
+    try:
+        host = (urlsplit(url).hostname or "").lower().rstrip(".")
+    except ValueError:
+        return f"{what} is not a URL"
+    if not host:
+        return f"{what} has no host"
+    if host in _LOCAL_AI_DENIED_HOSTS:
+        return f"{what} points at a cloud metadata address"
+    try:
+        addr = ipaddress.ip_address(host)
+    except ValueError:
+        return None
+    for candidate in _ip_and_embedded_ipv4(addr):
+        if (
+            candidate.is_link_local
+            or candidate.is_unspecified
+            or candidate.is_multicast
+            or str(candidate) in _LOCAL_AI_DENIED_HOSTS
+        ):
+            return f"{what} points at a link-local or reserved address"
+    return None
+
+
+def _plain_url(value: Any) -> bool:
+    """An http(s) URL with a host and no user name or password (a query is fine)."""
+    if not isinstance(value, str):
+        return False
+    try:
+        parts = urlsplit(value)
+    except ValueError:
+        return False
+    return (
+        parts.scheme in ("http", "https")
+        and bool(parts.hostname)
+        and not (parts.username or parts.password)
+    )
+
+
+def _same_issuer(stated: Any, config: AuthConfig) -> bool:
+    want = config.issuer.strip().removesuffix(DISCOVERY_SUFFIX).rstrip("/")
+    return isinstance(stated, str) and stated.rstrip("/") == want
+
+
+def metadata_problems(metadata: dict[str, Any], config: AuthConfig) -> list[str]:
+    """What is wrong with a discovery document, in fixed words (nothing echoed from it)."""
+    problems: list[str] = []
+    for key in ("issuer", "authorization_endpoint", "token_endpoint", "jwks_uri"):
+        if not metadata.get(key):
+            problems.append(f"The discovery document has no {key}.")
+    if problems:
+        return problems
+    if not _same_issuer(metadata["issuer"], config):
+        problems.append(
+            "The provider states a different issuer from the one set here. Copy the issuer "
+            "from the provider's settings exactly."
+        )
+    issuer_https = config.issuer.strip().startswith("https://")
+    for key in ENDPOINTS:
+        value = metadata.get(key)
+        if value is None:
+            continue
+        if not _plain_url(value):
+            problems.append(f"The provider's {key} is not a usable URL.")
+            continue
+        bad = check_host(value, what=f"The provider's {key}")
+        if bad:
+            problems.append(bad + ".")
+        elif key in SERVER_SIDE_ENDPOINTS and issuer_https and not value.startswith("https://"):
+            problems.append(f"The provider's {key} must be https, like the issuer.")
+    algs = metadata.get("id_token_signing_alg_values_supported")
+    if isinstance(algs, list) and algs and not ASYMMETRIC_ALGS.intersection(algs):
+        problems.append(
+            "The provider signs ID tokens only with a shared secret (or not at all). Choose a "
+            "signing key on the provider (in Authentik: the provider's Signing Key)."
+        )
+    return problems
+
+
+async def checked_metadata(client, config: AuthConfig) -> dict[str, Any]:
+    """The provider's discovery document, checked (see the module docstring).
+
+    Raises ``ProviderRefused``. Authlib caches the document on the client, so
+    the checks and the trimming run once per client.
+    """
+    metadata = await client.load_server_metadata()
+    if metadata.get(_CHECKED):
+        return metadata
+    problems = metadata_problems(metadata, config)
+    if problems:
+        raise ProviderRefused(" ".join(problems))
+    algs = metadata.get("id_token_signing_alg_values_supported")
+    if isinstance(algs, list) and algs:
+        metadata["id_token_signing_alg_values_supported"] = [
+            alg for alg in algs if alg in ASYMMETRIC_ALGS
+        ]
+    else:
+        metadata["id_token_signing_alg_values_supported"] = ["RS256"]
+    metadata.pop("jwks", None)
+    metadata[_CHECKED] = True
+    return metadata
+
+
 def _claim(claims: dict[str, Any], path: str) -> Any:
     """A claim by name, or by dotted path into nested objects (``realm_access.roles``)."""
     if path in claims:
@@ -104,6 +242,26 @@ def display_name(claims: dict[str, Any]) -> str:
     return str(claims.get("sub", ""))
 
 
+def id_token_claims_options(metadata: dict[str, Any], config: AuthConfig) -> dict[str, Any]:
+    """What Authlib must check in the ID token's claims.
+
+    Authlib checks ``iss`` against the discovery document by default but not
+    ``aud`` (only ``azp``): without this a token the provider issued for
+    another audience would be taken.
+    """
+    return {
+        "iss": {"essential": True, "values": [metadata["issuer"]]},
+        "aud": {"essential": True, "values": [config.client_id]},
+    }
+
+
+def _audiences(claims: dict[str, Any]) -> list[str]:
+    aud = claims.get("aud")
+    if isinstance(aud, str):
+        return [aud]
+    return [a for a in aud if isinstance(a, str)] if isinstance(aud, list) else []
+
+
 async def claims_from_token(client, config: AuthConfig, token: dict[str, Any]) -> dict[str, Any]:
     """The validated ID-token claims, topped up from the userinfo endpoint when needed.
 
@@ -113,18 +271,30 @@ async def claims_from_token(client, config: AuthConfig, token: dict[str, Any]) -
     Userinfo never overrides an ID-token claim, and is used only when its
     ``sub`` matches.
     """
+    if not token.get("id_token"):
+        # Without an ID token there is nothing signed to trust: an access
+        # token and userinfo alone don't prove who signed in, or for which client.
+        raise ValueError("the provider returned no ID token")
     claims = dict(token.get("userinfo") or {})
     if not claims.get("sub"):
         raise ValueError("the provider returned no valid ID token")
+    # Checked by Authlib (id_token_claims_options) already; checked again here
+    # so a change in how it is called can't quietly drop them.
+    if config.client_id not in _audiences(claims):
+        raise ValueError("the ID token is for another client")
+    if not _same_issuer(claims.get("iss"), config):
+        raise ValueError("the ID token is from another issuer")
     missing_groups = _claim(claims, config.groups_claim) is None
     missing_name = not any(claims.get(k) for k in ("name", "preferred_username", "email"))
     if missing_groups or missing_name:
-        metadata = await client.load_server_metadata()
+        metadata = await checked_metadata(client, config)
         if metadata.get("userinfo_endpoint"):
             try:
                 extra = dict(await client.userinfo(token=token))
             except Exception as exc:  # noqa: BLE001 — optional top-up
-                logger.warning("Sign-in: userinfo request failed: %s", type(exc).__name__)
+                logger.warning(
+                    "Sign-in: userinfo request failed: %s", type(exc).__name__
+                )  # log only
                 extra = {}
             if extra.get("sub") == claims["sub"]:
                 for key, value in extra.items():
@@ -140,6 +310,10 @@ async def test_connection(config: AuthConfig, redirect_uri: str) -> dict[str, An
     (the code is what's wrong) and ``invalid_client`` (or 401) when it has not.
     Any other answer leaves the credentials unchecked; only a real sign-in
     proves them, which is what turning sign-in on requires anyway.
+
+    The answer uses a short fixed set of reasons: no status codes, exception
+    names or text from the far end, so the test can't be used to read other
+    servers. Redirects are not followed.
     """
     problems: list[str] = []
     notes: list[str] = []
@@ -155,7 +329,9 @@ async def test_connection(config: AuthConfig, redirect_uri: str) -> dict[str, An
     if not config.issuer or not config.client_id:
         problems.append("Set the issuer and the client ID first.")
         return result
-    bad = check_url(config.issuer, what="The issuer")
+    bad = check_url(config.issuer, what="The issuer") or check_host(
+        config.issuer, what="The issuer"
+    )
     if bad:
         problems.append(bad + ".")
         return result
@@ -167,37 +343,36 @@ async def test_connection(config: AuthConfig, redirect_uri: str) -> dict[str, An
             resp = await http.get(config.discovery_url, headers={"Accept": "application/json"})
             metadata = resp.json() if resp.status_code == 200 else None
         except (httpx2.HTTPError, ValueError) as exc:
-            problems.append(f"Couldn't read {config.discovery_url}: {type(exc).__name__}.")
+            logger.info("Sign-in test: discovery failed: %s", type(exc).__name__)
+            problems.append("Couldn't reach the issuer.")
             return result
         if not isinstance(metadata, dict):
             problems.append(
-                f"{config.discovery_url} answered {resp.status_code}, not a discovery document."
+                "The issuer didn't answer with a discovery document. Check the issuer URL."
             )
             return result
-        result["issuer"] = metadata.get("issuer")
-        for key in ("issuer", "authorization_endpoint", "token_endpoint", "jwks_uri"):
-            if not metadata.get(key):
-                problems.append(f"The discovery document has no {key}.")
+        problems.extend(metadata_problems(metadata, config))
         if problems:
             return result
-        if str(metadata["issuer"]).rstrip("/") != config.issuer.rstrip("/").removesuffix(
-            "/.well-known/openid-configuration"
-        ):
-            notes.append(f"The provider calls itself {metadata['issuer']}; use that as the issuer.")
+        result["issuer"] = metadata["issuer"]  # equal to the configured one (checked)
         methods = metadata.get("code_challenge_methods_supported")
         if isinstance(methods, list) and "S256" not in methods:
             problems.append("The provider doesn't offer PKCE (S256).")
         result["end_session"] = bool(metadata.get("end_session_endpoint"))
 
         try:
-            jwks = (await http.get(metadata["jwks_uri"])).json()
-            if not isinstance(jwks, dict) or not jwks.get("keys"):
-                problems.append(
-                    "The provider publishes no signing keys. In Authentik, choose a signing key "
-                    "on the provider."
-                )
+            jwks_resp = await http.get(metadata["jwks_uri"])
+            jwks = jwks_resp.json() if jwks_resp.status_code == 200 else None
         except (httpx2.HTTPError, ValueError) as exc:
-            problems.append(f"Couldn't read the provider's keys: {type(exc).__name__}.")
+            logger.info("Sign-in test: keys failed: %s", type(exc).__name__)
+            jwks = None
+        if not isinstance(jwks, dict):
+            problems.append("Couldn't read the provider's signing keys.")
+        elif not jwks.get("keys"):
+            problems.append(
+                "The provider publishes no signing keys. In Authentik, choose a signing key "
+                "on the provider."
+            )
 
         data = {
             "grant_type": "authorization_code",
@@ -212,7 +387,8 @@ async def test_connection(config: AuthConfig, redirect_uri: str) -> dict[str, An
         try:
             token_resp = await http.post(metadata["token_endpoint"], data=data, auth=auth)
             try:
-                error = (token_resp.json() or {}).get("error")
+                body = token_resp.json()
+                error = body.get("error") if isinstance(body, dict) else None
             except ValueError:
                 error = None
             if error == "invalid_client" or token_resp.status_code == 401:
@@ -225,7 +401,8 @@ async def test_connection(config: AuthConfig, redirect_uri: str) -> dict[str, An
                     "The provider's answer didn't show whether the client secret is right."
                 )
         except httpx2.HTTPError as exc:
-            problems.append(f"Couldn't reach the token endpoint: {type(exc).__name__}.")
+            logger.info("Sign-in test: token endpoint failed: %s", type(exc).__name__)
+            problems.append("Couldn't reach the token endpoint.")
 
     result["ok"] = not problems
     return result

@@ -13,6 +13,11 @@ On: every request needs a session except
   network. "Direct" means it carries no ``X-Forwarded-For``, ``X-Real-IP`` or
   ``Forwarded`` header: a request a proxy passed on is never trusted by its
   peer address, so a reverse proxy on the same host can't open the app.
+  It must also be addressed to a name DNS rebinding can't use: its ``Host``
+  is ``localhost``, ``*.localhost`` or an IP literal (``check_trusted_host``).
+  A page on an attacker's domain that rebinds to 127.0.0.1 (say, through a
+  ``kubectl port-forward``) arrives with the attacker's host name and gets no
+  bypass.
 
 Without a session, an ``/api/*`` request gets ``401`` JSON (never a redirect),
 a page (``GET``/``HEAD`` outside ``/api``) is sent to ``/api/auth/login`` with
@@ -71,9 +76,23 @@ def _proxied(scope: Scope) -> bool:
     return any(name.lower() in _PROXY_HEADERS for name, _ in scope.get("headers", []))
 
 
+def _trusted_host(scope: Scope) -> bool:
+    """Whether the Host header is a loopback name or an IP literal (not a rebindable name)."""
+    from fastapi import HTTPException
+    from starlette.requests import HTTPConnection
+
+    from app.api.guards import check_trusted_host
+
+    try:
+        check_trusted_host(HTTPConnection(scope))  # reads only the headers
+    except HTTPException:
+        return False
+    return True
+
+
 def bypass_reason(scope: Scope, config: auth_config.AuthConfig) -> str | None:
     """``"loopback"`` or ``"trusted-network"`` for a direct request that skips sign-in."""
-    if _proxied(scope):
+    if _proxied(scope) or not _trusted_host(scope):
         return None
     client = scope.get("client")
     host = client[0] if client else None
@@ -100,7 +119,8 @@ async def current_user(scope: Scope) -> sessions.SignedInUser | None:
     """The signed-in user for a request's session cookie, or None."""
     config = auth_config.current()
     secret = await auth_config.ensure_session_secret()
-    value = sessions.cookie_value(scope.get("headers", []), sessions.SESSION_COOKIE)
+    name = sessions.session_cookie_name(scope, config)
+    value = sessions.cookie_value(scope.get("headers", []), name)
     if value is None:
         return None
     return await sessions.lookup(config, secret, value)

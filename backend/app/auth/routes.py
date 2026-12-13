@@ -8,20 +8,34 @@ sign-in stays off. ``PUT /api/auth/settings`` never changes the switch, and
 while sign-in is on it refuses changes to the provider settings (turn it off
 first) and to the allowed groups when they would shut out the person making
 the change.
+
+Who may change them:
+
+- Every settings route needs ``require_localhost_or_lan`` (loopback, or any
+  peer once LAN access is on), like the other routes that make the server
+  send requests.
+- While sign-in is off, saving settings and turning it on also need proof of
+  owning the server: the request comes from this machine (the loopback
+  bypass: loopback peer, loopback or IP Host, not proxied), or it carries the
+  setup code Engram writes to its own log (``app.auth.setup_code``).
+- While it is on, every change (and turning it off) needs the loopback bypass
+  or a signed-in user in the admin groups (blank: anyone allowed in).
 """
 
 from __future__ import annotations
 
 import logging
 import re
+from dataclasses import replace
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
+from app.api.guards import require_localhost_or_lan
 from app.auth import config as auth_config
-from app.auth import provider, sessions
+from app.auth import provider, sessions, setup_code
 from app.auth.config import (
     FIELDS,
     MAX_SESSION_HOURS,
@@ -31,7 +45,7 @@ from app.auth.config import (
     parse_networks,
     split_list,
 )
-from app.auth.middleware import SCOPE_KEY
+from app.auth.middleware import SCOPE_KEY, bypass_reason
 from app.auth.urls import (
     is_https,
     on_public_origin,
@@ -52,6 +66,17 @@ ENABLE_DENIED = "/settings?sign_in=denied"
 # Settings that pick the provider, client or redirect URI. Changing one while
 # sign-in is on could leave nobody able to sign in, so it must be off first.
 PROVIDER_FIELDS = ("issuer", "client_id", "client_secret", "scopes", "public_url", "groups_claim")
+NEEDS_SETUP_CODE = (
+    "Enter the setup code from Engram's log. Settings can ask Engram to write one there."
+)
+NOT_ADMIN = (
+    "Only an admin can change the sign-in settings while sign-in is on: someone in the "
+    "admin groups (or, with none set, anyone allowed in), or a request from Engram's own machine."
+)
+ALLOW_EVERYONE = (
+    "No allowed groups are set, so everyone with an account at the provider could sign in. "
+    "Set the allowed groups, or confirm that this is what you want."
+)
 _CLAIM_RE = re.compile(r"^[A-Za-z0-9_.:\-/]{1,100}$")
 
 
@@ -87,6 +112,7 @@ class AuthSettings(BaseModel):
     client_id: str
     client_secret: str
     allowed_groups: str
+    admin_groups: str
     groups_claim: str
     scopes: str
     session_hours: int
@@ -96,6 +122,11 @@ class AuthSettings(BaseModel):
     # Settings fixed by an environment variable (read-only here), and their names.
     locked: list[str]
     env_names: dict[str, str]
+    # Saving and turning on need the setup code from the log (sign-in is off and
+    # this request isn't from Engram's own machine).
+    setup_code_needed: bool
+    # Whether this caller may change anything (while on: an admin, or loopback).
+    can_change: bool
 
 
 class AuthSettingsUpdate(BaseModel):
@@ -106,11 +137,27 @@ class AuthSettingsUpdate(BaseModel):
     client_secret: str | None = None
     clear_client_secret: bool = False
     allowed_groups: str | None = None
+    admin_groups: str | None = None
     groups_claim: str | None = None
     scopes: str | None = None
     session_hours: int | None = Field(default=None, ge=1, le=MAX_SESSION_HOURS)
     public_url: str | None = None
     trusted_networks: str | None = None
+    # While off (and not from this machine): the code from Engram's log.
+    setup_code: str | None = None
+    # Confirms that blank allowed groups (while on) mean everyone at the provider.
+    allow_everyone: bool = False
+
+
+class EnableRequest(BaseModel):
+    # The code from Engram's log; not needed from Engram's own machine.
+    setup_code: str | None = None
+    # Confirms that blank allowed groups mean everyone with an account at the provider.
+    allow_everyone: bool = False
+
+
+class SetupCodeIssued(BaseModel):
+    detail: str
 
 
 class AuthTestResult(BaseModel):
@@ -136,6 +183,31 @@ class LogoutRequest(BaseModel):
 # Helpers -----------------------------------------------------------------
 
 
+def _from_this_machine(request: Request) -> bool:
+    """The loopback bypass: a direct loopback request addressed to a loopback or IP host."""
+    return bypass_reason(request.scope, auth_config.current()) == "loopback"
+
+
+def _may_change(config: AuthConfig, request: Request) -> bool:
+    if not config.enabled or _from_this_machine(request):
+        return True
+    caller = _caller(request)
+    return caller is not None and config.is_admin(caller.groups)
+
+
+def _require_admin(config: AuthConfig, request: Request) -> None:
+    """While sign-in is on: 403 unless loopback or a signed-in admin."""
+    if not _may_change(config, request):
+        raise HTTPException(status_code=403, detail=NOT_ADMIN)
+
+
+def _require_owner(request: Request, code: str | None) -> None:
+    """While sign-in is off: 403 unless from this machine or with the setup code."""
+    if _from_this_machine(request) or setup_code.check(code):
+        return
+    raise HTTPException(status_code=403, detail=NEEDS_SETUP_CODE)
+
+
 def _settings_view(config: AuthConfig, request: Request) -> AuthSettings:
     return AuthSettings(
         enabled=config.enabled,
@@ -144,6 +216,7 @@ def _settings_view(config: AuthConfig, request: Request) -> AuthSettings:
         client_id=config.client_id,
         client_secret=MASK if config.client_secret else "",
         allowed_groups=", ".join(config.allowed_groups),
+        admin_groups=", ".join(config.admin_groups),
         groups_claim=config.groups_claim,
         scopes=config.scopes,
         session_hours=config.session_hours,
@@ -152,12 +225,14 @@ def _settings_view(config: AuthConfig, request: Request) -> AuthSettings:
         redirect_uri=redirect_uri(request.scope, config),
         locked=sorted(config.locked - {"session_secret"}),
         env_names={name: env for name, (_, env) in FIELDS.items() if name != "session_secret"},
+        setup_code_needed=not config.enabled and not _from_this_machine(request),
+        can_change=_may_change(config, request),
     )
 
 
 def _set_session_cookie(response, value: str, request: Request, config: AuthConfig) -> None:
     response.set_cookie(
-        sessions.SESSION_COOKIE,
+        sessions.session_cookie_name(request.scope, config),
         value,
         max_age=config.session_hours * 3600,
         path="/",
@@ -181,6 +256,7 @@ async def _start_flow(request: Request, config: AuthConfig, *, mode: str, next_p
     """The provider's authorization URL and the flow cookie value for a new sign-in."""
     secret = await auth_config.ensure_session_secret()
     client = provider.client_for(config)
+    await provider.checked_metadata(client, config)
     flow: dict[str, Any] = {}
     request.scope["session"] = flow  # where Authlib keeps state, nonce and the PKCE verifier
     callback = redirect_uri(request.scope, config)
@@ -241,7 +317,7 @@ async def me(request: Request) -> AuthMe:
     can_end = False
     if user is not None and user.id_token:
         try:
-            metadata = await provider.client_for(config).load_server_metadata()
+            metadata = await provider.checked_metadata(provider.client_for(config), config)
             can_end = bool(metadata.get("end_session_endpoint"))
         except Exception:  # noqa: BLE001 — only decides whether to offer a button
             can_end = False
@@ -272,6 +348,12 @@ async def login(request: Request, next: str | None = Query(default=None)):  # no
         )
     try:
         url, cookie = await _start_flow(request, config, mode="sign-in", next_path=target)
+    except provider.ProviderRefused as exc:
+        logger.error("Sign-in: the provider's settings are refused: %s", exc)
+        return JSONResponse(
+            {"detail": "The sign-in provider's settings are refused. Run the test in Settings."},
+            status_code=502,
+        )
     except Exception as exc:  # noqa: BLE001 — the provider is down or misconfigured
         logger.exception(
             "Sign-in: couldn't start at the provider: %s", sanitize_log_value(repr(exc))
@@ -293,8 +375,11 @@ def _quote(value: str) -> str:
 async def callback(request: Request):
     """Where the provider sends the browser back. Finishes the sign-in (or the enable)."""
     config = auth_config.current()
-    secret = await auth_config.ensure_session_secret()
-    flow = sessions.load_flow(secret, request.cookies.get(sessions.FLOW_COOKIE))
+    # Never makes a secret: /login and /enable made one before sending the
+    # browser off, so without one there is no flow to finish.
+    secret = auth_config.existing_session_secret()
+    raw_flow = request.cookies.get(sessions.FLOW_COOKIE)
+    flow = sessions.load_flow(secret, raw_flow) if secret and raw_flow else None
     mode = (flow or {}).get("mode", "sign-in")
     enabling = mode == "enable"
     failed = ENABLE_FAILED if enabling else SIGNED_OUT_PATH + "?reason=failed"
@@ -310,7 +395,10 @@ async def callback(request: Request):
     client = provider.client_for(config)
     request.scope["session"] = flow
     try:
-        token = await client.authorize_access_token(request)
+        metadata = await provider.checked_metadata(client, config)
+        token = await client.authorize_access_token(
+            request, claims_options=provider.id_token_claims_options(metadata, config)
+        )
         claims = await provider.claims_from_token(client, config, token)
     except Exception as exc:  # noqa: BLE001 — every failure ends the same way
         logger.warning("Sign-in failed at the callback: %s", sanitize_log_value(repr(exc))[:300])
@@ -330,7 +418,14 @@ async def callback(request: Request):
         if "enabled" in config.locked:
             return _failed(failed, request, config)
         await auth_config.write(auth_enabled=True)
-        config = await auth_config.reload()
+        # On in memory first, from the value just written: if reading the
+        # settings back fails, the switch still matches the database (on).
+        auth_config.mark_enabled()
+        try:
+            config = await auth_config.reload()
+        except Exception:  # noqa: BLE001 — stays on (fail closed)
+            logger.exception("Sign-in turned on, but reading the settings back failed")
+            config = auth_config.current()
         logger.info("Sign-in turned on after a successful sign-in")
 
     cookie, user = await sessions.create(
@@ -354,16 +449,20 @@ async def callback(request: Request):
 async def logout(request: Request, body: LogoutRequest | None = None):
     """End this browser's session. ``everywhere`` also ends it at the provider, where offered."""
     config = auth_config.current()
-    target = SIGNED_OUT_PATH if auth_config.is_enabled() else "/"
+    enabled = auth_config.is_enabled()
+    target = SIGNED_OUT_PATH if enabled else "/"
     user = None
-    value = request.cookies.get(sessions.SESSION_COOKIE)
-    if value:
-        secret = await auth_config.ensure_session_secret()
+    name = sessions.session_cookie_name(request.scope, config)
+    value = request.cookies.get(name)
+    secret = auth_config.existing_session_secret()
+    if value and enabled and secret:
+        # (While off there are no sessions: turning it off ended them all.
+        # Nothing is looked up, so no secret is made just for this.)
         user = await sessions.end(config, secret, value)
     if body and body.everywhere and user is not None and config.complete:
         try:
             client = provider.client_for(config)
-            metadata = await client.load_server_metadata()
+            metadata = await provider.checked_metadata(client, config)
             if metadata.get("end_session_endpoint"):
                 result = await client.create_logout_url(
                     post_logout_redirect_uri=public_origin(request.scope, config) + SIGNED_OUT_PATH,
@@ -375,7 +474,7 @@ async def logout(request: Request, body: LogoutRequest | None = None):
             logger.warning("Sign-out at the provider unavailable: %s", type(exc).__name__)
     response = JSONResponse({"redirect": target})
     response.delete_cookie(
-        sessions.SESSION_COOKIE,
+        name,
         path="/",
         httponly=True,
         secure=is_https(request.scope, config),
@@ -387,17 +486,34 @@ async def logout(request: Request, body: LogoutRequest | None = None):
 
 # Settings ----------------------------------------------------------------
 
+_GUARDED = [Depends(require_localhost_or_lan)]
 
-@router.get("/settings", response_model=AuthSettings)
+
+@router.get("/settings", response_model=AuthSettings, dependencies=_GUARDED)
 async def get_settings(request: Request) -> AuthSettings:
     """The Sign-in settings, with the redirect URI to give the provider."""
     return _settings_view(await auth_config.reload(), request)
 
 
-@router.put("/settings", response_model=AuthSettings)
+@router.post("/setup-code", response_model=SetupCodeIssued, dependencies=_GUARDED)
+async def ask_for_setup_code(request: Request) -> SetupCodeIssued:
+    """Write the setup code to Engram's log (the same one again while it lasts)."""
+    config = await auth_config.reload()
+    if config.enabled:
+        raise HTTPException(status_code=409, detail="Sign-in is on: no setup code is needed.")
+    peer = request.client.host if request.client else "unknown"
+    setup_code.issue(asked_by=sanitize_log_value(peer)[:60])
+    return SetupCodeIssued(
+        detail="Engram wrote a setup code to its log. It lasts 30 minutes.",
+    )
+
+
+@router.put("/settings", response_model=AuthSettings, dependencies=_GUARDED)
 async def put_settings(body: AuthSettingsUpdate, request: Request) -> AuthSettings:
     """Save Sign-in settings. Never turns sign-in on or off."""
     config = await auth_config.reload()
+    if config.enabled:
+        _require_admin(config, request)
     changes: dict[str, Any] = {}
 
     def offer(name: str, value: Any, current: Any) -> None:
@@ -413,21 +529,29 @@ async def put_settings(body: AuthSettingsUpdate, request: Request) -> AuthSettin
 
     if body.issuer is not None:
         issuer = body.issuer.strip()
-        bad = check_url(issuer, what="The issuer")
+        bad = check_url(issuer, what="The issuer") or provider.check_host(issuer, what="The issuer")
         if bad:
             raise HTTPException(status_code=422, detail=bad)
         offer("issuer", issuer, config.issuer)
     if body.client_id is not None:
         offer("client_id", body.client_id.strip(), config.client_id)
+    new_secret = (body.client_secret or "").strip()
+    secret_sent = not body.clear_client_secret and new_secret not in ("", MASK)
     if body.clear_client_secret:
         offer("client_secret", "", config.client_secret)
-    elif body.client_secret is not None and body.client_secret.strip() not in ("", MASK):
-        offer("client_secret", body.client_secret.strip(), config.client_secret)
+    elif secret_sent:
+        offer("client_secret", new_secret, config.client_secret)
     if body.allowed_groups is not None:
         offer(
             "allowed_groups",
             ", ".join(split_list(body.allowed_groups)),
             ", ".join(config.allowed_groups),
+        )
+    if body.admin_groups is not None:
+        offer(
+            "admin_groups",
+            ", ".join(split_list(body.admin_groups)),
+            ", ".join(config.admin_groups),
         )
     if body.groups_claim is not None:
         claim = body.groups_claim.strip() or auth_config.DEFAULT_GROUPS_CLAIM
@@ -456,12 +580,26 @@ async def put_settings(body: AuthSettingsUpdate, request: Request) -> AuthSettin
         try:
             networks = parse_networks(body.trusted_networks)
         except ValueError as exc:
-            raise HTTPException(status_code=422, detail=f"Trusted networks: {exc}") from exc
+            raise HTTPException(status_code=422, detail=f"Trusted networks: {exc}.") from exc
         offer(
             "trusted_networks",
             ", ".join(str(n) for n in networks),
             ", ".join(str(n) for n in config.trusted_networks),
         )
+
+    if ("issuer" in changes or "client_id" in changes) and config.client_secret:
+        # The stored secret belongs to the old provider and client: never send
+        # it to a new one. It goes unless a new secret comes with the change.
+        if "client_secret" in config.locked:
+            raise HTTPException(
+                status_code=409,
+                detail=f"The client secret is set by {FIELDS['client_secret'][1]}; "
+                "change the issuer and client ID there too.",
+            )
+        if secret_sent:
+            changes["client_secret"] = new_secret
+        else:
+            changes.setdefault("client_secret", "")
 
     if config.enabled:
         blocked = [name for name in PROVIDER_FIELDS if name in changes]
@@ -469,14 +607,30 @@ async def put_settings(body: AuthSettingsUpdate, request: Request) -> AuthSettin
             raise HTTPException(
                 status_code=409, detail="Turn sign-in off before changing the provider settings."
             )
+        future = replace(
+            config,
+            allowed_groups=split_list(
+                changes.get("allowed_groups", ",".join(config.allowed_groups))
+            ),
+            admin_groups=split_list(changes.get("admin_groups", ",".join(config.admin_groups))),
+        )
+        if "allowed_groups" in changes and not future.allowed_groups and not body.allow_everyone:
+            raise HTTPException(status_code=409, detail=ALLOW_EVERYONE)
         caller = _caller(request)
-        if "allowed_groups" in changes and caller is not None:
-            future = AuthConfig(allowed_groups=split_list(changes["allowed_groups"]))
+        if caller is not None and not _from_this_machine(request):
             if not future.groups_allowed(caller.groups):
                 raise HTTPException(
                     status_code=409,
                     detail="You aren't in any of those groups, so this would sign you out.",
                 )
+            if not future.is_admin(caller.groups):
+                raise HTTPException(
+                    status_code=409,
+                    detail="You aren't in any of the admin groups, so you couldn't change "
+                    "these settings again.",
+                )
+    elif changes:
+        _require_owner(request, body.setup_code)
 
     if changes:
         await auth_config.write(**{FIELDS[name][0]: value for name, value in changes.items()})
@@ -486,17 +640,20 @@ async def put_settings(body: AuthSettingsUpdate, request: Request) -> AuthSettin
     return _settings_view(await auth_config.reload(), request)
 
 
-@router.post("/test", response_model=AuthTestResult)
+@router.post("/test", response_model=AuthTestResult, dependencies=_GUARDED)
 async def test_settings(request: Request) -> AuthTestResult:
     """Check the saved settings against the provider, without a browser."""
     config = await auth_config.reload()
+    if config.enabled:
+        _require_admin(config, request)
     result = await provider.test_connection(config, redirect_uri(request.scope, config))
     return AuthTestResult(**result)
 
 
-@router.post("/enable", response_model=AuthRedirect)
-async def enable(request: Request):
+@router.post("/enable", response_model=AuthRedirect, dependencies=_GUARDED)
+async def enable(request: Request, body: EnableRequest | None = None):
     """Begin turning sign-in on: test, then sign in for real. The callback switches it on."""
+    body = body or EnableRequest()
     config = await auth_config.reload()
     if "enabled" in config.locked:
         raise HTTPException(
@@ -506,11 +663,20 @@ async def enable(request: Request):
         raise HTTPException(status_code=409, detail="Sign-in is already on.")
     if not config.complete:
         raise HTTPException(status_code=400, detail="Set the issuer and the client ID first.")
+    _require_owner(request, body.setup_code)
+    if not _from_this_machine(request) and not config.public_url.startswith("https://"):
+        raise HTTPException(
+            status_code=409,
+            detail="Set the public URL to the https:// address Engram is opened at first. "
+            "Sign-in cookies need https (except on Engram's own machine).",
+        )
     if not on_public_origin(request.scope, config):
         raise HTTPException(
             status_code=409,
             detail=f"Open Engram at {config.public_url} to turn sign-in on.",
         )
+    if not config.allowed_groups and not body.allow_everyone:
+        raise HTTPException(status_code=409, detail=ALLOW_EVERYONE)
     result = await provider.test_connection(config, redirect_uri(request.scope, config))
     if not result["ok"]:
         raise HTTPException(
@@ -526,7 +692,7 @@ async def enable(request: Request):
     return _flow_redirect(url, cookie, request, config, as_json=True)
 
 
-@router.post("/disable", response_model=AuthSettings)
+@router.post("/disable", response_model=AuthSettings, dependencies=_GUARDED)
 async def disable(request: Request) -> AuthSettings:
     """Turn sign-in off and end every session."""
     config = await auth_config.reload()
@@ -534,6 +700,9 @@ async def disable(request: Request) -> AuthSettings:
         raise HTTPException(
             status_code=409, detail=f"Set by {FIELDS['enabled'][1]}; change it there."
         )
+    if not config.enabled:
+        return _settings_view(config, request)
+    _require_admin(config, request)
     await auth_config.write(auth_enabled=False)
     await sessions.end_all()
     logger.info("Sign-in turned off")

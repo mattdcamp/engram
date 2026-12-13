@@ -29,9 +29,14 @@ from sqlalchemy import delete
 from sqlmodel import select
 
 from app.auth.config import AuthConfig
+from app.auth.urls import is_https
 from app.models.auth_session import AuthSession
 
 SESSION_COOKIE = "engram_session"
+# On https the session cookie carries the __Host- prefix: the browser then
+# takes it only with Secure, Path=/ and no Domain, so a sibling subdomain or a
+# plain-http page can't plant one. On http (a LAN address, loopback) the plain name.
+SECURE_SESSION_COOKIE = "__Host-" + SESSION_COOKIE
 FLOW_COOKIE = "engram_auth_flow"
 FLOW_COOKIE_PATH = "/api/auth"
 FLOW_MAX_AGE = 600
@@ -41,6 +46,11 @@ _FLOW_SALT = "engram-auth-flow"
 # and disable drop it from the cache at once; this only bounds a change made by
 # another route of entry (a hand edit of the database).
 CACHE_SECONDS = 10.0
+
+
+def session_cookie_name(scope, config: AuthConfig) -> str:
+    """The session cookie's name for this request: the only one read or written for it."""
+    return SECURE_SESSION_COOKIE if is_https(scope, config) else SESSION_COOKIE
 
 
 @dataclass(frozen=True)

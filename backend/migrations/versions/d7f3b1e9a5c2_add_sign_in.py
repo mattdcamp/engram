@@ -29,6 +29,7 @@ _STRING_COLUMNS = (
     "auth_client_id",
     "auth_client_secret",
     "auth_allowed_groups",
+    "auth_admin_groups",
     "auth_public_base_url",
     "auth_trusted_networks",
     "auth_session_secret",

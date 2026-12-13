@@ -345,6 +345,8 @@ class AppConfig(SQLModel, table=True):
     auth_client_secret: str = ""  # redacted on read, like the other secrets
     # Comma-separated group names; empty means any user the provider signs in
     auth_allowed_groups: str = ""
+    # Who may change the Sign-in settings while it is on; empty: as allowed
+    auth_admin_groups: str = ""
     auth_groups_claim: str = Field(
         default="groups", sa_column_kwargs={"server_default": text("'groups'")}
     )
