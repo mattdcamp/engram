@@ -14,6 +14,7 @@ const track = (id: number, extra: Partial<ReviewTrack>): ReviewTrack => ({
     match_confidence: 0.9,
     video_resolution: null,
     is_extra: false,
+    sources: [],
     ...extra,
 });
 
@@ -26,6 +27,7 @@ const plan = (tracks: ReviewTrack[], extra: Partial<ReviewPlan> = {}): ReviewPla
     groups: [],
     tracks,
     blockers: [],
+    identity_sources: [],
     primary_action: { code: 'file_episodes', label: '', enabled: true, title_id: null, requires_confirmation: false, keeps_extras: 0, deletes_rips: 0, },
     ...extra,
 });

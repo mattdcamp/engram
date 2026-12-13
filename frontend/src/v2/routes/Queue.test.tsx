@@ -19,6 +19,7 @@ const track = (index: number, extra: Partial<ReviewTrack>): ReviewTrack => ({
     match_confidence: 0.9,
     video_resolution: '1080p',
     is_extra: false,
+    sources: [],
     ...extra,
 });
 
@@ -42,6 +43,7 @@ const moviePlan: ReviewPlan = {
         track(5, { group: 'extras', suggested_action: 'discard', duration_seconds: 300, reason: { code: 'too_short', text: '5 min: too short to be the feature', evidence: {} } }),
     ],
     blockers: [],
+    identity_sources: [],
     primary_action: action({ label: 'Add #0 to the library as the movie, delete 1 other rip', title_id: 100, requires_confirmation: true, deletes_rips: 1 }),
 };
 
@@ -57,6 +59,7 @@ const tvPlan: ReviewPlan = {
         track(2, { suggested_action: 'assign', matched_episode: 'S01E03', match_confidence: 0.4, reason: { code: 'low_confidence', text: 'Best guess S01E03 (40%)', evidence: {} } }),
     ],
     blockers: [{ code: 'needs_choice', text: '1 track needs an episode', count: 1 }],
+    identity_sources: [],
     primary_action: action({ code: 'choose', label: 'Choose 1 more', enabled: false }),
 };
 
@@ -153,6 +156,23 @@ describe('the review queue', () => {
         expect(within(card(2)).getByRole('button', { name: /Firefly/ })).toHaveAttribute('aria-expanded', 'false');
         expect(await within(card(2)).findByText('1 track needs an episode')).toBeInTheDocument();
         expect(card(2).querySelector('[data-panel]')).toBeNull();
+    });
+
+    it('shows which sources named the disc, with their details on a tap', async () => {
+        const named: ReviewPlan = {
+            ...moviePlan,
+            identity_sources: [
+                { key: 'tmdb', label: 'TMDB', confidence: 0.7, stance: 'picked', summary: 'Blade Runner (1982)', details: [{ label: 'TMDB id', value: '78' }] },
+                { key: 'runtime', label: 'Runtime', confidence: null, stance: 'disagrees', summary: 'Feature is 146 min; TMDB says 117.', details: [] },
+            ],
+        };
+        stubServer({ 1: named, 2: tvPlan });
+        await renderQueue('/review/1');
+        const list = await within(card(1)).findByRole('list', { name: "Where the disc's identity came from" });
+        const tmdb = within(list).getByRole('button', { name: /^TMDB 70%/ });
+        expect(within(list).getByRole('button', { name: /^Runtime, disagrees/ })).toBeInTheDocument();
+        fireEvent.click(tmdb);
+        expect(within(card(1)).getByRole('group', { name: 'TMDB details' })).toHaveTextContent('TMDB id78');
     });
 
     it('shows where the movie would be filed', async () => {
