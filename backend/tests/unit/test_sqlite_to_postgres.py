@@ -17,6 +17,7 @@ from sqlmodel import Session, SQLModel
 import app.models  # noqa: F401
 from app.models import (
     AppConfig,
+    AuthSession,
     BoxSet,
     DiscContribution,
     DiscJob,
@@ -189,6 +190,7 @@ def _make_source(path, *, orphan=False):
             ShowOrderingPreference(tmdb_id=1400, ordering="dvd", tvdb_suggestion_dismissed=True)
         )
         session.add(BoxSet(kind="show", name="Show", tmdb_id=1400, season_first=1, season_last=2))
+        session.add(AuthSession(id_hash="h", subject="s", created_at=when, expires_at=when))
         session.add(PushVapidKeys(public_key="pub", private_key_pem="pem", created_at=when))
         session.add(
             PushDevice(
