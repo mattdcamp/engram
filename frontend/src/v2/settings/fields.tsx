@@ -386,7 +386,7 @@ function RemoveButton({ label, confirm, run }: { label: string; confirm: string;
             <Dialog.Trigger className={`${buttonClass} text-bad`}>Remove</Dialog.Trigger>
             <Dialog.Portal>
                 <Dialog.Backdrop className="fixed inset-0 z-20 bg-black/50 backdrop-blur-sm" />
-                <Dialog.Popup className="fixed inset-x-4 bottom-4 z-30 mx-auto max-w-md rounded-lg bg-surface p-4 text-ink shadow-lg border border-line focus:outline-none sm:top-1/3 sm:bottom-auto">
+                <Dialog.Popup className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 mx-auto max-w-md rounded-lg bg-surface p-4 text-ink shadow-lg border border-line focus:outline-none sm:top-1/3 sm:bottom-auto">
                     <Dialog.Title className="text-base font-semibold">{label}?</Dialog.Title>
                     <Dialog.Description className="mt-1 text-sm text-muted">{confirm}</Dialog.Description>
                     {error && (
