@@ -62,6 +62,10 @@ is "In library" (a state) or "added" (in a sentence). v2 doesn't say "file", "fi
 "filing" for this; "file" only means a file on disk. The API keeps its own names (`filed`,
 `organizing`, `organized_to`): only the words people read changed.
 
+## Where a pick came from
+
+The review plan carries `identity_sources` for the disc and `sources` for each track (built in `backend/app/core/review_sources.py` from what the pipeline already stored): one entry per source that ran and left evidence (AI, Dialogue, Heuristics, TMDB, DiscDB, You, ...), with its own original confidence where it measured one (never review's 1.0), its stance on the answer as it stands, a summary and a few detail rows. `review/SourceBadges.tsx` draws them as small tap targets (`AI 95%`, `DiscDB`) at the top of the review card and beside each track's length; hover, focus or a tap opens the details, a second tap, Escape or a tap outside closes them, and on a phone they open as a sheet at the bottom. Tones: 75% and up good, 50% and up warn, below that bad (`review/sources.ts`).
+
 ## Regenerating the API client
 
 The client covers every backend endpoint. After changing any endpoint:
@@ -95,3 +99,14 @@ Settings, Jellyfin holds the server address Engram calls (an in-cluster one in p
 ## Commands
 
 Every action is a command (`commands/types.ts`): an id, a name, `perform`, and optionally a `shortcut`. A screen registers its commands with `useCommands([...])` and draws their buttons with `CommandButton`; the same definition appears in the palette (Ctrl/Cmd+K). To give an action a keyboard shortcut later, add `shortcut` to its definition.
+
+## Installed as an app
+
+v2 installs from the web: Install in Chrome and Edge, Add to Home Screen on Android and iOS. It then opens in its own window at `/`.
+
+- `public/manifest.webmanifest` names it, sets `display: standalone`, the dark bar and splash colours, the icons and two shortcuts (Review queue, History). `index.html` links it with `crossorigin="use-credentials"`: the gateway sign-in redirects any request without its cookie, the manifest included. The backend serves it as a root file (`application/manifest+json`, revalidated each time), not as an SPA route.
+- Icons live in `public/brand/web/` (`/brand/web/`): `icon-192/512` (the app icon), `maskable-192/512` (full-bleed, for Android's shapes) and `apple-touch-icon.png` (180px, opaque). Regenerate them from the mark with `npm run brand:web` (sharp, already a dev dependency).
+- `<meta name="theme-color">` has one tag per scheme; `ui/theme.ts` points both at the held theme's top-bar colour.
+- `ui/install.ts` keeps the browser's `beforeinstallprompt` (listened for in `main.tsx`, before rendering) and decides the offer: an Install button (the palette's "Install as an app", `app.install`, and a box under Settings' sections) where the browser has a prompt; "Tap Share, then Add to Home Screen" on iPhone and iPad; nothing when already running installed (`display-mode: standalone`) or where the browser can't install.
+- The page runs edge to edge (`viewport-fit=cover`): the top bar, the page and anything fixed to the bottom pad by `env(safe-area-inset-*)`. A new bar or sheet fixed to an edge must do the same.
+- No service worker yet. Nothing needs one to install, and one that caches would risk an old build after a deploy or a cached page in place of the sign-in. Push notifications will add one (no fetch handler, no caching); registering it later needs no reinstall.

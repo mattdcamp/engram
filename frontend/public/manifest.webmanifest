@@ -1,0 +1,30 @@
+{
+    "id": "/",
+    "name": "Engram",
+    "short_name": "Engram",
+    "description": "Rip discs, review the matches and add them to the library.",
+    "lang": "en",
+    "start_url": "/",
+    "scope": "/",
+    "display": "standalone",
+    "background_color": "#0d0e11",
+    "theme_color": "#16181d",
+    "icons": [
+        { "src": "/brand/web/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "/brand/web/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "/brand/web/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+        { "src": "/brand/web/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    ],
+    "shortcuts": [
+        {
+            "name": "Review queue",
+            "url": "/review",
+            "icons": [{ "src": "/brand/web/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+        },
+        {
+            "name": "History",
+            "url": "/history",
+            "icons": [{ "src": "/brand/web/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+        }
+    ]
+}

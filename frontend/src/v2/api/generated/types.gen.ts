@@ -3321,6 +3321,12 @@ export type ReviewPlanResponse = {
      */
     groups: Array<ReviewGroupResponse>;
     /**
+     * Identity Sources
+     *
+     * Who had a say on what the disc is, the one that picked it first.
+     */
+    identity_sources: Array<ReviewSourceResponse>;
+    /**
      * Job Id
      */
     job_id: number;
@@ -3440,6 +3446,62 @@ export type ReviewRequest = {
 };
 
 /**
+ * ReviewSourceDetailResponse
+ *
+ * One short fact behind a source's answer ("Samples": "6 of 10 matched").
+ */
+export type ReviewSourceDetailResponse = {
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Value
+     */
+    value: string;
+};
+
+/**
+ * ReviewSourceResponse
+ *
+ * A source that had a say on a disc's identity or a track's episode.
+ *
+ * ``key``: ``you``, ``ai``, ``dialogue``, ``fingerprint``, ``heuristics``,
+ * ``tmdb``, ``discdb``, ``network``, ``runtime``, ``ai_name``, ``import``.
+ * ``confidence`` is the source's own, 0..1, as it first measured it (never
+ * the 1.0 review writes); null where the source measures none (a DiscDB hit,
+ * a runtime rule, a person's choice). ``stance`` is relative to the answer
+ * as it stands: ``picked`` it, ``agrees``, ``disagrees``, ``unsure`` (ran,
+ * no answer) or ``info`` (answers another question).
+ */
+export type ReviewSourceResponse = {
+    /**
+     * Confidence
+     */
+    confidence: number | null;
+    /**
+     * Details
+     */
+    details: Array<ReviewSourceDetailResponse>;
+    /**
+     * Key
+     */
+    key: string;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Stance
+     */
+    stance: 'picked' | 'agrees' | 'disagrees' | 'unsure' | 'info';
+    /**
+     * Summary
+     */
+    summary: string;
+};
+
+/**
  * ReviewTrackResponse
  *
  * One track: its group, why it is there, and what the reviewer should do.
@@ -3466,6 +3528,12 @@ export type ReviewTrackResponse = {
      */
     matched_episode: string | null;
     reason: ReviewReasonResponse;
+    /**
+     * Sources
+     *
+     * Who had a say on this track's episode, the one that picked it first.
+     */
+    sources: Array<ReviewSourceResponse>;
     /**
      * State
      */

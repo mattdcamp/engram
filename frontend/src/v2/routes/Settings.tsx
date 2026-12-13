@@ -2,6 +2,7 @@ import { Tabs } from '@base-ui/react/tabs';
 import type { ComponentType } from 'react';
 import { usePreference } from '../api/preferences';
 import { AppearanceSection } from '../settings/Appearance';
+import { InstallApp } from '../settings/InstallApp';
 import {
     AiSection,
     FoldersSection,
@@ -71,6 +72,7 @@ export function Settings() {
                     </Tabs.Panel>
                 ))}
             </Tabs.Root>
+            <InstallApp />
             <section aria-label="Only in the old interface" className="rounded-lg border border-line px-3 py-2 text-sm">
                 <h2 className="font-medium">Only in the old interface</h2>
                 <ul className="mt-2 list-disc space-y-1 pl-5 text-muted">

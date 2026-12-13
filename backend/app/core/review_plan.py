@@ -23,6 +23,7 @@ from typing import Any, Literal
 
 from app.core.analyst import find_alternate_versions
 from app.core.episode_codes import format_episode_code, parse_episode_code
+from app.core.review_sources import Source, identity_sources, track_sources
 
 GroupKey = Literal["features", "alternates", "episodes", "extras", "not_ripped", "failed", "done"]
 
@@ -154,6 +155,8 @@ class TrackPlan:
     match_confidence: float = 0.0
     video_resolution: str | None = None
     is_extra: bool = False
+    # Who had a say on the track's episode, with each one's own confidence.
+    sources: list[Source] = field(default_factory=list)
 
 
 @dataclass
@@ -198,6 +201,8 @@ class ReviewPlan:
     tracks: list[TrackPlan]
     blockers: list[Blocker]
     primary_action: PrimaryAction
+    # Who had a say on what the disc is (name, kind, season).
+    identity_sources: list[Source] = field(default_factory=list)
 
 
 def _value(value: Any) -> Any:
@@ -433,6 +438,7 @@ def _plan_tracks(
     alternates = _alternates(titles) if is_movie else {}
     originals = set(alternates.values())
     plans: list[TrackPlan] = []
+    season = getattr(job, "detected_season", None)
 
     def plan(title, group, action, reason) -> TrackPlan:
         return TrackPlan(
@@ -447,6 +453,7 @@ def _plan_tracks(
             match_confidence=title.match_confidence or 0.0,
             video_resolution=getattr(title, "video_resolution", None),
             is_extra=bool(getattr(title, "is_extra", False)),
+            sources=track_sources(title, season),
         )
 
     open_features: list[Any] = []
@@ -841,6 +848,7 @@ def build_review_plan(
         tracks=tracks,
         blockers=blockers,
         primary_action=primary,
+        identity_sources=identity_sources(job),
     )
 
 
