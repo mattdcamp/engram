@@ -82,6 +82,7 @@ REVIEW_FIELDS = frozenset(
         "ai_local_base_url",
         "discord_webhook_url",
         "fingerprint_server_url",
+        "jellyfin_url",
         "makemkv_path",
         "ffmpeg_path",
         "fpcalc_path",

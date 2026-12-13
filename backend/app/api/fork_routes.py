@@ -239,3 +239,39 @@ async def set_job_note(
     session.add(job)
     await session.commit()
     return NoteResponse(job_id=job.id or 0, note=job.note)
+
+
+class JellyfinLinkResponse(BaseModel):
+    """Where a finished disc's movie or show is in Jellyfin.
+
+    ``configured`` false: no Jellyfin address and key are saved, show nothing.
+    ``found`` false: Jellyfin has not scanned it in yet (or could not be asked).
+    """
+
+    configured: bool
+    found: bool
+    url: str | None = None
+
+
+@router.get("/jobs/{job_id}/jellyfin", response_model=JellyfinLinkResponse)
+async def get_job_jellyfin_link(
+    job: Annotated[DiscJob, Depends(get_job_or_404)],
+) -> JellyfinLinkResponse:
+    """Look the disc's TMDB id up in Jellyfin and return a link that opens it.
+
+    The lookup runs here so the Jellyfin key never reaches the browser. Never
+    an error for a Jellyfin problem: that reads as not found.
+    """
+    from app.services import jellyfin_service
+    from app.services.config_service import get_config
+
+    config = await get_config()
+    if not jellyfin_service.configured(config):
+        return JellyfinLinkResponse(configured=False, found=False)
+    content_type = getattr(job.content_type, "value", job.content_type) or ""
+    link = await jellyfin_service.find_item(
+        config, str(content_type), job.tmdb_id, job.tmdb_name or job.detected_title
+    )
+    if link is None:
+        return JellyfinLinkResponse(configured=True, found=False)
+    return JellyfinLinkResponse(configured=True, found=True, url=link.url)
