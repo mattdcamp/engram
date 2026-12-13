@@ -82,18 +82,22 @@ revision ids kept and SQLite behaviour unchanged:
 
 How it is proven:
 
-- SQLite (runs here): a test stamps a `create_all` database back to the baseline
-  and upgrades to head, checks the schema matches the models; a test compiles
-  every model table and every revision's column DDL for SQLite and asserts it is
-  identical to what it was before the portable pass (the strings are pinned
-  against `main` behaviour by rendering with the pass switched off).
+- SQLite (runs here): the existing `tests/unit/test_migration_idempotency.py`
+  already stamps a `create_all` database back and upgrades to head; it still
+  passes. `tests/unit/test_db_portable.py` compiles every model table for SQLite
+  with and without the portable pass (the pass records what it replaced) and
+  asserts the DDL text is identical, and that `str(server_default.arg)` is
+  unchanged for every column.
 - Postgres DDL without a server (runs here): compile every table for the
   `postgresql` dialect and assert no `DEFAULT 0/1` on a `BOOLEAN`, no
   `datetime(`, and `BIGINT` where values can pass 2^31.
-- Postgres server (opt-in, `ENGRAM_TEST_POSTGRES_URL`): `create_all` + stamp
-  head; stamp back to the baseline and `upgrade head` (every revision executes
-  its guard and the one unguarded `UPDATE`); `init_db()` against it twice; the
-  data move round trip.
+- Postgres server (opt-in, `ENGRAM_TEST_POSTGRES_URL`,
+  `tests/unit/test_postgres_optin.py`): `create_all` + stamp head; stamp back to
+  the baseline and `upgrade head` (every revision executes its guard and the one
+  unguarded `UPDATE`); the same with some columns and a table really missing;
+  `init_db()` twice; the reconcilers; an ORM round trip through asyncpg; the data
+  move round trip including the sequence reset. Written, not yet run (no server
+  here).
 
 ## The one-off data move
 
@@ -156,9 +160,9 @@ carried back; the reverse move is not built.
 | 7 | `app/database.py:366-375` | A failed `DROP COLUMN` aborts the whole Postgres transaction. | Savepoint per drop on Postgres. |
 | 8 | `app/database.py:216-219` | Self-heal only matches SQLite's message. | Also Postgres's. |
 | 9 | `app/models/app_config.py` (about 35 columns, e.g. :58, :76), `models/show_ordering.py`, `models/disc_job.py:161` | Boolean `server_default=text("0"/"1")`: `create_all` fails on Postgres ("default is of type integer"). | Portable pass renders `false`/`true` on Postgres; SQLite DDL and `str(server_default.arg)` unchanged (existing tests read it). `disc_job.py:161` uses the string `"0"`, which Postgres accepts. |
-| 10 | `app/models/fingerprint.py` (three `queued_at` columns) and five revisions | `server_default=text("(datetime('now'))")` is a SQLite function. | Renders `timezone('utc', now())` on Postgres. |
+| 10 | `app/models/fingerprint.py` (three `queued_at` columns) and five revisions | `server_default=text("(datetime('now'))")` is a SQLite function. | Renders `CURRENT_TIMESTAMP` on Postgres for the models' `TIMESTAMPTZ` columns, `timezone('utc', now())` for a revision's plain `sa.DateTime()`. |
 | 11 | `app/models/disc_job.py:339` `file_size_bytes`, and every other `int` | SQLite `INTEGER` is 64-bit, Postgres `INTEGER` is 32-bit: a 30 GB title overflows. | Non-key `Integer` columns get a `BIGINT` variant on Postgres (keys stay `INTEGER`, so SQLite's rowid alias is untouched). |
-| 12 | Every `default_factory=lambda: datetime.now(UTC)` (e.g. `models/rip_sample.py`, `history_edit.py`, `ui_preference.py`, `fingerprint.py`) | Columns are `TIMESTAMP WITHOUT TIME ZONE`; asyncpg refuses a timezone-aware value for them. SQLite silently drops the offset. | A Postgres-only type variant that drops `tzinfo` the same way SQLite does, so both engines store the same wall-clock UTC values. |
+| 12 | Every `datetime` field (e.g. `models/rip_sample.py`, `history_edit.py`, `disc_job.py`) | Feared: aware values into `TIMESTAMP WITHOUT TIME ZONE`, which asyncpg refuses. Found: the locked SQLModel 0.0.50 already types them as `UTCDateTime` (`DateTime(timezone=True)`, aware in, aware UTC out), so Postgres gets `TIMESTAMPTZ` and SQLite keeps storing naive UTC. | Nothing needed. Revisions' plain `sa.DateTime()` columns would be `TIMESTAMP` on Postgres, but they only run when a column is missing, and the reconcilers (which use the model types) run first. |
 | 13 | `migrations/versions/257485de2655...py:21` | `= 1` on a boolean. | Typed update. |
 | 14 | 60 of 66 `select(DiscTitle)` and about 26 `select(DiscJob)` have no `ORDER BY` (e.g. `app/api/routes.py:1493,1513,4818,5002,5983`, most of `services/job_manager.py`, `identification_coordinator.py`, `finalization_coordinator.py`) | SQLite returns rowid order in practice; Postgres returns heap order, which changes after an `UPDATE`. Anything that assumes title order without sorting may behave differently. | Not changed here (too wide for a branch that must not change SQLite). Listed as the main follow-up; the screens that show titles already sort (`routes.py:864,1053,1410`). |
 | 15 | Whole app | asyncpg is strict about Python types: a `float` into an `INTEGER` column or an `int` into a `VARCHAR` raises, where SQLite stores anything. | Not found by grep; only the opt-in tests and a real run would show it. |

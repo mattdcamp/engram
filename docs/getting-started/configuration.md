@@ -44,7 +44,7 @@ An optional `backend/.env` file can override server-level defaults. These settin
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `DATABASE_URL` | SQLite connection string | `sqlite+aiosqlite:///./engram.db` |
+| `DATABASE_URL` | SQLite connection string, or a Postgres one (`postgresql+asyncpg://user:pass@host:5432/engram`, experimental; see `docs/postgres-plan.md`) | `sqlite+aiosqlite:///./engram.db` |
 | `HOST` | Server bind address | `127.0.0.1` |
 | `PORT` | Server port | `8000` |
 | `DEBUG` | Enable simulation endpoints | `false` |
