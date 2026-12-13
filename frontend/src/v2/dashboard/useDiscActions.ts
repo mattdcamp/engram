@@ -16,7 +16,7 @@ import { errorText, jobKey, jobsKey, titlesKey, type Job } from '../api/queries'
 import type { Command } from '../commands/types';
 import { jobName } from '../format';
 import type { Confirmation } from './ConfirmDialog';
-import { canSkip, canUnskip, isPhysical, isRipHeld, READING, rerippable } from './discPhase';
+import { canSkip, canUnskip, inLibrary, isPhysical, isRipHeld, READING, rerippable } from './discPhase';
 
 export interface Outcome {
     tone: 'good' | 'warn' | 'bad';
@@ -186,7 +186,14 @@ export function useDiscActions(job: Job, titles: LiveTitle[] | undefined, recove
 }
 
 /** A track's actions: skip or un-skip before it rips, re-rip after a damaged read. */
-export function useTrackActions(job: Job, title: LiveTitle, report: (outcome: Outcome) => void, refresh: () => void, label: string) {
+export function useTrackActions(
+    job: Job,
+    title: LiveTitle,
+    report: (outcome: Outcome) => void,
+    refresh: () => void,
+    label: string,
+    beforeRip = true,
+) {
     const path = { job_id: job.id, title_id: title.id };
     const Label = label.charAt(0).toUpperCase() + label.slice(1);
     const done = (text: string) => () => {
@@ -198,7 +205,12 @@ export function useTrackActions(job: Job, title: LiveTitle, report: (outcome: Ou
         refresh();
     };
     const skip = useMutation({ ...skipTrackMutation(), onSuccess: done(`${Label} will not be ripped.`), onError: failed(`Could not skip ${label}`) });
-    const unskip = useMutation({ ...unskipTrackMutation(), onSuccess: done(`${Label} will be ripped.`), onError: failed(`Could not un-skip ${label}`) });
+    const inLib = inLibrary(title) !== null;
+    const unskip = useMutation({
+        ...unskipTrackMutation(),
+        onSuccess: done(`${Label} will be ripped.`),
+        onError: failed(inLib ? `Could not rip ${label} anyway` : `Could not un-skip ${label}`),
+    });
     const rerip = useMutation({ ...reripTrackMutation(), onSuccess: done(`Ripping ${label} again.`), onError: failed(`Could not re-rip ${label}`) });
     return {
         skip: {
@@ -211,9 +223,10 @@ export function useTrackActions(job: Job, title: LiveTitle, report: (outcome: Ou
         },
         unskip: {
             id: `track.unskip.${title.id}`,
-            name: `Un-skip ${label}`,
+            name: inLib ? `Rip ${label} anyway` : `Un-skip ${label}`,
             section: 'Tracks',
-            enabled: canUnskip(job, title),
+            keywords: inLib ? 'already in library un-skip' : undefined,
+            enabled: canUnskip(job, title, beforeRip),
             busy: unskip.isPending,
             perform: () => unskip.mutate({ path }),
         },

@@ -30,6 +30,11 @@ export function RippingSection() {
                     help="Some discs hold the film once per language, alike but for the scenes with on-screen text. When three or more such versions show which one the others came from, the others are skipped. A skipped version can be un-skipped."
                 />
                 <ToggleSetting
+                    field="rip_only_missing"
+                    label="Rip only what's missing"
+                    help="Skip a track when Engram knows it is already in the library: the same track from this disc was added before and its file is still there, or TheDiscDB names an episode the library holds at the same quality or better. A skipped track can be ripped anyway before the rip starts."
+                />
+                <ToggleSetting
                     field="disc_episode_entry"
                     label="Type in the episodes printed on a disc"
                     help="Adds “Episodes on disc” to a TV disc’s card. Type the season and episodes the disc prints (say season 1, episodes 5 to 8) and its tracks are matched only to those."
