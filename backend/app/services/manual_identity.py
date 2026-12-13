@@ -22,10 +22,15 @@ class ManualIdentity:
     season: int | None = None
     tmdb_id: int | None = None
     disc_number: int | None = None
+    # The classification_source recorded for the disc: "manual" for an armed
+    # answer, "box_set" when the active box set supplied it (box_sets.py).
+    source: str = "manual"
 
     def to_dict(self) -> dict:
-        """JSON-safe form for the WebSocket payload."""
-        return asdict(self)
+        """JSON-safe form for the WebSocket payload (the armed-drive shape, without ``source``)."""
+        data = asdict(self)
+        data.pop("source")
+        return data
 
 
 class ArmStore:

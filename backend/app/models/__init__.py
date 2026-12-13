@@ -1,6 +1,7 @@
 """Data models for UMA."""
 
 from app.models.app_config import AppConfig
+from app.models.box_set import BoxSet
 from app.models.disc_job import (
     TERMINAL_JOB_STATES,
     ContentType,
@@ -23,6 +24,7 @@ __all__ = [
     "TitleState",
     "ContentType",
     "AppConfig",
+    "BoxSet",
     "DiscContribution",
     "FingerprintContribution",
     "HistoryEdit",

@@ -63,7 +63,8 @@ class ReviewSourceResponse(BaseModel):
     """A source that had a say on a disc's identity or a track's episode.
 
     ``key``: ``you``, ``ai``, ``dialogue``, ``fingerprint``, ``heuristics``,
-    ``tmdb``, ``discdb``, ``network``, ``runtime``, ``ai_name``, ``import``.
+    ``tmdb``, ``discdb``, ``network``, ``runtime``, ``ai_name``, ``import``,
+    ``set`` (the active box set named the disc).
     ``confidence`` is the source's own, 0..1, as it first measured it (never
     the 1.0 review writes); null where the source measures none (a DiscDB hit,
     a runtime rule, a person's choice). ``stance`` is relative to the answer

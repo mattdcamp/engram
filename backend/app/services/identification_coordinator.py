@@ -215,7 +215,7 @@ def _apply_manual_identity(analysis, manual: ManualIdentity) -> None:
     analysis.tmdb_id = manual.tmdb_id
     analysis.tmdb_name = manual.title if manual.tmdb_id else None
     analysis.confidence = 1.0
-    analysis.classification_source = "manual"
+    analysis.classification_source = manual.source
     analysis.needs_review = False
     analysis.review_reason = None
     analysis.is_ambiguous_movie = False
@@ -907,6 +907,14 @@ class IdentificationCoordinator:
                 analysis = await self._run_classification(
                     job, job_id, titles, session, disc_name=disc_name
                 )
+
+                # Box-set mode: with a set active and nothing armed, the set may
+                # supply the identity, applied exactly like an armed answer
+                # (source "box_set"). None, and the job untouched, with no set.
+                if manual_identity is None:
+                    from app.services.box_sets import identity_for_disc
+
+                    manual_identity = await identity_for_disc(session, job, analysis, disc_name)
 
                 # User-asserted identity wins over anything classification found.
                 # Applied before any field is copied onto the job so every
