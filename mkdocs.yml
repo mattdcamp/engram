@@ -73,6 +73,7 @@ nav:
   - Getting Help: getting-help.md
   - Deployment:
     - Docker (Linux): deployment/docker.md
+    - Sign-in (OpenID Connect): sign-in.md
   - Architecture:
     - Overview: architecture/overview.md
     - State Machine: architecture/state-machine.md
