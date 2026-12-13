@@ -6,6 +6,7 @@ the real engram.db.
 
 import importlib
 import importlib.util
+import os
 import sys
 from pathlib import Path
 
@@ -140,6 +141,29 @@ _unit_sync_engine = create_engine(
     connect_args={"check_same_thread": False},
     poolclass=StaticPool,
 )
+
+# Opt-in: run the unit tests' database on a throwaway Postgres instead of the
+# in-memory SQLite above (ENGRAM_TEST_UNIT_POSTGRES_URL=postgresql://...). Every
+# test creates and drops every Engram table there. Unset, nothing changes. Note
+# that on Postgres the async and sync engines share one database, where the two
+# in-memory SQLite databases above are separate.
+_UNIT_POSTGRES_URL = os.environ.get("ENGRAM_TEST_UNIT_POSTGRES_URL", "")
+if _UNIT_POSTGRES_URL:
+    from sqlalchemy.pool import NullPool
+
+    from app.db_dialect import async_url, sync_url
+
+    _unit_engine = create_async_engine(
+        async_url(_UNIT_POSTGRES_URL),
+        poolclass=NullPool,
+        connect_args={"server_settings": {"lock_timeout": "10000"}},
+    )
+    _unit_session_factory = sessionmaker(_unit_engine, class_=AsyncSession, expire_on_commit=False)
+    _unit_sync_engine = create_engine(
+        sync_url(_UNIT_POSTGRES_URL),
+        poolclass=NullPool,
+        connect_args={"options": "-c lock_timeout=10000"},
+    )
 
 
 # Per-job (or per-drive) containers on the ``job_manager`` singleton and the objects
