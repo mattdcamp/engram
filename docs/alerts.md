@@ -80,9 +80,19 @@ alerts on from Settings there. Settings says so when it is opened in Safari.
 
 ### If you said no
 
-If notifications were blocked, the browser will not ask again. Allow them in
-the browser's site settings for Engram (or, for an installed app on a phone, in
-the system's notification settings for it), then reload Settings.
+If notifications were blocked, the browser will not ask again, and a web page
+can't open the system's or the browser's settings for you. The Alerts box says
+where to allow them on the device you are using:
+
+- iPhone or iPad: the Settings app, Notifications, Engram, Allow Notifications.
+- Chrome or Edge: the icon left of the address, Notifications, Allow. For the
+  installed app: the menu in its title bar, App info, Settings.
+- Safari on a Mac: Safari, Settings, Websites, Notifications. For the app in
+  the Dock: System Settings, Notifications, Engram.
+- Firefox: the icon left of the address, remove the Blocked mark.
+
+Engram looks again when you come back to it (or press **Check again**); no
+reload is needed.
 
 ## How it works
 
