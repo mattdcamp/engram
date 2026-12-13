@@ -95,6 +95,10 @@ class ConfigUpdate(BaseModel):
     discdb_export_path: str | None = None
     discdb_api_key: str | None = None
     discdb_api_url: str | None = None
+    # Artwork and collections
+    fanart_api_key: str | None = None
+    art_write_collection_on_add: bool | None = None
+    art_fetch_on_add: bool | None = None
     # OpenSubtitles.com
     opensubtitles_api_key: str | None = None
     opensubtitles_username: str | None = None

@@ -196,8 +196,13 @@ SECRET_FIELDS = frozenset(
         "opensubtitles_password",
         "discdb_api_key",
         "discord_webhook_url",
+        "fanart_api_key",
     }
 )
+
+# What GET /api/config returns for a stored secret. A client that sends it back
+# unchanged must not overwrite the real value with it.
+MASKED_SECRET = "***"
 
 
 async def update_config(**kwargs) -> AppConfig:
@@ -238,6 +243,8 @@ async def update_config(**kwargs) -> AppConfig:
                 continue
             # Skip empty strings for sensitive fields (keep existing value)
             if key in sensitive_fields and isinstance(value, str) and not value.strip():
+                continue
+            if key in sensitive_fields and value == MASKED_SECRET:
                 continue
             setattr(config, key, value)
 

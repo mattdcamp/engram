@@ -278,6 +278,17 @@ class AppConfig(SQLModel, table=True):
     discdb_api_key: str = ""  # API key for TheDiscDB submission
     discdb_api_url: str = "https://thediscdb.com"  # TheDiscDB API base URL
 
+    # Artwork and collections (app.services.art_service). fanart.tv's personal
+    # API key is optional: without it only TMDB art is offered. Redacted on GET.
+    fanart_api_key: str = ""
+    # Both default OFF: when a title is added to the library, write its TMDB
+    # collection beside the movie / fetch the top-rated poster, backdrop and
+    # logo it lacks. Run in the background; never fail or delay the add.
+    art_write_collection_on_add: bool = Field(
+        default=False, sa_column_kwargs={"server_default": text("0")}
+    )
+    art_fetch_on_add: bool = Field(default=False, sa_column_kwargs={"server_default": text("0")})
+
     # OpenSubtitles.com REST API (for subtitle downloads)
     opensubtitles_api_key: str = ""
     opensubtitles_username: str = ""
