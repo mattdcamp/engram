@@ -37,6 +37,7 @@ dependencies = [
     "soundfile>=0.12.1",
     "zstandard>=0.25.0",
     "chevron>=0.14.0",
+    "pywebpush>=2.0.0",
 ]
 
 [project.optional-dependencies]

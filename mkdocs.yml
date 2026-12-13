@@ -69,6 +69,7 @@ nav:
     - Job History: guide/history.md
     - Contributing Data: guide/contributing-data.md
     - LLM Episode Matcher: guide/llm-episode-matcher.md
+    - Alerts on Your Phone: alerts.md
   - Troubleshooting: troubleshooting.md
   - Getting Help: getting-help.md
   - Deployment:

@@ -52,8 +52,10 @@ MAX_IMPORT_BYTES = 256 * 1024
 # machine still walks its own wizard. allow_lan_access: network exposure is
 # switched on deliberately, on the machine it exposes. The disclosure flag:
 # consent is given per install and its timestamp is stamped server-side.
+# push_enabled: alerts go to devices subscribed to THIS server's key pair, which
+# is never exported, so switching them on belongs to the machine they come from.
 EXCLUDED_FIELDS = frozenset(
-    {"setup_complete", "allow_lan_access", "fingerprint_disclosure_accepted"}
+    {"setup_complete", "allow_lan_access", "fingerprint_disclosure_accepted", "push_enabled"}
 )
 
 # Checked for existence in the preview, because a file from another machine

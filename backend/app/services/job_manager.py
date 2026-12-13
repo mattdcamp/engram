@@ -2059,13 +2059,17 @@ class JobManager:
         asyncio.create_task(self._send_discord_notification_for_state(job_id, state))
 
     async def _send_discord_notification_for_state(self, job_id: int, state: JobState) -> None:
-        """Resolve a JobState to its NotificationEvent and send.
+        """Resolve a JobState to its NotificationEvent and send it to every channel.
 
         Kept separate from _send_discord_notification because the ripped event
         has no JobState to resolve from: it is a hardware milestone, not a
-        state. Both state-driven hooks funnel through here.
+        state. Both state-driven hooks funnel through here, which makes this
+        the one event stream for Discord and for alerts on a phone (Web Push,
+        push_service). Each channel checks its own settings and swallows its
+        own errors; with alerts off the push side returns after reading them.
         """
         from app.core.discord_notifier import EVENTS
+        from app.services import push_service
 
         event = EVENTS.get(state)
         if event is None:
@@ -2073,7 +2077,10 @@ class JobManager:
                 f"Job {job_id}: Discord notification requested for non-notifiable state {state}"
             )
             return
-        await self._send_discord_notification(job_id, event)
+        await asyncio.gather(
+            self._send_discord_notification(job_id, event),
+            push_service.send_job_event(job_id, event.key),
+        )
 
     async def _send_discord_notification(
         self,

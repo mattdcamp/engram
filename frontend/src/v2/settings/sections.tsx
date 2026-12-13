@@ -541,6 +541,27 @@ export function JellyfinSection() {
     );
 }
 
+/** Alerts on a phone (Web Push): the master switch and one switch per event. Shown in the Alerts box. */
+export function AlertSwitches() {
+    return (
+        <Group title="Send alerts">
+            <ToggleSetting
+                field="push_enabled"
+                label="Alerts"
+                help="Off: nothing is sent to any device. The devices stay on the list."
+            >
+                <ToggleSetting
+                    field="push_notify_review"
+                    label="A disc needs you"
+                    help="Review needed, a question before the rip, or a disc held before the rip."
+                />
+                <ToggleSetting field="push_notify_completed" label="Added to the library" />
+                <ToggleSetting field="push_notify_failed" label="Failed" />
+            </ToggleSetting>
+        </Group>
+    );
+}
+
 export function NotificationsSection() {
     const config = useConfig();
     return (
