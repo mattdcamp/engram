@@ -6,6 +6,7 @@ import { clock } from '../format';
 import { TrackPreview } from '../ui/TrackPreview';
 import type { Code } from './decisions';
 import { EpisodePicker } from './EpisodePicker';
+import { SourceBadges } from './SourceBadges';
 import type { EpisodeOption } from './episodeOptions';
 
 const ACTION_LABELS: Record<ReviewTrack['suggested_action'], string> = {
@@ -95,7 +96,7 @@ export function TrackRow({
             )}
             <span className="w-8 shrink-0 pt-0.5 text-sm text-faint tabular-nums">#{track.title_index}</span>
             <div className="min-w-0 flex-1 basis-48">
-                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                     <span className="font-medium tabular-nums">{clock(track.duration_seconds)}</span>
                     {track.video_resolution && (
                         <span className="rounded-sm border border-line px-1 text-xs font-medium text-muted">
@@ -103,7 +104,9 @@ export function TrackRow({
                         </span>
                     )}
                     {episode && <span className="font-medium break-words text-accent">{episode}</span>}
-                </p>
+                    {/* A plan kept in the browser from before sources existed has none. */}
+                    <SourceBadges sources={track.sources ?? []} label={`Where track #${track.title_index}'s match came from`} />
+                </div>
                 <p className="mt-0.5 text-sm break-words text-muted" data-reason={track.reason.code}>
                     {track.reason.text}
                 </p>
