@@ -25,6 +25,15 @@ redirect to the same page at the root.
 
 `GET /api/library/gaps` (`backend/app/api/library_routes.py`, rules in `backend/app/services/library_gaps.py`) walks the TV library and compares each show folder carrying a `{tmdb-N}` (or `[tmdbid-N]`) id with TMDB's aired episodes; other folders are listed as "Not checked". Seasons with nothing in the library yet are "not started" and folded away on the page. The disc named under a missing episode comes from past rips (any outcome) that matched a track to it; with none, nothing is said. The server keeps the walk for five minutes; "Check the library again" (`library.refresh`) walks it now.
 
+## Box sets
+
+A set is a show (optionally a season range) or a set of films (a TMDB collection, or films picked one by one) ripped disc after disc. One is active at a time; finished ones stay listed on `/sets`. Routes in `backend/app/api/set_routes.py`, rules in `backend/app/services/box_sets.py`, screens in `sets/`, `routes/Sets.tsx` and `routes/SetDetail.tsx`.
+
+- While a set is active, each new disc is checked against it right after identification (one hook in `identify_disc`). A TV disc takes the set's show; its season is pre-filled from the disc label, else TheDiscDB, else the set's next season not yet complete (continuing the season of the last disc ripped under the set). It goes through the same path as an armed "this is show X season N" answer, recorded with source `box_set` (the "Set" badge on review). A disc that clearly is something else (TheDiscDB, the disc network or a strong TMDB reading of the label names another title) keeps its own identity and its card asks "Not part of <set>?", with one tap to take it anyway.
+- A film set links discs identified as one of its films, never renames a confidently identified film, and names an unsure disc only from a candidate in the set or the one missing film whose runtime fits.
+- The disc card shows the pre-filled season with a one-tap season picker (a re-identify). Home shows one line for the active set ("Game of Thrones · S1–S8 · 23 of 73 episodes · next: S2 disc 3"), and "Set complete" with Finish when everything is in the library. Palette: "Start a set", "Open the active set", "Finish the set".
+- With no set active nothing changes: no hook output, no note, no Home line.
+
 ## The stack, and why
 
 - **TanStack Query** is the server-data cache every screen shares. Going back to a

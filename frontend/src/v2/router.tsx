@@ -12,6 +12,7 @@ import { importDefaultsQuery } from './api/importing';
 import { libraryGapsQuery } from './api/library';
 import { preferencesQuery } from './api/preferences';
 import { jobsQuery, reviewPlanQuery } from './api/queries';
+import { setQuery, setsQuery } from './api/sets';
 import { configQuery } from './api/settings';
 import { Shell } from './Shell';
 import { NotFound, RouteProblem } from './ui/RouteStates';
@@ -125,6 +126,34 @@ const libraryRoute = createRoute({
     component: lazyRouteComponent(() => import('./routes/Library'), 'Library'),
 });
 
+// Box sets: the list and start form, and one set's progress. Progress walks
+// the show's library folder, so the page opens at once and shows that.
+const setsRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/sets',
+    loader: ({ context }) => {
+        void context.queryClient.prefetchQuery(setsQuery());
+    },
+    component: lazyRouteComponent(() => import('./routes/Sets'), 'Sets'),
+});
+
+const setDetailRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/sets/$setId',
+    params: {
+        parse: ({ setId }) => {
+            const id = Number(setId);
+            if (!Number.isInteger(id) || id <= 0) throw notFound();
+            return { setId: id };
+        },
+        stringify: ({ setId }) => ({ setId: String(setId) }),
+    },
+    loader: ({ context, params }) => {
+        void context.queryClient.prefetchQuery(setQuery(params.setId));
+    },
+    component: lazyRouteComponent(() => import('./routes/SetDetail'), 'SetDetail'),
+});
+
 export const routeTree = rootRoute.addChildren([
     homeRoute,
     queueRoute,
@@ -134,6 +163,8 @@ export const routeTree = rootRoute.addChildren([
     historyRoute,
     historyDetailRoute,
     libraryRoute,
+    setsRoute,
+    setDetailRoute,
 ]);
 
 /** `history` is for tests; the app uses the browser's. */

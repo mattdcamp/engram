@@ -8,6 +8,7 @@ import { Drives } from '../dashboard/Drives';
 import { FinishedSection } from '../dashboard/FinishedSection';
 import { SinceLastVisit } from '../dashboard/SinceLastVisit';
 import { Storage } from '../dashboard/Storage';
+import { ActiveSetPanel } from '../sets/ActiveSetPanel';
 import { useTabTitle } from '../dashboard/useTabTitle';
 import { FINISHED } from '../ui/jobStates';
 
@@ -63,6 +64,7 @@ export function Home() {
         <div className="flex flex-col gap-5">
             <Storage />
             <SinceLastVisit />
+            <ActiveSetPanel />
             <Drives jobs={newest} />
             {newest.length === 0 && <p className="py-16 text-center text-muted">No discs right now.</p>}
             <Section

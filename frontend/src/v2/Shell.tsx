@@ -41,6 +41,20 @@ function Frame() {
             keywords: 'gaps missing episodes shows seasons tv',
             perform: () => void navigate({ to: '/library' }),
         },
+        {
+            id: 'go.sets',
+            name: 'Go to sets',
+            section: 'Go to',
+            keywords: 'box set boxset seasons collection progress',
+            perform: () => void navigate({ to: '/sets' }),
+        },
+        {
+            id: 'set.start',
+            name: 'Start a set',
+            section: 'Set',
+            keywords: 'box set boxset seasons collection films',
+            perform: () => void navigate({ to: '/sets' }),
+        },
         { id: 'go.settings', name: 'Go to settings', section: 'Go to', perform: () => void navigate({ to: '/settings' }) },
         {
             id: 'go.old-interface',
@@ -87,6 +101,9 @@ function Frame() {
                         </Link>
                         <Link to="/library" className="rounded-md px-2 py-1 whitespace-nowrap sm:px-2.5 text-muted hover:bg-raised hover:text-ink [&.active]:bg-raised [&.active]:font-medium [&.active]:text-ink [&.active]:shadow-[inset_0_-2px_0_var(--color-accent)]">
                             Library
+                        </Link>
+                        <Link to="/sets" className="rounded-md px-2 py-1 whitespace-nowrap sm:px-2.5 text-muted hover:bg-raised hover:text-ink [&.active]:bg-raised [&.active]:font-medium [&.active]:text-ink [&.active]:shadow-[inset_0_-2px_0_var(--color-accent)]">
+                            Sets
                         </Link>
                         <Link to="/settings" className="rounded-md px-2 py-1 whitespace-nowrap sm:px-2.5 text-muted hover:bg-raised hover:text-ink [&.active]:bg-raised [&.active]:font-medium [&.active]:text-ink [&.active]:shadow-[inset_0_-2px_0_var(--color-accent)]">
                             Settings
