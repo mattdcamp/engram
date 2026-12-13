@@ -1828,7 +1828,10 @@ async def unskip_rip_title(
     if not ok:
         raise HTTPException(
             status_code=400,
-            detail="Title not found or no longer un-skippable (already ripped, or stopped mid-rip)",
+            detail=(
+                "This track can no longer be un-skipped: the rip in progress was not "
+                "given it, or its turn has passed. Re-rip the disc to get it."
+            ),
         )
     return {"status": "unskipped", "job_id": job.id, "title_id": title_id}
 

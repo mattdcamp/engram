@@ -174,3 +174,128 @@ async def test_skip_loses_to_a_rip_that_claims_the_title_first(monkeypatch):
         t = await s.get(DiscTitle, title_id)
         assert t.state == TitleState.RIPPING
         assert t.is_selected is True
+
+
+@pytest.fixture
+def running_rip():
+    """Make the shared extractor look like a per-title rip is under way for a job."""
+    ext = job_manager._extractor
+    started: list[int] = []
+
+    def start(job_id: int, queued: set[int]) -> None:
+        ext._eject_preparers[job_id] = lambda: None
+        ext._queued_commands[job_id] = set(queued)
+        started.append(job_id)
+
+    yield start
+    for job_id in started:
+        ext._eject_preparers.pop(job_id, None)
+        ext._queued_commands.pop(job_id, None)
+        ext._skipped_indices.pop(job_id, None)
+
+
+async def _skip_directly(title_id: int, details: dict) -> None:
+    import json
+
+    async with async_session() as s:
+        t = await s.get(DiscTitle, title_id)
+        t.state = TitleState.SKIPPED
+        t.is_selected = False
+        t.match_details = json.dumps(details)
+        s.add(t)
+        await s.commit()
+
+
+async def _state_of(title_id: int) -> TitleState:
+    async with async_session() as s:
+        return (await s.get(DiscTitle, title_id)).state
+
+
+async def test_a_skip_made_while_ripping_says_so():
+    import json
+
+    job_id, title_id = await _make_job(title_state=TitleState.PENDING)
+    await job_manager.skip_rip_title(job_id, title_id)
+    async with async_session() as s:
+        t = await s.get(DiscTitle, title_id)
+        assert json.loads(t.match_details) == {
+            "reason": "Skipped by user",
+            "skipped": True,
+            "during_rip": True,
+        }
+
+
+async def test_a_skip_made_before_the_rip_does_not():
+    import json
+
+    job_id, title_id = await _make_job(state=JobState.IDENTIFYING)
+    await job_manager.skip_rip_title(job_id, title_id)
+    async with async_session() as s:
+        t = await s.get(DiscTitle, title_id)
+        assert json.loads(t.match_details) == {"reason": "Skipped by user", "skipped": True}
+
+
+async def test_unskip_is_refused_for_a_title_the_running_rip_was_never_given(running_rip):
+    # Skipped before the rip (by Engram or the user), so the rip has no command
+    # for it. Back in PENDING it would have no file at the end and fail.
+    job_id, title_id = await _make_job()
+    await _skip_directly(title_id, {"auto_skipped": True, "reason": "Too short"})
+    running_rip(job_id, queued={99})
+
+    assert await job_manager.unskip_rip_title(job_id, title_id) is False
+    assert await _state_of(title_id) == TitleState.SKIPPED
+
+
+async def test_unskip_is_refused_once_the_rip_has_passed_the_title(running_rip):
+    job_id, title_id = await _make_job()
+    running_rip(job_id, queued={3, 99})
+    await job_manager.skip_rip_title(job_id, title_id)
+    # The rip loop reached title 3, saw the skip and moved on.
+    job_manager._extractor._queued_commands[job_id].discard(3)
+
+    assert await job_manager.unskip_rip_title(job_id, title_id) is False
+    assert await _state_of(title_id) == TitleState.SKIPPED
+
+
+async def test_unskip_works_while_the_title_is_still_waiting_in_the_rip(running_rip):
+    job_id, title_id = await _make_job()
+    running_rip(job_id, queued={3, 99})
+    await job_manager.skip_rip_title(job_id, title_id)
+
+    assert await job_manager.unskip_rip_title(job_id, title_id) is True
+    assert await _state_of(title_id) == TitleState.PENDING
+
+
+@pytest.mark.parametrize("state", [JobState.MATCHING, JobState.ORGANIZING])
+async def test_unskip_is_refused_after_the_rip(state):
+    job_id, title_id = await _make_job(state=state)
+    await _skip_directly(title_id, {"auto_skipped": True})
+
+    assert await job_manager.unskip_rip_title(job_id, title_id) is False
+    assert await _state_of(title_id) == TitleState.SKIPPED
+
+
+async def test_unskip_in_review_depends_on_whether_the_disc_was_ripped():
+    # Before the rip (held, or a question asked first): every title is still
+    # PENDING or SKIPPED, and the rip will read the rows when it starts.
+    job_id, title_id = await _make_job(state=JobState.REVIEW_NEEDED)
+    await _skip_directly(title_id, {"auto_skipped": True})
+    assert await job_manager.unskip_rip_title(job_id, title_id) is True
+
+    # After the rip: another title was ripped, so nothing would rip this one.
+    job_id, title_id = await _make_job(state=JobState.REVIEW_NEEDED)
+    await _skip_directly(title_id, {"auto_skipped": True})
+    async with async_session() as s:
+        from sqlmodel import select
+
+        guard = (
+            await s.execute(
+                select(DiscTitle).where(DiscTitle.job_id == job_id, DiscTitle.title_index == 99)
+            )
+        ).scalar_one()
+        guard.state = TitleState.MATCHED
+        guard.output_filename = "TEST_t99.mkv"
+        s.add(guard)
+        await s.commit()
+    assert await job_manager.unskip_rip_title(job_id, title_id) is False
+    assert await _state_of(title_id) == TitleState.SKIPPED
