@@ -57,7 +57,7 @@ async def fresh_db():
     await db_mod.engine.dispose()
 
 
-async def test_app_scenario(fresh_db, monkeypatch):
+async def test_app_scenario(fresh_db, monkeypatch, tmp_path):
     import httpx
     from sqlmodel import select
 
@@ -84,7 +84,11 @@ async def test_app_scenario(fresh_db, monkeypatch):
             response = await client.request(method, url, **kwargs)
             assert response.status_code < 400, f"{method} {url}: {response.text[:500]}"
             body = response.json()
-            snapshot[f"{method} {url}"] = _blank(body)
+            # tmp_path differs per run: replace it so two runs can be diffed.
+            text = json.dumps(body)
+            for form in {str(tmp_path), str(tmp_path).replace("\\", "/")}:
+                text = text.replace(json.dumps(form)[1:-1], "<tmp>")
+            snapshot[f"{method} {url}"] = _blank(json.loads(text))
             return body
 
         config = await call("GET", "/api/config")
@@ -98,7 +102,8 @@ async def test_app_scenario(fresh_db, monkeypatch):
                 "analyst_movie_dominance_threshold": 0.8,
                 "ripping_file_poll_interval": 1.5,
                 "timeout_ripping_seconds": 7200,
-                "staging_path": "C:/engram-pg-test/staging",
+                "staging_path": str(tmp_path / "staging"),
+                "library_tv_path": str(tmp_path / "tv"),
             },
         )
         config = await call("GET", "/api/config")
@@ -193,6 +198,10 @@ async def test_app_scenario(fresh_db, monkeypatch):
         await call("GET", f"/api/history/{done_id}")
         await call("GET", "/api/history/drift")
         await call("GET", "/api/history/spot-checks")
+        await call("GET", f"/api/jobs/{done_id}/jellyfin")
+        (tmp_path / "tv").mkdir(exist_ok=True)
+        gaps = await call("GET", "/api/library/gaps?refresh=true")
+        assert isinstance(gaps, dict)
         await call("PUT", "/api/preferences", json={"theme": "dark", "dashboard.cols": 3})
         prefs = await call("GET", "/api/preferences")
         assert prefs["theme"] == "dark"
