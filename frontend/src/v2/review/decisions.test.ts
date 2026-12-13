@@ -195,6 +195,15 @@ describe('sureApproval', () => {
         });
     });
 
+    it('skips what the library already has when it is told', () => {
+        const tracks = [keep(1, 'S01E01', 'matched'), keep(2, 'S01E02', 'matched')];
+        const approval = sureApproval(plan(tracks), new Map([[1, true], [2, false]]));
+        expect(approval).toEqual({
+            kind: 'tv',
+            body: { decisions: [{ title_id: 1, episode_code: 'S01E01', conflict_resolution: 'skip' }] },
+        });
+    });
+
     it('leaves a disc with a blocker, a doubtful match or two cuts to a person', () => {
         const blockers = [{ code: 'runtime_mismatch' as const, text: '', count: 0 }];
         const sure = track(1, { matched_episode: 'S01E01', reason: { code: 'matched', text: '', evidence: {} } });

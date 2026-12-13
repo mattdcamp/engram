@@ -297,6 +297,30 @@ describe('the review queue', () => {
         await waitFor(() => expect(card(1)).toHaveTextContent('In library'));
     });
 
+    it('skips episodes already in the library when approving ready discs', async () => {
+        // Both tracks matched with confidence; the library already has S01E01 (see the server's destinations).
+        const sure: ReviewPlan = {
+            ...tvPlan,
+            tracks: [
+                track(1, { matched_episode: 'S01E01', state: 'matched' }),
+                track(2, { matched_episode: 'S01E02', state: 'matched' }),
+            ],
+            blockers: [],
+            primary_action: action({ code: 'file_episodes', label: 'Add 2 episodes to the library' }),
+        };
+        stubServer({ 1: moviePlan, 2: sure });
+        await renderQueue();
+        fireEvent.click(await screen.findByRole('button', { name: 'Approve all 2 ready' }));
+        await waitFor(() => expect(posts()).toHaveLength(2));
+        // The duplicate is sent as a skip; the other match is added by the server with the rest.
+        expect(posts()[1]).toEqual({
+            method: 'POST',
+            path: '/api/jobs/2/review/batch',
+            body: { decisions: [{ title_id: 101, episode_code: 'S01E01', conflict_resolution: 'skip' }] },
+        });
+        expect(await screen.findByText('Added 2 discs. Skipped 1 episode already in the library.')).toBeInTheDocument();
+    });
+
     it('asks what the disc is when Engram could not tell', async () => {
         const unknown: ReviewPlan = {
             ...moviePlan,
