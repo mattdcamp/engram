@@ -94,18 +94,15 @@ describe('tvAction', () => {
         expect(action.decisions).toEqual([{ title_id: 1, episode_code: 'S01E01' }]);
     });
 
-    it('asks what to do with an episode already in the library, then sends the answer', () => {
+    it('skips an episode already in the library unless told to replace or keep both', () => {
         const inLibrary = track(2, { matched_episode: 'S01E02', suggested_action: 'resolve', group: 'episodes' });
         const tracks = [keep(1, 'S01E01'), inLibrary];
-        expect(tvAction(plan(tracks), new Map())).toMatchObject({ enabled: false });
+        const byDefault = tvAction(plan(tracks), new Map());
+        expect(byDefault).toMatchObject({ label: 'Add 1 episode to the library, skip 1 already there', enabled: true });
+        expect(byDefault.decisions).toContainEqual({ title_id: 2, episode_code: 'S01E02', conflict_resolution: 'skip' });
         const action = tvAction(plan(tracks), new Map(), new Map([[2, 'overwrite' as const]]));
         expect(action.enabled).toBe(true);
         expect(action.decisions).toContainEqual({ title_id: 2, episode_code: 'S01E02', conflict_resolution: 'overwrite' });
-    });
-
-    it('names what is still unanswered when an episode is already in the library', () => {
-        const tracks = [keep(1, 'S01E01'), track(2, { matched_episode: 'S01E02', suggested_action: 'resolve' })];
-        expect(tvAction(plan(tracks), new Map()).label).toBe('1 episode already in the library: skip, replace or keep both');
     });
 
     it('knows an episode is in the library before anything was sent, from the destination preview', () => {
@@ -116,26 +113,8 @@ describe('tvAction', () => {
             [2, true],
             [4, false],
         ]);
-        expect(tvAction(plan(tracks), new Map(), new Map(), there)).toMatchObject({
-            label: '2 episodes already in the library: skip, replace or keep both',
-            enabled: false,
-        });
-        // Without the preview nothing is known, so it would go as it did before.
-        expect(tvAction(plan(tracks), new Map()).label).toBe('Add 3 episodes to the library');
-    });
-
-    it('commits the choices as made: skip two, add one, in one press', () => {
-        const tracks = [keep(1, 'S01E09', 'matched'), keep(2, 'S01E08', 'matched'), keep(4, 'S01E07', 'matched')];
-        const there = new Map([
-            [1, true],
-            [2, true],
-            [4, false],
-        ]);
-        const skips = new Map([
-            [1, 'skip' as const],
-            [2, 'skip' as const],
-        ]);
-        const action = tvAction(plan(tracks), new Map(), skips, there);
+        // The duplicates are skipped by default; pressing the button is still what commits it.
+        const action = tvAction(plan(tracks), new Map(), new Map(), there);
         expect(action).toMatchObject({ label: 'Add 1 episode to the library, skip 2 already there', enabled: true });
         // The untouched match is added by the server with the rest; the skips are what is sent.
         expect(action.decisions).toEqual([
@@ -170,11 +149,12 @@ describe('tvAction', () => {
             [1, true],
             [2, true],
         ]);
-        expect(tvAction(plan(tracks), new Map(), new Map(), there).conflicts.size).toBe(2);
-        const action = tvAction(plan(tracks), new Map(), new Map([[1, 'skip' as const], [2, 'rename' as const]]), there);
+        const keepBoth = new Map([[1, 'rename' as const], [2, 'rename' as const]]);
+        expect(tvAction(plan(tracks), new Map(), keepBoth, there).conflicts.size).toBe(2);
+        const action = tvAction(plan(tracks), new Map(), new Map([[2, 'rename' as const]]), there);
         expect(action.conflicts.size).toBe(0);
         expect(action.enabled).toBe(true);
-        expect(decidedCode(tracks[0], new Map(), new Map([[1, 'skip' as const]]), there)).toBe('skip');
+        expect(decidedCode(tracks[0], new Map(), new Map(), there)).toBe('skip');
     });
 
     it('an answer only applies while the episode is still in the library', () => {

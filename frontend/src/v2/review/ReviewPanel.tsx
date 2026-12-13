@@ -43,6 +43,7 @@ import {
     movieLabel,
     tvAction,
     type Choices,
+    DEFAULT_RESOLUTION,
     type Code,
     type InLibrary,
     type Resolution,
@@ -431,9 +432,9 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                     ),
             });
         }
-        // Its episode is already in the library: the answer is given here, per track, and sent with the rest.
+        // Its episode is already in the library: skipped unless another answer is picked here, and sent with the rest.
         if (isTv && decidableIds.has(track.title_id) && alreadyThere(track, codeFor(track, choices), inLibrary)) {
-            const chosen = resolutions.get(track.title_id);
+            const chosen = resolutions.get(track.title_id) ?? DEFAULT_RESOLUTION;
             const choose = (resolution: Resolution, name: string): Command => ({
                 id: `review.${resolution}.${track.title_id}`,
                 name: chosen === resolution ? `${name} (chosen)` : name,

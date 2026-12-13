@@ -218,10 +218,10 @@ describe('the review queue', () => {
         expect(options.map((o) => o.textContent)).toEqual(['S01E02 · The Train Job']);
         fireEvent.click(options[0]);
 
-        // S01E01 is already in the library: it is answered on its track before anything is sent.
+        // S01E01 is already in the library: skipped unless its track says otherwise.
         expect(
-            await within(card(2)).findByRole('button', { name: '1 episode already in the library: skip, replace or keep both' }),
-        ).toBeDisabled();
+            await within(card(2)).findByRole('button', { name: 'Add 1 episode to the library, skip 1 already there' }),
+        ).toBeEnabled();
         fireEvent.click(within(card(2)).getByRole('button', { name: 'Keep both' }));
         fireEvent.click(await within(card(2)).findByRole('button', { name: 'Add 2 episodes to the library' }));
         await waitFor(() => expect(posts()).toHaveLength(1));
@@ -237,7 +237,7 @@ describe('the review queue', () => {
         });
     });
 
-    it('commits a skip and an add in one press', async () => {
+    it('skips a duplicate by default and commits it with the add in one press', async () => {
         stubServer();
         await renderQueue('/review/2');
         const picker = await within(card(2)).findByRole('combobox', { name: 'Track #2' });
@@ -247,9 +247,10 @@ describe('the review queue', () => {
         await user.type(picker, 'train');
         fireEvent.click((await screen.findAllByRole('option'))[0]);
 
-        // The episode on track #1 is in the library already: skip it, add the other.
-        fireEvent.click(await within(card(2)).findByRole('button', { name: 'Skip' }));
-        expect(within(card(2)).getByRole('button', { name: 'Skip (chosen)' })).toBeDefined();
+        // The episode on track #1 is in the library already: Skip is chosen without a click,
+        // and nothing is sent until the button is pressed.
+        expect(await within(card(2)).findByRole('button', { name: 'Skip (chosen)' })).toBeDefined();
+        expect(posts()).toHaveLength(0);
         fireEvent.click(
             await within(card(2)).findByRole('button', { name: 'Add 1 episode to the library, skip 1 already there' }),
         );
