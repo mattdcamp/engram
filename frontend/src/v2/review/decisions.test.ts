@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ReviewPlan, ReviewTrack } from '../api/queries';
-import { movieFeature, movieLabel, sureApproval, suggestedCode, tvAction } from './decisions';
+import { alreadyThere, decidedCode, movieFeature, movieLabel, sureApproval, suggestedCode, tvAction } from './decisions';
 
 const track = (id: number, extra: Partial<ReviewTrack>): ReviewTrack => ({
     title_id: id,
@@ -58,7 +58,7 @@ describe('tvAction', () => {
             keep(5, 'S01E03', 'matched'),
         ];
         const action = tvAction(plan(tracks), new Map([[2, 'S01E02']]));
-        expect(action.label).toBe('Add 3 episodes and 1 extra to the library');
+        expect(action.label).toBe('Add 3 episodes and 1 extra to the library, discard 1 track');
         expect(action.enabled).toBe(true);
         // Matched #5 is already settled, so it isn't resent.
         expect(action.decisions).toEqual([
@@ -94,13 +94,78 @@ describe('tvAction', () => {
         expect(action.decisions).toEqual([{ title_id: 1, episode_code: 'S01E01' }]);
     });
 
-    it('asks what to do with an episode already in the library, then sends the answer', () => {
+    it('skips an episode already in the library unless told to replace or keep both', () => {
         const inLibrary = track(2, { matched_episode: 'S01E02', suggested_action: 'resolve', group: 'episodes' });
         const tracks = [keep(1, 'S01E01'), inLibrary];
-        expect(tvAction(plan(tracks), new Map())).toMatchObject({ enabled: false });
+        const byDefault = tvAction(plan(tracks), new Map());
+        expect(byDefault).toMatchObject({ label: 'Add 1 episode to the library, skip 1 already there', enabled: true });
+        expect(byDefault.decisions).toContainEqual({ title_id: 2, episode_code: 'S01E02', conflict_resolution: 'skip' });
         const action = tvAction(plan(tracks), new Map(), new Map([[2, 'overwrite' as const]]));
         expect(action.enabled).toBe(true);
         expect(action.decisions).toContainEqual({ title_id: 2, episode_code: 'S01E02', conflict_resolution: 'overwrite' });
+    });
+
+    it('knows an episode is in the library before anything was sent, from the destination preview', () => {
+        // A disc held for a look: all three matched, two of them already in the library.
+        const tracks = [keep(1, 'S01E09', 'matched'), keep(2, 'S01E08', 'matched'), keep(4, 'S01E07', 'matched')];
+        const there = new Map([
+            [1, true],
+            [2, true],
+            [4, false],
+        ]);
+        // The duplicates are skipped by default; pressing the button is still what commits it.
+        const action = tvAction(plan(tracks), new Map(), new Map(), there);
+        expect(action).toMatchObject({ label: 'Add 1 episode to the library, skip 2 already there', enabled: true });
+        // The untouched match is added by the server with the rest; the skips are what is sent.
+        expect(action.decisions).toEqual([
+            { title_id: 1, episode_code: 'S01E09', conflict_resolution: 'skip' },
+            { title_id: 2, episode_code: 'S01E08', conflict_resolution: 'skip' },
+        ]);
+    });
+
+    it('says when a press replaces a copy in the library or only skips', () => {
+        const tracks = [keep(1, 'S01E09', 'matched'), keep(2, 'S01E08', 'matched')];
+        const there = new Map([
+            [1, true],
+            [2, true],
+        ]);
+        const mixed = new Map([
+            [1, 'overwrite' as const],
+            [2, 'skip' as const],
+        ]);
+        expect(tvAction(plan(tracks), new Map(), mixed, there).label).toBe(
+            'Add 1 episode to the library, replace 1 already there, skip 1 already there',
+        );
+        const both = new Map([
+            [1, 'skip' as const],
+            [2, 'skip' as const],
+        ]);
+        expect(tvAction(plan(tracks), new Map(), both, there)).toMatchObject({ label: 'Skip 2 already there', enabled: true });
+    });
+
+    it('a skipped track gives up its episode, so another track can have it', () => {
+        const tracks = [keep(1, 'S01E08', 'matched'), keep(2, 'S01E08', 'matched')];
+        const there = new Map([
+            [1, true],
+            [2, true],
+        ]);
+        const keepBoth = new Map([[1, 'rename' as const], [2, 'rename' as const]]);
+        expect(tvAction(plan(tracks), new Map(), keepBoth, there).conflicts.size).toBe(2);
+        const action = tvAction(plan(tracks), new Map(), new Map([[2, 'rename' as const]]), there);
+        expect(action.conflicts.size).toBe(0);
+        expect(action.enabled).toBe(true);
+        expect(decidedCode(tracks[0], new Map(), new Map(), there)).toBe('skip');
+    });
+
+    it('an answer only applies while the episode is still in the library', () => {
+        const bounced = track(2, { matched_episode: 'S01E02', suggested_action: 'resolve' });
+        expect(alreadyThere(bounced, 'S01E02')).toBe(true);
+        // Moved to a free episode: nothing to answer, and an old "skip" no longer discards it.
+        expect(alreadyThere(bounced, 'S01E05', new Map([[2, false]]))).toBe(false);
+        const action = tvAction(plan([bounced]), new Map([[2, 'S01E05']]), new Map([[2, 'skip' as const]]), new Map([[2, false]]));
+        expect(action).toMatchObject({ label: 'Add 1 episode to the library', enabled: true });
+        expect(action.decisions).toEqual([{ title_id: 2, episode_code: 'S01E05' }]);
+        expect(alreadyThere(track(3, { suggested_action: 'extra' }), 'extra', new Map([[3, true]]))).toBe(false);
     });
 
     it('a double episode claims both of its episodes', () => {

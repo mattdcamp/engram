@@ -7,9 +7,25 @@ export type Code = string;
 /** The reviewer's choices so far, by title id. Unsaved until the action runs. */
 export type Choices = ReadonlyMap<number, Code>;
 
-/** What to do when a track's file is already in the library: replace it, or keep both. */
-export type Resolution = 'overwrite' | 'rename';
+/**
+ * What to do when a track's episode is already in the library: replace the
+ * copy there, keep both, or skip this one (the library keeps its copy and the
+ * rip is discarded).
+ */
+export type Resolution = 'overwrite' | 'rename' | 'skip';
 export type Resolutions = ReadonlyMap<number, Resolution>;
+
+/**
+ * A duplicate is skipped unless the reviewer says otherwise. It is still only
+ * a choice on the page: nothing happens until the action is pressed.
+ */
+export const DEFAULT_RESOLUTION: Resolution = 'skip';
+
+/**
+ * Whether a file is already where a track's choice would put it, by title id,
+ * from the destination preview. A track that is missing isn't known yet.
+ */
+export type InLibrary = ReadonlyMap<number, boolean>;
 
 export const isEpisode = (code: Code | null | undefined): code is Code => !!code && /^S\d+E\d+/i.test(code);
 
@@ -45,6 +61,37 @@ export const isDecidable = (track: ReviewTrack) =>
 export const codeFor = (track: ReviewTrack, choices: Choices): Code | null =>
     choices.get(track.title_id) ?? suggestedCode(track);
 
+/**
+ * Whether the episode chosen for a track is already in the library, so the
+ * track carries an answer (skip by default, or replace or keep both).
+ * Known from the destination preview before the first save; a track the
+ * server already bounced says so itself for the episode it bounced on.
+ */
+export function alreadyThere(track: ReviewTrack, code: Code | null, inLibrary: InLibrary = new Map()): boolean {
+    if (!isEpisode(code)) return false;
+    if (track.suggested_action === 'resolve' && code === suggestedCode(track)) return true;
+    return inLibrary.get(track.title_id) === true;
+}
+
+/** The answer for a track whose episode is already in the library: the reviewer's, else skip. */
+export const resolutionFor = (
+    track: ReviewTrack,
+    choices: Choices,
+    resolutions: Resolutions,
+    inLibrary: InLibrary = new Map(),
+): Resolution | undefined =>
+    alreadyThere(track, codeFor(track, choices), inLibrary)
+        ? (resolutions.get(track.title_id) ?? DEFAULT_RESOLUTION)
+        : undefined;
+
+/** What will happen to a track: its choice, or `skip` when its episode is in the library and it was skipped. */
+export const decidedCode = (
+    track: ReviewTrack,
+    choices: Choices,
+    resolutions: Resolutions,
+    inLibrary: InLibrary = new Map(),
+): Code | null => (resolutionFor(track, choices, resolutions, inLibrary) === 'skip' ? 'skip' : codeFor(track, choices));
+
 export interface Decision {
     title_id: number;
     episode_code: Code;
@@ -65,13 +112,24 @@ export interface TvAction {
     conflicts: ReadonlySet<number>;
 }
 
-/** The TV primary action, worked out from the plan and the reviewer's choices. */
-export function tvAction(plan: ReviewPlan, choices: Choices, resolutions: Resolutions = new Map()): TvAction {
+/**
+ * The TV primary action, worked out from the plan and the reviewer's choices.
+ * It commits exactly what each track shows: add, extra, discard, and for an
+ * episode already in the library, skip (the default), replace or keep both.
+ */
+export function tvAction(
+    plan: ReviewPlan,
+    choices: Choices,
+    resolutions: Resolutions = new Map(),
+    inLibrary: InLibrary = new Map(),
+): TvAction {
     const claims = new Map<string, number[]>();
     let unresolved = 0;
-    let inLibrary = 0;
     let episodes = 0;
     let extras = 0;
+    let skipped = 0;
+    let replaced = 0;
+    let discarded = 0;
     const decisions: Decision[] = [];
     const untouched: Decision[] = [];
     for (const track of plan.tracks.filter(isDecidable)) {
@@ -82,6 +140,14 @@ export function tvAction(plan: ReviewPlan, choices: Choices, resolutions: Resolu
             continue;
         }
         const decision: Decision = { title_id: track.title_id, episode_code: code };
+        const there = alreadyThere(track, code, inLibrary);
+        const resolution = there ? (resolutions.get(track.title_id) ?? DEFAULT_RESOLUTION) : undefined;
+        if (resolution === 'skip') {
+            // The library keeps its copy: this rip is discarded and claims no episode.
+            skipped += 1;
+            decisions.push({ ...decision, conflict_resolution: 'skip' });
+            continue;
+        }
         if (isEpisode(code)) {
             episodes += 1;
             // "S01E01E02" claims both episodes.
@@ -89,13 +155,12 @@ export function tvAction(plan: ReviewPlan, choices: Choices, resolutions: Resolu
                 const key = `${code.toUpperCase().match(/^S\d+/)?.[0]}${part}`;
                 claims.set(key, [...(claims.get(key) ?? []), track.title_id]);
             }
-            if (track.suggested_action === 'resolve') {
-                const resolution = resolutions.get(track.title_id);
-                if (resolution) decision.conflict_resolution = resolution;
-                else inLibrary += 1;
-            }
+            if (resolution) decision.conflict_resolution = resolution;
+            if (resolution === 'overwrite') replaced += 1;
         } else if (code === 'extra') {
             extras += 1;
+        } else if (code === 'skip') {
+            discarded += 1;
         }
         const changed = choices.has(track.title_id) && code !== suggestedCode(track);
         if (track.state === 'review' || changed || decision.conflict_resolution) decisions.push(decision);
@@ -108,13 +173,16 @@ export function tvAction(plan: ReviewPlan, choices: Choices, resolutions: Resolu
 
     if (unresolved) return off(`Choose ${unresolved} more`);
     if (conflicts.size) return off('Two tracks have the same episode');
-    if (inLibrary) return off(`${plural(inLibrary, 'episode')} already in the library: replace or keep both`);
-    const parts = [episodes ? plural(episodes, 'episode') : '', extras ? plural(extras, 'extra') : ''].filter(Boolean);
-    const label = parts.length
-        ? `Add ${parts.join(' and ')} to the library`
-        : decisions.length
-          ? `Discard ${plural(decisions.length, 'track')}`
-          : 'Nothing to add';
+    // The label says everything the press does, so a mixed set of choices reads as one.
+    const adding = [episodes ? plural(episodes, 'episode') : '', extras ? plural(extras, 'extra') : ''].filter(Boolean);
+    const parts = [
+        adding.length ? `add ${adding.join(' and ')} to the library` : '',
+        replaced ? `replace ${replaced} already there` : '',
+        skipped ? `skip ${skipped} already there` : '',
+        discarded ? `discard ${plural(discarded, 'track')}` : '',
+    ].filter(Boolean);
+    const sentence = parts.join(', ');
+    const label = sentence ? sentence[0].toUpperCase() + sentence.slice(1) : 'Nothing to add';
     return { label, enabled: !blocked && decisions.length > 0, decisions, conflicts };
 }
 

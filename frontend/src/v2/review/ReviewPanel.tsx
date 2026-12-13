@@ -32,8 +32,10 @@ import { ProgressBar } from '../ui/ProgressBar';
 import { parseDialogueCheck } from './dialogue';
 import { DialogueCheck } from './DialogueCheck';
 import {
+    alreadyThere,
     bestGuess,
     codeFor,
+    decidedCode,
     isDecidable,
     isEpisode,
     isFeatureCandidate,
@@ -41,7 +43,9 @@ import {
     movieLabel,
     tvAction,
     type Choices,
+    DEFAULT_RESOLUTION,
     type Code,
+    type InLibrary,
     type Resolution,
     type Resolutions,
 } from './decisions';
@@ -167,26 +171,23 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
     const decidable = isTv && reviewing ? plan.tracks.filter(isDecidable) : [];
     const decidableIds = new Set(decidable.map((t) => t.title_id));
     const picked = decidable.filter((t) => selected.has(t.title_id));
-    // How far along the season is, with the choices as they stand.
-    const progress =
-        isTv && reviewing
-            ? seasonProgress(
-                  episodes,
-                  activeSeason,
-                  decidable.map((track) => codeFor(track, choices)),
-              )
-            : null;
-    const setCodes = (tracks: ReviewTrack[], code: (track: ReviewTrack) => Code | null) =>
-        setChoices((prev) => {
+    /** An answer about a copy in the library is for one episode: a new choice for the track drops it. */
+    const forget = (ids: number[]) =>
+        setResolutions((prev) => {
+            if (!ids.some((id) => prev.has(id))) return prev;
             const next = new Map(prev);
-            for (const track of tracks) {
-                const value = code(track);
-                if (value) next.set(track.title_id, value);
-            }
+            for (const id of ids) next.delete(id);
             return next;
         });
+    const setCodes = (tracks: ReviewTrack[], code: (track: ReviewTrack) => Code | null) => {
+        const next = tracks.flatMap((track) => {
+            const value = code(track);
+            return value ? [[track.title_id, value] as const] : [];
+        });
+        setChoices((prev) => new Map([...prev, ...next]));
+        forget(next.map(([id]) => id));
+    };
 
-    const tv = isTv ? tvAction(plan, choices, resolutions) : null;
     const feature = !isTv && action.title_id != null ? movieFeature(plan, moviePick) : null;
     const warning = plan.blockers.find((b) => b.code === 'runtime_mismatch')?.text;
 
@@ -201,12 +202,31 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
           : feature
             ? [{ title_id: feature.title_id }]
             : [];
-    const { data: destinations } = useQuery({
+    const {
+        data: destinations,
+        isPending: destinationsPending,
+        isPlaceholderData: destinationsStale,
+    } = useQuery({
         ...destinationsQuery(jobId, deciding),
         enabled: deciding.length > 0,
         placeholderData: keepPreviousData,
     });
     const destinationOf = new Map((destinations ?? []).map((d) => [d.title_id, d]));
+    // Still asking where the current choices would go: nothing is sent until the answer is in,
+    // so an episode already in the library is settled on the page, not bounced back by the server.
+    const checking = isTv && deciding.length > 0 && (destinationsPending || destinationsStale);
+    const inLibrary: InLibrary = new Map(destinationsStale ? [] : (destinations ?? []).map((d) => [d.title_id, !!d.exists]));
+
+    const tv = isTv ? tvAction(plan, choices, resolutions, inLibrary) : null;
+    // How far along the season is, with the choices as they stand.
+    const progress =
+        isTv && reviewing
+            ? seasonProgress(
+                  episodes,
+                  activeSeason,
+                  decidable.map((track) => decidedCode(track, choices, resolutions, inLibrary)),
+              )
+            : null;
 
     // The one thing to do next (two for a movie already in the library).
     const primary: Command[] = (() => {
@@ -243,13 +263,13 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
         if (tv) {
             return [
                 make(
-                    tv.label,
+                    checking && tv.enabled ? 'Checking the library…' : tv.label,
                     () =>
                         reviewBatch.mutate(
                             { path, body: { decisions: tv.decisions } },
                             then('Saved. Some tracks of this disc still need you.'),
                         ),
-                    tv.enabled,
+                    tv.enabled && !checking,
                 ),
             ];
         }
@@ -388,7 +408,10 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                 code,
                 options: episodeOptions(episodes, activeSeason, [code, track.matched_episode]),
                 conflict: !!tv?.conflicts.has(track.title_id),
-                onChange: (next: Code) => setChoices((prev) => new Map(prev).set(track.title_id, next)),
+                onChange: (next: Code) => {
+                    setChoices((prev) => new Map(prev).set(track.title_id, next));
+                    forget([track.title_id]);
+                },
             };
         }
         return { kind: 'none' };
@@ -409,14 +432,15 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                     ),
             });
         }
-        if (isTv && track.suggested_action === 'resolve') {
-            const chosen = resolutions.get(track.title_id);
+        // Its episode is already in the library: skipped unless another answer is picked here, and sent with the rest.
+        if (isTv && decidableIds.has(track.title_id) && alreadyThere(track, codeFor(track, choices), inLibrary)) {
+            const chosen = resolutions.get(track.title_id) ?? DEFAULT_RESOLUTION;
             const choose = (resolution: Resolution, name: string): Command => ({
                 id: `review.${resolution}.${track.title_id}`,
                 name: chosen === resolution ? `${name} (chosen)` : name,
                 perform: () => setResolutions((prev) => new Map(prev).set(track.title_id, resolution)),
             });
-            commands.push(choose('rename', 'Keep both'), choose('overwrite', 'Replace'));
+            commands.push(choose('skip', 'Skip'), choose('rename', 'Keep both'), choose('overwrite', 'Replace'));
         }
         return commands;
     };
