@@ -344,6 +344,35 @@ class AppConfig(SQLModel, table=True):
     # with is_safe_remote_url: a LAN address is the expected value here.
     dashboard_base_url: str = ""
 
+    # Built-in sign-in (OpenID Connect; app.auth). Off by default. Each of these
+    # is overridden by its ENGRAM_AUTH_* environment variable when that is set
+    # (see app.auth.config). auth_enabled is written only by the enable/disable
+    # endpoints, never by PUT /api/config, so it can only be turned on after a
+    # real sign-in has worked.
+    auth_enabled: bool = Field(default=False, sa_column_kwargs={"server_default": text("0")})
+    # Issuer URL (or its /.well-known/openid-configuration URL)
+    auth_issuer: str = ""
+    auth_client_id: str = ""
+    auth_client_secret: str = ""  # redacted on read, like the other secrets
+    # Comma-separated group names; empty means any user the provider signs in
+    auth_allowed_groups: str = ""
+    # Who may change the Sign-in settings while it is on; empty: as allowed
+    auth_admin_groups: str = ""
+    auth_groups_claim: str = Field(
+        default="groups", sa_column_kwargs={"server_default": text("'groups'")}
+    )
+    auth_scopes: str = Field(
+        default="openid profile email",
+        sa_column_kwargs={"server_default": text("'openid profile email'")},
+    )
+    auth_session_hours: int = Field(default=168, sa_column_kwargs={"server_default": text("168")})
+    # e.g. "https://rips.example.org"; blank means "from the request"
+    auth_public_base_url: str = ""
+    # Comma-separated CIDRs whose direct (unproxied) clients skip sign-in
+    auth_trusted_networks: str = ""
+    # Signs the session cookies. Generated on first use; never sent anywhere.
+    auth_session_secret: str = ""
+
     # Alerts on a phone (Web Push, app.services.push_service). Off by default:
     # with push_enabled off nothing is sent and no key pair is made. The
     # per-event switches only matter while it is on; they read a NULL as on,

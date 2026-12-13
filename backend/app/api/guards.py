@@ -95,7 +95,10 @@ def check_trusted_host(request: Request, detail: str = _TRUSTED_HOST_DETAIL) -> 
     """
     from urllib.parse import urlsplit
 
-    host = (urlsplit(f"//{request.headers.get('host', '')}").hostname or "").lower()
+    try:
+        host = (urlsplit(f"//{request.headers.get('host', '')}").hostname or "").lower()
+    except ValueError:  # a malformed Host ("[::1", "x:abc"): not trusted
+        raise HTTPException(status_code=403, detail=detail) from None
     if host == "localhost" or host.endswith(".localhost"):
         return
     try:
