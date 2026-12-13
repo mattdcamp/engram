@@ -7,6 +7,7 @@ import { CommandButton } from '../commands/CommandButton';
 import type { Command } from '../commands/types';
 import { useCommands } from '../commands/useCommands';
 import { historyTitle, OUTCOME_LABELS, OUTCOME_TONES, when } from '../history/describe';
+import { JellyfinLink } from '../history/JellyfinLink';
 
 /** The preference holding when the summary was last dismissed (an ISO time). */
 const SEEN_AT = 'dashboard.seen_at';
@@ -71,6 +72,12 @@ export function SinceLastVisit() {
                                 {historyTitle(row)}
                                 {row.content_type === 'tv' && row.detected_season != null ? ` S${row.detected_season}` : ''}
                             </Link>
+                            <JellyfinLink
+                                jobId={row.id}
+                                inLibrary={outcome === 'filed' && row.tmdb_id != null}
+                                quiet
+                                className="shrink-0 text-xs"
+                            />
                             <span className="hidden shrink-0 text-xs text-muted sm:inline">{when(row.completed_at)}</span>
                             <span className={`shrink-0 rounded-sm border px-1.5 py-0.5 text-xs font-medium ${OUTCOME_TONES[outcome] ?? ''}`}>
                                 {OUTCOME_LABELS[outcome] ?? outcome}

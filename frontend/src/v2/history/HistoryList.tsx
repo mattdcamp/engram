@@ -279,7 +279,7 @@ export function HistoryList() {
             )}
 
             {count > 0 && (
-                <footer className="fixed inset-x-0 bottom-0 z-10 px-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+                <footer className="fixed inset-x-0 bottom-0 z-10 pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))]">
                     <div className="mx-auto flex max-w-4xl items-center gap-2 rounded-lg bg-surface/90 p-2 pl-3 shadow-lg border border-line backdrop-blur-lg">
                         <span className="text-sm text-muted">{plural(count, 'disc')} selected</span>
                         <CommandButton command={clearSelection} look="plain" className="ml-auto" />

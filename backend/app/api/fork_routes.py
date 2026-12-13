@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import asdict
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
@@ -25,9 +25,16 @@ from app.core.review_plan import (
     SuggestedAction,
     build_review_plan,
 )
+from app.core.review_sources import SourceStance
 from app.database import get_session
 from app.models.disc_job import DiscJob, DiscTitle
-from app.services.destination_preview import Decision, preview_destinations
+from app.services import media_probe
+from app.services.destination_preview import (
+    Decision,
+    add_comparisons,
+    preview_destinations,
+    stored_rip_facts,
+)
 
 router = APIRouter(prefix="/api", tags=["v2"])
 
@@ -51,6 +58,33 @@ class ReviewReasonResponse(BaseModel):
     evidence: dict[str, Any]
 
 
+class ReviewSourceDetailResponse(BaseModel):
+    """One short fact behind a source's answer ("Samples": "6 of 10 matched")."""
+
+    label: str
+    value: str
+
+
+class ReviewSourceResponse(BaseModel):
+    """A source that had a say on a disc's identity or a track's episode.
+
+    ``key``: ``you``, ``ai``, ``dialogue``, ``fingerprint``, ``heuristics``,
+    ``tmdb``, ``discdb``, ``network``, ``runtime``, ``ai_name``, ``import``.
+    ``confidence`` is the source's own, 0..1, as it first measured it (never
+    the 1.0 review writes); null where the source measures none (a DiscDB hit,
+    a runtime rule, a person's choice). ``stance`` is relative to the answer
+    as it stands: ``picked`` it, ``agrees``, ``disagrees``, ``unsure`` (ran,
+    no answer) or ``info`` (answers another question).
+    """
+
+    key: str
+    label: str
+    confidence: float | None
+    stance: SourceStance
+    summary: str
+    details: list[ReviewSourceDetailResponse]
+
+
 class ReviewTrackResponse(BaseModel):
     """One track: its group, why it is there, and what the reviewer should do."""
 
@@ -65,6 +99,9 @@ class ReviewTrackResponse(BaseModel):
     match_confidence: float
     video_resolution: str | None
     is_extra: bool
+    sources: list[ReviewSourceResponse] = Field(
+        description="Who had a say on this track's episode, the one that picked it first."
+    )
 
 
 class ReviewGroupResponse(BaseModel):
@@ -122,6 +159,9 @@ class ReviewPlanResponse(BaseModel):
     tracks: list[ReviewTrackResponse]
     blockers: list[ReviewBlockerResponse]
     primary_action: ReviewPrimaryActionResponse
+    identity_sources: list[ReviewSourceResponse] = Field(
+        description="Who had a say on what the disc is, the one that picked it first."
+    )
 
 
 @router.get("/jobs/{job_id}/review-plan", response_model=ReviewPlanResponse)
@@ -168,6 +208,50 @@ class DestinationsRequest(BaseModel):
     decisions: list[DestinationDecision] = Field(max_length=500)
 
 
+class MediaFactsResponse(BaseModel):
+    """What is known about one file. Null: not known (the file couldn't be read)."""
+
+    size_bytes: int | None
+    modified_at: str | None = Field(description="The file's modified time, ISO 8601 UTC.")
+    duration_seconds: float | None
+    video_codec: str | None = Field(description='ffprobe\'s codec name: "hevc", "h264", ...')
+    width: int | None
+    height: int | None
+    resolution: str | None = Field(description='"4K", "1080p", "720p", "576p" or "480p".')
+    hdr: str | None = Field(
+        description='"HDR10", "HLG" or "Dolby Vision". Null is SDR when probed, else unknown.'
+    )
+    audio_codec: str | None = Field(description="The default (else first) audio stream's codec.")
+    audio_channels: int | None
+    audio_tracks: int | None
+    subtitle_tracks: int | None
+    probed: bool = Field(
+        description="The file itself was read; false means only size, time and stored facts."
+    )
+
+
+class ComparisonResponse(BaseModel):
+    """The rip beside the library copy it would replace."""
+
+    library: MediaFactsResponse
+    rip: MediaFactsResponse
+    verdict: Literal["better", "worse", "same", "different"] | None = Field(
+        description=(
+            "The rip relative to the library copy. ``different``: the lengths are more "
+            "than a few percent apart, so probably another cut. Null: too little known."
+        )
+    )
+    basis: Literal["duration", "resolution", "hdr", "size", "equal"] | None = Field(
+        description="What decided the verdict."
+    )
+    differences: list[
+        Literal["duration", "resolution", "hdr", "video_codec", "size", "audio", "subtitles"]
+    ] = Field(description="The facts that differ.")
+    complete: bool = Field(
+        description="False while a file is still to be read (capped per request): ask again."
+    )
+
+
 class DestinationResponse(BaseModel):
     title_id: int
     path: str | None = Field(description="The full library path; null when the track is not filed.")
@@ -177,6 +261,10 @@ class DestinationResponse(BaseModel):
     )
     exists: bool = Field(description="Another file already holds this place in the library.")
     problem: str | None = Field(description="Why no path could be worked out, in words.")
+    comparison: ComparisonResponse | None = Field(
+        default=None,
+        description="When ``exists``: the library copy beside this rip, with a verdict.",
+    )
 
 
 class DestinationsResponse(BaseModel):
@@ -192,19 +280,41 @@ async def preview_review_destinations(
     """Where the given review decisions would file each track. Moves nothing.
 
     The paths come from the organizer's own naming, so they are the ones filing
-    would use; ``exists`` says a file is already in that place.
+    would use; ``exists`` says a file is already in that place, and
+    ``comparison`` then sets that copy beside the rip (size, length, codec,
+    resolution, HDR, audio, subtitles, modified time) with a verdict. Files
+    are read with ffprobe, a few per request with a short timeout each and
+    cached by path, size and time; ``comparison.complete`` is false for one
+    left for the next request. A file that can't be read still gives its size
+    and time.
     """
     from app.api.history_edit_routes import _job_info, _roots
+    from app.api.preview_routes import _tools
 
     titles = list(
         (await session.execute(select(DiscTitle).where(DiscTitle.job_id == job.id))).scalars().all()
     )
     info = _job_info(job, titles)
     sources = {t.id or 0: t.output_filename for t in titles}
+    stored = {
+        t.id or 0: stored_rip_facts(t.file_size_bytes, t.duration_seconds, t.video_resolution)
+        for t in titles
+    }
     decisions = [Decision(d.title_id, d.episode_code, d.edition) for d in request.decisions]
     roots = await _roots()
     # Off the event loop: an {episode_title} format asks TMDB (cached) for the roster.
     found = await asyncio.to_thread(preview_destinations, info, sources, decisions, roots)
+    if any(d.exists for d in found):
+        try:
+            ffprobe = (await _tools()).ffprobe
+        except Exception:  # noqa: BLE001 — no ffprobe still compares sizes and times
+            ffprobe = None
+
+        def probe(paths):
+            result = media_probe.default_prober.facts(paths, ffprobe)
+            return result.facts, result.pending
+
+        found = await asyncio.to_thread(add_comparisons, found, sources, stored, probe)
     return DestinationsResponse(destinations=[DestinationResponse(**asdict(d)) for d in found])
 
 
@@ -239,3 +349,39 @@ async def set_job_note(
     session.add(job)
     await session.commit()
     return NoteResponse(job_id=job.id or 0, note=job.note)
+
+
+class JellyfinLinkResponse(BaseModel):
+    """Where a finished disc's movie or show is in Jellyfin.
+
+    ``configured`` false: no Jellyfin address and key are saved, show nothing.
+    ``found`` false: Jellyfin has not scanned it in yet (or could not be asked).
+    """
+
+    configured: bool
+    found: bool
+    url: str | None = None
+
+
+@router.get("/jobs/{job_id}/jellyfin", response_model=JellyfinLinkResponse)
+async def get_job_jellyfin_link(
+    job: Annotated[DiscJob, Depends(get_job_or_404)],
+) -> JellyfinLinkResponse:
+    """Look the disc's TMDB id up in Jellyfin and return a link that opens it.
+
+    The lookup runs here so the Jellyfin key never reaches the browser. Never
+    an error for a Jellyfin problem: that reads as not found.
+    """
+    from app.services import jellyfin_service
+    from app.services.config_service import get_config
+
+    config = await get_config()
+    if not jellyfin_service.configured(config):
+        return JellyfinLinkResponse(configured=False, found=False)
+    content_type = getattr(job.content_type, "value", job.content_type) or ""
+    link = await jellyfin_service.find_item(
+        config, str(content_type), job.tmdb_id, job.tmdb_name or job.detected_title
+    )
+    if link is None:
+        return JellyfinLinkResponse(configured=True, found=False)
+    return JellyfinLinkResponse(configured=True, found=True, url=link.url)

@@ -17,6 +17,7 @@ import { useCommands } from '../commands/useCommands';
 import { clock, plural } from '../format';
 import { IdentityEdit, TrackEdit } from './EditForms';
 import { HistoryPoster } from './HistoryPoster';
+import { JellyfinLink } from './JellyfinLink';
 import { FOCUS } from './styles';
 import { RemoveDialog } from './RemoveDialog';
 import {
@@ -246,6 +247,7 @@ export function HistoryDetail() {
                             {OUTCOME_LABELS[outcome] ?? outcome}
                         </span>
                         {when(detail.completed_at ?? detail.created_at)}
+                        <JellyfinLink jobId={detail.id} inLibrary={outcome === 'filed' && detail.tmdb_id != null} />
                     </p>
                 </div>
             </header>

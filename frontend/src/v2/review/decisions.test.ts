@@ -14,6 +14,7 @@ const track = (id: number, extra: Partial<ReviewTrack>): ReviewTrack => ({
     match_confidence: 0.9,
     video_resolution: null,
     is_extra: false,
+    sources: [],
     ...extra,
 });
 
@@ -26,6 +27,7 @@ const plan = (tracks: ReviewTrack[], extra: Partial<ReviewPlan> = {}): ReviewPla
     groups: [],
     tracks,
     blockers: [],
+    identity_sources: [],
     primary_action: { code: 'file_episodes', label: '', enabled: true, title_id: null, requires_confirmation: false, keeps_extras: 0, deletes_rips: 0, },
     ...extra,
 });
@@ -192,6 +194,15 @@ describe('sureApproval', () => {
         expect(sureApproval(plan([matched(1, 'S01E01'), matched(2, 'S01E02')]))).toEqual({
             kind: 'tv',
             body: { decisions: [{ title_id: 1, episode_code: 'S01E01' }, { title_id: 2, episode_code: 'S01E02' }] },
+        });
+    });
+
+    it('skips what the library already has when it is told', () => {
+        const tracks = [keep(1, 'S01E01', 'matched'), keep(2, 'S01E02', 'matched')];
+        const approval = sureApproval(plan(tracks), new Map([[1, true], [2, false]]));
+        expect(approval).toEqual({
+            kind: 'tv',
+            body: { decisions: [{ title_id: 1, episode_code: 'S01E01', conflict_resolution: 'skip' }] },
         });
     });
 

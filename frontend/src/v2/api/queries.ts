@@ -35,7 +35,10 @@ export type {
     JobResponse as Job,
     ReviewGroupResponse as ReviewGroup,
     ReviewPlanResponse as ReviewPlan,
+    ReviewSourceResponse as ReviewSource,
     DestinationResponse as Destination,
+    ComparisonResponse as Comparison,
+    MediaFactsResponse as MediaFacts,
     ReviewTrackResponse as ReviewTrack,
     RosterEpisode,
     TitleResponse as Title,
@@ -125,7 +128,12 @@ export async function approveDisc(
     jobId: number,
     approval:
         | { kind: 'movie'; body: { title_id: number } }
-        | { kind: 'tv'; body: { decisions: { title_id: number; episode_code: string }[] } },
+        | {
+              kind: 'tv';
+              body: {
+                  decisions: { title_id: number; episode_code: string; conflict_resolution?: 'overwrite' | 'rename' | 'skip' }[];
+              };
+          },
 ): Promise<void> {
     const path = { job_id: jobId };
     if (approval.kind === 'movie') await submitReviewApiJobsJobIdReviewPost({ path, body: approval.body, throwOnError: true });
