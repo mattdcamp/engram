@@ -25,6 +25,7 @@ from tests.unit.conftest import _unit_session_factory
 from tests.unit.test_identify_rip_first_gates import (
     _GATE_TITLES,
     _bare_coord,
+    _job_titles,
     _reload_job,
     _seed_identifying_job,
     gate_env,  # noqa: F401 (pytest fixture)
@@ -510,6 +511,8 @@ def no_library(monkeypatch):
         return config
 
     monkeypatch.setattr(config_service, "get_config", fake_config)
+    # A set's film has a TMDB id; its year must not be looked up on TMDB.
+    monkeypatch.setattr(idc, "_resolve_movie_year", lambda *a, **k: None)
 
 
 @pytest.mark.unit
@@ -663,6 +666,33 @@ class TestIdentifyHook:
         )
         assert job.classification_source == "box_set"
         assert json.loads(job.box_set_json)["picked_by"] == "runtime"
+        # Named from its length alone: it rips without a question, but under a
+        # reidentify prompt that ends in review before anything is added.
+        assert job.state == JobState.RIPPING
+        prompt = json.loads(job.identity_prompt_json)
+        assert prompt == {"kind": "reidentify", "reason": box_sets.RUNTIME_PICK_REASON}
+
+    async def test_movie_set_candidate_pick_rips_without_a_prompt(self, gate_env, no_library):  # noqa: F811
+        await _start(
+            kind="movie",
+            name="Harry Potter Collection",
+            tmdb_id=1241,
+            season_first=None,
+            season_last=None,
+            movies_json=json.dumps(PARTS),
+        )
+        job_id = await _seed_identifying_job("HP_3")
+        signal = _popular(999, "Some Other Film", ContentType.MOVIE)
+        signal.all_candidates = [{"tmdb_id": 999}, {"tmdb_id": 673}]
+        analysis = _analysis(
+            ContentType.MOVIE, "Hp 3", tmdb_id=999, unconfirmed=True, signal=signal
+        )
+        await _bare_coord(analysis, _GATE_TITLES, "HP_3").identify_disc(job_id)
+        job = await _reload_job(job_id)
+        assert job.tmdb_id == 673
+        assert json.loads(job.box_set_json)["picked_by"] == "candidate"
+        assert job.state == JobState.RIPPING
+        assert job.identity_prompt_json is None
 
     async def test_a_problem_in_the_hook_never_fails_identification(
         self,
@@ -682,3 +712,150 @@ class TestIdentifyHook:
         assert job.state != JobState.FAILED
         assert job.box_set_id is None
         assert idc  # the coordinator module under test
+
+
+@pytest.mark.unit
+class TestRipOnlyMissingWithASet:
+    async def test_set_prefilled_disc_still_skips_what_the_library_has(
+        self,
+        gate_env,  # noqa: F811
+        monkeypatch,
+    ):
+        """The set's identity is applied before the pre-rip skips, so
+        rip_only_missing weighs the disc as the set's show, TheDiscDB included."""
+        import app.services.config_service as config_service
+        import app.services.library_presence as library_presence
+        from app.models.disc_job import TitleState
+
+        async def fake_config():
+            config = config_service._make_default_config()
+            config.library_tv_path = ""
+            config.library_movies_path = ""
+            config.tmdb_api_key = ""
+            config.rip_only_missing = True
+            return config
+
+        monkeypatch.setattr(config_service, "get_config", fake_config)
+        seen: list[tuple] = []
+
+        async def fake_find(session, job, titles, *, mappings=None, cfg=None, use_discdb=True):
+            seen.append((job.tmdb_id, job.detected_season, use_discdb))
+            return {
+                2: library_presence.InLibrary(
+                    reason="Already in the library",
+                    evidence="discdb",
+                    episode="S02E01",
+                    library_path="/tv/Game of Thrones/Season 02/e01.mkv",
+                    job_id=None,
+                )
+            }
+
+        monkeypatch.setattr(library_presence, "find_already_in_library", fake_find)
+        box_set = await _start()
+        await _ripped_under(box_set, 2, 2)
+        job_id = await _seed_identifying_job("DISC_VIDEO")
+        analysis = _analysis(name="Disc Video", tmdb_id=None, season=None)
+        await _bare_coord(analysis, _GATE_TITLES, "DISC_VIDEO").identify_disc(job_id)
+
+        assert seen == [(GOT, 2, True)]
+        job = await _reload_job(job_id)
+        assert job.state == JobState.RIPPING
+        assert job.classification_source == "box_set"
+        skipped = {t.title_index: t.state for t in await _job_titles(job_id)}
+        assert skipped[2] == TitleState.SKIPPED
+
+
+@pytest.mark.unit
+class TestRuntimePickWaitsForReview:
+    async def test_runtime_named_film_rips_then_parks_in_review(
+        self,
+        tmp_path,
+        monkeypatch,
+        no_library,
+    ):
+        """Identify, rip and the rip-end step with nobody answering: a film the
+        set named from its length alone ends in review and is never organized."""
+        import importlib
+        from unittest.mock import AsyncMock, Mock
+
+        import app.core.discdb_exporter as exporter_mod
+        import app.core.organizer as organizer_mod
+        import app.core.sentinel as sentinel_mod
+        import app.core.snapshot as snapshot_mod
+        from app.core.extractor import RipResult
+        from app.services.job_manager import job_manager
+
+        jm_mod = importlib.import_module("app.services.job_manager")
+        coord = job_manager._identification
+
+        monkeypatch.setattr(idc, "async_session", _unit_session_factory)
+        monkeypatch.setattr(snapshot_mod, "save_snapshot", lambda *a, **k: None)
+        monkeypatch.setattr(idc, "_resolve_year", lambda *a, **k: None)
+
+        async def _noop(*a, **k):
+            return None
+
+        monkeypatch.setattr(idc.ws_manager, "broadcast_job_update", _noop)
+        monkeypatch.setattr(idc.ws_manager, "broadcast_titles_discovered", _noop)
+        monkeypatch.setattr(idc.ws_manager, "broadcast_title_update", _noop)
+
+        organize = Mock(side_effect=AssertionError("organized without review"))
+        monkeypatch.setattr(jm_mod, "organize_movie", organize)
+        monkeypatch.setattr(organizer_mod, "organize_movie", organize)
+
+        titles = [
+            TitleInfo(
+                index=0, duration_seconds=142 * 60, size_bytes=30_000_000_000, chapter_count=20
+            )
+        ]
+        monkeypatch.setattr(
+            coord._extractor, "scan_disc", AsyncMock(return_value=(titles, "BDROM"))
+        )
+        analysis = _analysis(ContentType.UNKNOWN, None, titles=titles, needs_review=True)
+        monkeypatch.setattr(coord, "_run_classification", AsyncMock(return_value=analysis))
+
+        monkeypatch.setattr(sentinel_mod, "eject_disc", lambda drive_id: None)
+        monkeypatch.setattr(exporter_mod, "get_makemkv_log_dir", lambda job_id: tmp_path)
+        monkeypatch.setattr(jm_mod.state_machine, "_on_terminal_callbacks", [])
+        monkeypatch.setattr(job_manager, "_backfill_unmatched_titles", AsyncMock())
+
+        staging = tmp_path / "staging"
+        staging.mkdir()
+
+        async def fake_rip(*args, **kwargs):
+            (staging / "disc_t00.mkv").write_bytes(b"data")
+            return RipResult(success=True, output_files=[])
+
+        monkeypatch.setattr(job_manager._extractor, "rip_titles", AsyncMock(side_effect=fake_rip))
+
+        await _start(
+            kind="movie",
+            name="Harry Potter Collection",
+            tmdb_id=1241,
+            season_first=None,
+            season_last=None,
+            movies_json=json.dumps(PARTS[2:3]),  # only Azkaban (141 min)
+        )
+        async with _unit_session_factory() as session:
+            db_job = DiscJob(
+                drive_id="E:",
+                volume_label="BDROM",
+                state=JobState.IDENTIFYING,
+                staging_path=str(staging),
+            )
+            session.add(db_job)
+            await session.commit()
+            await session.refresh(db_job)
+            job_id = db_job.id
+
+        await coord.identify_disc(job_id)
+
+        job = await _reload_job(job_id)
+        assert (job.tmdb_id, job.detected_title) == (673, "Prisoner of Azkaban")
+        assert job.state == JobState.REVIEW_NEEDED
+        assert job.review_reason == box_sets.RUNTIME_PICK_REASON
+        assert job.identity_prompt_json is None
+        organize.assert_not_called()
+        (title,) = await _job_titles(job_id)
+        assert title.output_filename == str(staging / "disc_t00.mkv")
+        assert title.state.value == "queued"  # parked for review, not matched or added

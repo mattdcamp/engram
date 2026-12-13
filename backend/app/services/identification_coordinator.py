@@ -227,6 +227,12 @@ def _apply_manual_identity(analysis, manual: ManualIdentity) -> None:
     analysis.tmdb_degraded_reason = None
     analysis._tmdb_signal = None
     analysis._discdb_signal = None
+    if manual.review_reason:
+        # Applied, but not trusted: the identify flow's unconfirmed-identity
+        # path (Gate C) rips under a reidentify prompt that ends in review.
+        analysis.needs_review = True
+        analysis.identity_unconfirmed = True
+        analysis.review_reason = manual.review_reason
 
 
 def _check_season_answer(season: int | None, all_seasons: bool) -> None:
@@ -1308,7 +1314,11 @@ class IdentificationCoordinator:
                     session,
                     job_id,
                     trust_identity=not _collision and not analysis.identity_unconfirmed,
-                    content_type_settled=(not analysis.needs_review or analysis.is_ambiguous_movie),
+                    # A supplied identity settles the content type even when it
+                    # asks to be checked (a box-set film named from its length).
+                    content_type_settled=(
+                        not analysis.needs_review or analysis.is_ambiguous_movie or _is_manual
+                    ),
                 )
 
                 # Start subtitle download for ALL TV content — except when identity is

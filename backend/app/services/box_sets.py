@@ -888,6 +888,9 @@ async def _tv_identity(
     )
 
 
+RUNTIME_PICK_REASON = "Named by the set from its length. Check it before adding."
+
+
 async def _movie_identity(
     session, box_set: BoxSet, job: DiscJob, analysis: Any
 ) -> ManualIdentity | None:
@@ -917,7 +920,13 @@ async def _movie_identity(
         "Job %s: box set %s supplies film %s (%s)", job.id, box_set.id, pick.tmdb_id, pick.why
     )
     return ManualIdentity(
-        title=pick.title, content_type=ContentType.MOVIE.value, tmdb_id=pick.tmdb_id, source=SOURCE
+        title=pick.title,
+        content_type=ContentType.MOVIE.value,
+        tmdb_id=pick.tmdb_id,
+        source=SOURCE,
+        # Nothing but the runtime says which film this is: rip it, but hold it
+        # for review before it is added to the library.
+        review_reason=RUNTIME_PICK_REASON if pick.why == "runtime" else None,
     )
 
 

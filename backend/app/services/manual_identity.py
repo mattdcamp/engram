@@ -25,11 +25,16 @@ class ManualIdentity:
     # The classification_source recorded for the disc: "manual" for an armed
     # answer, "box_set" when the active box set supplied it (box_sets.py).
     source: str = "manual"
+    # Set when the identity must be checked before the disc is added to the
+    # library: the disc still rips unattended, but under a reidentify prompt
+    # that ends in review. Box sets use it for a film named from its length.
+    review_reason: str | None = None
 
     def to_dict(self) -> dict:
-        """JSON-safe form for the WebSocket payload (the armed-drive shape, without ``source``)."""
+        """JSON-safe form for the WebSocket payload (the armed-drive shape only)."""
         data = asdict(self)
         data.pop("source")
+        data.pop("review_reason")
         return data
 
 

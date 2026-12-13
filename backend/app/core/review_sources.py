@@ -583,6 +583,7 @@ def _box_set_rows(job: Any) -> list[SourceDetail]:
         rows.append(SourceDetail("Disc", str(note["disc_number"])))
     if note.get("picked_by") == "runtime":
         rows.append(SourceDetail("Picked by", "Runtime fits the one film still missing"))
+        rows.append(SourceDetail("Note", "Named from its length. Check it before adding."))
     elif note.get("picked_by") == "candidate":
         rows.append(SourceDetail("Picked by", "A match that is in the set"))
     return rows

@@ -56,10 +56,18 @@ export function DiscSetNote({ job }: { job: Job }) {
     if (note.outcome !== 'applied' || note.by === 'you') return null;
 
     if (job.content_type === 'movie') {
-        const how = note.picked_by === 'runtime' ? 'its length fits the one film still missing' : 'a match that is in the set';
+        // Named from its length alone: it rips, but waits in review before it
+        // is added to the library.
+        if (note.picked_by === 'runtime') {
+            return (
+                <p className={`${NOTE} border-warn/40 bg-warn/5 text-warn`}>
+                    Named by {note.set_name} from its length. Check it before adding.
+                </p>
+            );
+        }
         return (
             <p className={`${NOTE} border-line bg-raised/50 text-muted`}>
-                Named from {note.set_name}: {how}.
+                Named from {note.set_name}: a match that is in the set.
             </p>
         );
     }

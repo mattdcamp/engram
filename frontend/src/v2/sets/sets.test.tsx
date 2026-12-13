@@ -212,6 +212,26 @@ describe('A disc under the set', () => {
         await waitFor(() => expect(requests.some((r) => r.method === 'POST' && r.path === '/api/sets/1/apply/6')).toBe(true));
     });
 
+    it('says a film named from its length waits for a check', async () => {
+        stubServer([{ path: '/api/sets/active', body: { box_set: potter() } }]);
+        await renderHome({
+            jobs: [
+                job({
+                    id: 8,
+                    state: 'ripping',
+                    content_type: 'movie',
+                    volume_label: 'BDROM',
+                    detected_title: 'Prisoner of Azkaban',
+                    tmdb_id: 673,
+                    box_set_id: 2,
+                    box_set_json: JSON.stringify({ set_id: 2, set_name: 'Harry Potter Collection', outcome: 'applied', picked_by: 'runtime' }),
+                }),
+            ],
+        });
+        const disc = await card(/Prisoner of Azkaban/);
+        await waitFor(() => expect(disc).toHaveTextContent('Named by Harry Potter Collection from its length. Check it before adding.'));
+    });
+
     it('says nothing on a finished disc', async () => {
         stubServer([{ path: '/api/sets/active', body: { box_set: got() } }]);
         await renderHome({
