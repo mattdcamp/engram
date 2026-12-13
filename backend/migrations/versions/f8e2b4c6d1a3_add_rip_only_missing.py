@@ -1,7 +1,7 @@
 """add rip_only_missing setting
 
 Revision ID: f8e2b4c6d1a3
-Revises: c8d2e5f1a7b3
+Revises: d9a3f6b2c8e1
 Create Date: 2026-12-12 21:00:00.000000
 
 """
@@ -15,7 +15,7 @@ from app.migration_guards import add_column_if_missing
 
 # revision identifiers, used by Alembic.
 revision: str = "f8e2b4c6d1a3"
-down_revision: str | Sequence[str] | None = "c8d2e5f1a7b3"
+down_revision: str | Sequence[str] | None = "d9a3f6b2c8e1"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

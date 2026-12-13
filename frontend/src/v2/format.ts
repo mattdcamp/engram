@@ -27,3 +27,15 @@ export function timeLeft(seconds: number): string {
     const rest = minutes % 60;
     return `${Math.floor(minutes / 60)} h${rest ? ` ${rest} min` : ''} left`;
 }
+
+/** [1, 2, 4, 5, 6] -> "E1-E2, E4-E6" (ranges as the user writes them). */
+export function episodeList(numbers: number[]): string {
+    const sorted = [...numbers].sort((a, b) => a - b);
+    const parts: string[] = [];
+    for (let i = 0; i < sorted.length; i++) {
+        const start = sorted[i];
+        while (i + 1 < sorted.length && sorted[i + 1] === sorted[i] + 1) i++;
+        parts.push(start === sorted[i] ? `E${start}` : `E${start}-E${sorted[i]}`);
+    }
+    return parts.join(', ');
+}

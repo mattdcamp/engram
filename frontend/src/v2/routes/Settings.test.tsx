@@ -39,7 +39,7 @@ const config: Config = {
 const requests: { method: string; path: string; body: unknown }[] = [];
 const puts = (path: string) => requests.filter((r) => r.method === 'PUT' && r.path === path).map((r) => r.body);
 
-const SECRETS = new Set(['tmdb_api_key', 'ai_api_key', 'tvdb_api_key', 'makemkv_key', 'discord_webhook_url']);
+const SECRETS = new Set(['tmdb_api_key', 'ai_api_key', 'tvdb_api_key', 'makemkv_key', 'discord_webhook_url', 'jellyfin_api_key']);
 
 /** A server whose config PUT answers `status` with `detail`, and keeps what it accepts. */
 function stubServer({ status = 200, detail = '', initial = config } = {}) {
@@ -61,6 +61,7 @@ function stubServer({ status = 200, detail = '', initial = config } = {}) {
         }
         if (path === '/api/config') return json(served);
         if (path === '/api/preferences') return json(request.method === 'PUT' ? body : {});
+        if (path === '/api/validate/jellyfin') return json({ valid: true, version: 'Media, Jellyfin 10.11.5' });
         return json({});
     });
 }
@@ -235,6 +236,72 @@ describe('v2 Settings', () => {
             ai_provider: 'ollama',
             ai_model: '',
             ai_local_base_url: '',
+        });
+    });
+
+    describe('Jellyfin', () => {
+        const JELLYFIN = { jellyfin_url: 'http://jellyfin:8096', jellyfin_api_key: '***', jellyfin_configured: true };
+        const box = async (label: string) =>
+            (await screen.findByText(label, { selector: 'label' })).closest('[data-setting]') as HTMLElement;
+
+        it('without an address and key there is no scan switch, only what it needs', async () => {
+            stubServer();
+            await renderSettings({ 'settings.last_section': 'jellyfin' });
+            expect(await screen.findByRole('textbox', { name: 'Server address' })).toHaveValue('');
+            expect(await box('API key')).toHaveTextContent('Not set');
+            expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+            expect(screen.getByText('Scanning after an add needs a server address and an API key.')).toBeInTheDocument();
+        });
+
+        it('shows the saved values and never the key; the scan switch saves on its own', async () => {
+            stubServer({ initial: { ...config, ...JELLYFIN } });
+            await renderSettings({ 'settings.last_section': 'jellyfin' }, JELLYFIN);
+            expect(await screen.findByRole('textbox', { name: 'Server address' })).toHaveValue('http://jellyfin:8096');
+            expect(await box('API key')).toHaveTextContent('Key saved');
+            expect(document.body).not.toHaveTextContent('***');
+            const scan = screen.getByRole('switch', { name: 'Scan Jellyfin after adding to the library' });
+            expect(scan).not.toBeChecked();
+            fireEvent.click(scan);
+            await waitFor(() => expect(puts('/api/config')).toHaveLength(1));
+            expect(puts('/api/config')[0]).toEqual({
+                import_watch_path: 'D:/Imports',
+                fingerprint_server_url: 'https://fp.example.org',
+                jellyfin_scan_after_add: true,
+            });
+        });
+
+        it('a new key is sent once and only "set" is kept', async () => {
+            stubServer({ initial: { ...config, ...JELLYFIN } });
+            const queryClient = await renderSettings({ 'settings.last_section': 'jellyfin' }, JELLYFIN);
+            const key = await box('API key');
+            const input = within(key).getByPlaceholderText('Enter a new value to replace it');
+            expect(input).toHaveAttribute('type', 'password');
+            fireEvent.change(input, { target: { value: 'new-jellyfin-key' } });
+            fireEvent.click(within(key).getByRole('button', { name: 'Save' }));
+            await within(key).findByText('Saved');
+            expect(puts('/api/config')[0]).toMatchObject({ jellyfin_api_key: 'new-jellyfin-key' });
+            expect(queryClient.getQueryData<Config>(configKey())?.jellyfin_api_key).toBe('***');
+            expect(input).toHaveValue('');
+        });
+
+        it('Test checks the saved address, with the typed key if there is one', async () => {
+            stubServer({ initial: { ...config, ...JELLYFIN } });
+            await renderSettings({ 'settings.last_section': 'jellyfin' }, JELLYFIN);
+            const key = await box('API key');
+            fireEvent.click(within(key).getByRole('button', { name: 'Test' }));
+            expect(await within(key).findByText('Connected (Media, Jellyfin 10.11.5)')).toBeInTheDocument();
+            const posts = requests.filter((r) => r.path === '/api/validate/jellyfin');
+            expect(posts.map((r) => r.body)).toEqual([{ url: null, api_key: null }]);
+
+            fireEvent.change(within(key).getByPlaceholderText('Enter a new value to replace it'), {
+                target: { value: 'typed-key' },
+            });
+            fireEvent.click(within(key).getByRole('button', { name: 'Test' }));
+            await waitFor(() => expect(requests.filter((r) => r.path === '/api/validate/jellyfin')).toHaveLength(2));
+            expect(requests.filter((r) => r.path === '/api/validate/jellyfin')[1].body).toEqual({
+                url: null,
+                api_key: 'typed-key',
+            });
         });
     });
 });

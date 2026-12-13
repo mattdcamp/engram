@@ -342,6 +342,40 @@ export type ChangeResponse = {
 };
 
 /**
+ * ComparisonResponse
+ *
+ * The rip beside the library copy it would replace.
+ */
+export type ComparisonResponse = {
+    /**
+     * Basis
+     *
+     * What decided the verdict.
+     */
+    basis: 'duration' | 'resolution' | 'hdr' | 'size' | 'equal' | null;
+    /**
+     * Complete
+     *
+     * False while a file is still to be read (capped per request): ask again.
+     */
+    complete: boolean;
+    /**
+     * Differences
+     *
+     * The facts that differ.
+     */
+    differences: Array<'duration' | 'resolution' | 'hdr' | 'video_codec' | 'size' | 'audio' | 'subtitles'>;
+    library: MediaFactsResponse;
+    rip: MediaFactsResponse;
+    /**
+     * Verdict
+     *
+     * The rip relative to the library copy. ``different``: the lengths are more than a few percent apart, so probably another cut. Null: too little known.
+     */
+    verdict: 'better' | 'worse' | 'same' | 'different' | null;
+};
+
+/**
  * ConfigResponse
  *
  * Response model for configuration.
@@ -559,6 +593,26 @@ export type ConfigResponse = {
      * Import Watch Path
      */
     import_watch_path?: string | null;
+    /**
+     * Jellyfin Api Key
+     */
+    jellyfin_api_key?: string;
+    /**
+     * Jellyfin Configured
+     */
+    jellyfin_configured?: boolean;
+    /**
+     * Jellyfin Public Url
+     */
+    jellyfin_public_url?: string;
+    /**
+     * Jellyfin Scan After Add
+     */
+    jellyfin_scan_after_add?: boolean;
+    /**
+     * Jellyfin Url
+     */
+    jellyfin_url?: string;
     /**
      * Library Movies Path
      */
@@ -936,6 +990,22 @@ export type ConfigUpdate = {
      */
     import_watch_path?: string | null;
     /**
+     * Jellyfin Api Key
+     */
+    jellyfin_api_key?: string | null;
+    /**
+     * Jellyfin Public Url
+     */
+    jellyfin_public_url?: string | null;
+    /**
+     * Jellyfin Scan After Add
+     */
+    jellyfin_scan_after_add?: boolean | null;
+    /**
+     * Jellyfin Url
+     */
+    jellyfin_url?: string | null;
+    /**
      * Library Movies Path
      */
     library_movies_path?: string | null;
@@ -1206,6 +1276,10 @@ export type DestinationDecision = {
  */
 export type DestinationResponse = {
     /**
+     * When ``exists``: the library copy beside this rip, with a verdict.
+     */
+    comparison?: ComparisonResponse | null;
+    /**
      * Exists
      *
      * Another file already holds this place in the library.
@@ -1300,6 +1374,32 @@ export type DiscEpisodesRequest = {
      * Last
      */
     last?: number | null;
+};
+
+/**
+ * DiscHintResponse
+ *
+ * A disc that holds the episode, from Engram's rip history.
+ */
+export type DiscHintResponse = {
+    /**
+     * Disc Number
+     */
+    disc_number: number | null;
+    /**
+     * Job Id
+     */
+    job_id: number;
+    /**
+     * Source
+     *
+     * history: a past rip of this disc matched a track to the episode.
+     */
+    source: 'history';
+    /**
+     * Volume Label
+     */
+    volume_label: string;
 };
 
 /**
@@ -2173,6 +2273,48 @@ export type ImportStartResponse = {
 };
 
 /**
+ * JellyfinLinkResponse
+ *
+ * Where a finished disc's movie or show is in Jellyfin.
+ *
+ * ``configured`` false: no Jellyfin address and key are saved, show nothing.
+ * ``found`` false: Jellyfin has not scanned it in yet (or could not be asked).
+ */
+export type JellyfinLinkResponse = {
+    /**
+     * Configured
+     */
+    configured: boolean;
+    /**
+     * Found
+     */
+    found: boolean;
+    /**
+     * Url
+     */
+    url?: string | null;
+};
+
+/**
+ * JellyfinValidationRequest
+ *
+ * Request model for the Jellyfin connection test.
+ *
+ * Both optional; blank means the saved value. The saved key is only ever sent
+ * to the saved address (see ``_may_use_stored_jellyfin_key``).
+ */
+export type JellyfinValidationRequest = {
+    /**
+     * Api Key
+     */
+    api_key?: string | null;
+    /**
+     * Url
+     */
+    url?: string | null;
+};
+
+/**
  * JobDetailResponse
  *
  * Full job detail for history drill-down.
@@ -2508,6 +2650,34 @@ export type JobState = 'idle' | 'identifying' | 'backing_up' | 'review_needed' |
 export type JsonValue = unknown;
 
 /**
+ * LibraryGapsResponse
+ */
+export type LibraryGapsResponse = {
+    /**
+     * Configured
+     *
+     * A TV library folder is set.
+     */
+    configured: boolean;
+    /**
+     * Reason
+     *
+     * Why no shows could be listed, in words.
+     */
+    reason: string | null;
+    /**
+     * Scanned At
+     *
+     * When the library was last walked.
+     */
+    scanned_at: string | null;
+    /**
+     * Shows
+     */
+    shows: Array<ShowGapsResponse>;
+};
+
+/**
  * LocalModelsResponse
  *
  * Model ids available on a local AI server.
@@ -2674,6 +2844,98 @@ export type MatchRequest = {
      * Video Path
      */
     video_path: string;
+};
+
+/**
+ * MediaFactsResponse
+ *
+ * What is known about one file. Null: not known (the file couldn't be read).
+ */
+export type MediaFactsResponse = {
+    /**
+     * Audio Channels
+     */
+    audio_channels: number | null;
+    /**
+     * Audio Codec
+     *
+     * The default (else first) audio stream's codec.
+     */
+    audio_codec: string | null;
+    /**
+     * Audio Tracks
+     */
+    audio_tracks: number | null;
+    /**
+     * Duration Seconds
+     */
+    duration_seconds: number | null;
+    /**
+     * Hdr
+     *
+     * "HDR10", "HLG" or "Dolby Vision". Null is SDR when probed, else unknown.
+     */
+    hdr: string | null;
+    /**
+     * Height
+     */
+    height: number | null;
+    /**
+     * Modified At
+     *
+     * The file's modified time, ISO 8601 UTC.
+     */
+    modified_at: string | null;
+    /**
+     * Probed
+     *
+     * The file itself was read; false means only size, time and stored facts.
+     */
+    probed: boolean;
+    /**
+     * Resolution
+     *
+     * "4K", "1080p", "720p", "576p" or "480p".
+     */
+    resolution: string | null;
+    /**
+     * Size Bytes
+     */
+    size_bytes: number | null;
+    /**
+     * Subtitle Tracks
+     */
+    subtitle_tracks: number | null;
+    /**
+     * Video Codec
+     *
+     * ffprobe's codec name: "hevc", "h264", ...
+     */
+    video_codec: string | null;
+    /**
+     * Width
+     */
+    width: number | null;
+};
+
+/**
+ * MissingEpisodeResponse
+ */
+export type MissingEpisodeResponse = {
+    /**
+     * Discs
+     */
+    discs: Array<DiscHintResponse>;
+    /**
+     * Episode Number
+     */
+    episode_number: number;
+    /**
+     * Name
+     *
+     * The episode's title; empty when the roster wasn't read.
+     */
+    name: string;
 };
 
 /**
@@ -3685,6 +3947,47 @@ export type RosterEpisode = {
 };
 
 /**
+ * SeasonGapsResponse
+ *
+ * One season: ``complete``, ``gaps``, ``not_started`` (nothing of it in the
+ * library yet) or ``unchecked`` (no roster to compare with; see ``reason``).
+ */
+export type SeasonGapsResponse = {
+    /**
+     * Episode Count
+     *
+     * Episodes aired so far; null when unchecked.
+     */
+    episode_count: number | null;
+    /**
+     * Missing
+     */
+    missing: Array<MissingEpisodeResponse>;
+    /**
+     * Not In Roster
+     *
+     * Episodes in the library that the roster doesn't list.
+     */
+    not_in_roster: Array<number>;
+    /**
+     * Present
+     */
+    present: Array<number>;
+    /**
+     * Reason
+     */
+    reason: string | null;
+    /**
+     * Season Number
+     */
+    season_number: number;
+    /**
+     * Status
+     */
+    status: 'complete' | 'gaps' | 'not_started' | 'unchecked';
+};
+
+/**
  * SeasonRosterResponse
  *
  * Season episode list (code + name) plus per-episode coverage.
@@ -3794,6 +4097,64 @@ export type SetNameRequest = {
      * Season
      */
     season?: number | null;
+};
+
+/**
+ * ShowGapsResponse
+ *
+ * One show folder. ``checked``: compared with TMDB. ``not_checked``: the
+ * folder has no ``{tmdb-N}`` id. ``unavailable``: TMDB couldn't be read; the
+ * seasons list only what is present.
+ */
+export type ShowGapsResponse = {
+    /**
+     * Episode Count
+     */
+    episode_count: number | null;
+    /**
+     * Folder
+     *
+     * The show's folder name in the TV library.
+     */
+    folder: string;
+    /**
+     * Missing Count
+     */
+    missing_count: number;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Numbering
+     *
+     * The show's episode order: aired and tvdb are compared in that numbering; any other order is compared with the aired order.
+     */
+    numbering: string;
+    /**
+     * Present Count
+     */
+    present_count: number;
+    /**
+     * Reason
+     */
+    reason: string | null;
+    /**
+     * Seasons
+     */
+    seasons: Array<SeasonGapsResponse>;
+    /**
+     * Status
+     */
+    status: 'checked' | 'not_checked' | 'unavailable';
+    /**
+     * Tmdb Id
+     */
+    tmdb_id: number | null;
+    /**
+     * Year
+     */
+    year: number | null;
 };
 
 /**
@@ -6118,6 +6479,36 @@ export type FlagDiscdbApiJobsJobIdFlagDiscdbPostResponses = {
     200: unknown;
 };
 
+export type GetJobJellyfinLinkApiJobsJobIdJellyfinGetData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/jellyfin';
+};
+
+export type GetJobJellyfinLinkApiJobsJobIdJellyfinGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetJobJellyfinLinkApiJobsJobIdJellyfinGetError = GetJobJellyfinLinkApiJobsJobIdJellyfinGetErrors[keyof GetJobJellyfinLinkApiJobsJobIdJellyfinGetErrors];
+
+export type GetJobJellyfinLinkApiJobsJobIdJellyfinGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: JellyfinLinkResponse;
+};
+
+export type GetJobJellyfinLinkApiJobsJobIdJellyfinGetResponse = GetJobJellyfinLinkApiJobsJobIdJellyfinGetResponses[keyof GetJobJellyfinLinkApiJobsJobIdJellyfinGetResponses];
+
 export type SetJobNoteApiJobsJobIdNotePutData = {
     body: NoteRequest;
     path: {
@@ -7393,6 +7784,38 @@ export type UnskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPostResponses = {
 
 export type UnskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPostResponse = UnskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPostResponses[keyof UnskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPostResponses];
 
+export type GetLibraryGapsApiLibraryGapsGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Refresh
+         *
+         * Walk the library again instead of using the kept result.
+         */
+        refresh?: boolean;
+    };
+    url: '/api/library/gaps';
+};
+
+export type GetLibraryGapsApiLibraryGapsGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetLibraryGapsApiLibraryGapsGetError = GetLibraryGapsApiLibraryGapsGetErrors[keyof GetLibraryGapsApiLibraryGapsGetErrors];
+
+export type GetLibraryGapsApiLibraryGapsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: LibraryGapsResponse;
+};
+
+export type GetLibraryGapsApiLibraryGapsGetResponse = GetLibraryGapsApiLibraryGapsGetResponses[keyof GetLibraryGapsApiLibraryGapsGetResponses];
+
 export type ArmManualIdentityApiManualArmPostData = {
     body: ArmManualRequest;
     path?: never;
@@ -8448,6 +8871,31 @@ export type ValidateFpcalcApiValidateFpcalcPostResponses = {
 };
 
 export type ValidateFpcalcApiValidateFpcalcPostResponse = ValidateFpcalcApiValidateFpcalcPostResponses[keyof ValidateFpcalcApiValidateFpcalcPostResponses];
+
+export type ValidateJellyfinApiValidateJellyfinPostData = {
+    body: JellyfinValidationRequest;
+    path?: never;
+    query?: never;
+    url: '/api/validate/jellyfin';
+};
+
+export type ValidateJellyfinApiValidateJellyfinPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ValidateJellyfinApiValidateJellyfinPostError = ValidateJellyfinApiValidateJellyfinPostErrors[keyof ValidateJellyfinApiValidateJellyfinPostErrors];
+
+export type ValidateJellyfinApiValidateJellyfinPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ValidationResponse;
+};
+
+export type ValidateJellyfinApiValidateJellyfinPostResponse = ValidateJellyfinApiValidateJellyfinPostResponses[keyof ValidateJellyfinApiValidateJellyfinPostResponses];
 
 export type ValidateMakemkvApiValidateMakemkvPostData = {
     body: ValidationRequest;
