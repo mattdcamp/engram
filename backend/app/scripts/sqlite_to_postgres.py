@@ -291,7 +291,7 @@ def reset_sequences(conn: sa.Connection, metadata: sa.MetaData) -> list[str]:
             continue
         conn.execute(
             sa.text(
-                f"SELECT setval(:s, COALESCE(MAX({quote(column)}), 1), MAX({quote(column)}) "
+                f"SELECT setval(CAST(:s AS regclass), COALESCE(MAX({quote(column)}), 1), MAX({quote(column)}) "
                 f"IS NOT NULL) FROM {quote(table.name)}"
             ),
             {"s": sequence},
