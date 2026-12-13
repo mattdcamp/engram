@@ -384,6 +384,10 @@ class AppConfig(SQLModel, table=True):
         default=True, sa_column_kwargs={"server_default": text("1")}
     )
     push_notify_failed: bool = Field(default=True, sa_column_kwargs={"server_default": text("1")})
+    # Quick approve from the review alert: the alert opens a one-tap screen
+    # (and, where the browser shows them, carries an "Add to library" action).
+    # Opt-in: server_default 0 so a NULL reads as off.
+    push_quick_approve: bool = Field(default=False, sa_column_kwargs={"server_default": text("0")})
 
     # Jellyfin handoff (app.services.jellyfin_service). jellyfin_url is the
     # address Engram calls (an in-cluster one, say); jellyfin_public_url is what

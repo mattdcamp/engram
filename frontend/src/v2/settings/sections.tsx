@@ -554,7 +554,13 @@ export function AlertSwitches() {
                     field="push_notify_review"
                     label="A disc needs you"
                     help="Review needed, a question before the rip, or a disc held before the rip."
-                />
+                >
+                    <ToggleSetting
+                        field="push_quick_approve"
+                        label="Quick approve from the alert"
+                        help="When one tap can add the disc, the alert opens a short screen with Add to library. Episodes already in the library are skipped, never replaced; anything that needs a look goes to the full review. On a computer the alert also has an Add to library button."
+                    />
+                </ToggleSetting>
                 <ToggleSetting field="push_notify_completed" label="Added to the library" />
                 <ToggleSetting field="push_notify_failed" label="Failed" />
             </ToggleSetting>

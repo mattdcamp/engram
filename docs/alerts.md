@@ -24,9 +24,53 @@ switches under it choose which events send one:
 | Added to the library | "Battlestar Galactica S1 disc 2 added to the library" · "S01E05-E08 (4 episodes)" |
 | Failed | "Inception failed" · "Disc unreadable." |
 
-Tapping an alert opens the disc: its review for one that needs you, its
-History page otherwise. A later alert for the same disc replaces the earlier
+Tapping an alert opens the disc: its review for one that needs you (or the
+quick-approve screen, below), its History page otherwise. A later alert for the same disc replaces the earlier
 one.
+
+## Quick approve from the alert
+
+Off by default. Turn on **Quick approve from the alert** (under **A disc
+needs you** in the Alerts box) to add a disc to the library from its alert
+with as few taps as possible.
+
+When a disc needs review and one tap could add it, its alert says so ("6
+tracks ready to add, 1 skipped. Tap to check.") and tapping it opens a short
+screen for that disc: what it is, each track that will be added, each one that
+will be skipped and why, an **Add to library** button and **Open full
+review**. The button does exactly what the review page's approve-all does.
+
+It follows the review rules:
+
+- An episode already in the library is skipped (the library keeps its copy)
+  and listed under Skipping. The tap is your approval of that skip. Nothing is
+  ever replaced from here: replacing stays on the full review, beside the
+  comparison of the two copies.
+- A film already in the library is not added from here; the screen sends you
+  to the full review.
+- A disc with anything that wants a look is refused with a short reason and a
+  link to the full review: a track to choose, a low-confidence or unmatched
+  match, two tracks on one episode, a failed rip, an unknown season, a runtime
+  warning, an unconfirmed identity, a box-set film named from its length, or
+  nothing new to add. Such a disc gets the usual alert, which opens the full
+  review.
+- The server decides, both when the screen opens and again on the tap. The
+  tap sends what the screen showed; if the disc changed in between, nothing is
+  added and the screen shows it as it is now.
+
+On a computer (Chrome, Edge, Firefox), the alert itself also has an **Add to
+library** button: it adds the disc without opening Engram and then shows a
+short "added to the library" notification. If the server refuses, or you are
+signed out, the quick screen opens instead and says why. Safari on iPhone,
+iPad and Mac shows no buttons on notifications, so there a tap opens the
+screen.
+
+The request uses the browser's own Engram session, like any page. The alert
+carries only the disc's number, never a key or token. With the built-in
+sign-in on and the session expired, the screen goes through the sign-in and
+comes back to the disc.
+
+With the setting off, alerts are exactly as before.
 
 ### iPhone and iPad
 

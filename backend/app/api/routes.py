@@ -524,6 +524,7 @@ class ConfigResponse(BaseModel):
     push_notify_review: bool = True
     push_notify_completed: bool = True
     push_notify_failed: bool = True
+    push_quick_approve: bool = False
 
 
 # How a reviewer answers a "file already exists in library" conflict (#685).
@@ -2493,6 +2494,7 @@ async def get_config() -> ConfigResponse:
         push_notify_review=config.push_notify_review is not False,
         push_notify_completed=config.push_notify_completed is not False,
         push_notify_failed=config.push_notify_failed is not False,
+        push_quick_approve=config.push_quick_approve is True,
     )
 
 

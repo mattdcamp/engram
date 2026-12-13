@@ -204,4 +204,29 @@ describe('Alerts', () => {
         expect(screen.getByRole('switch', { name: 'Alerts' })).not.toBeChecked();
         expect(screen.queryByRole('switch', { name: 'A disc needs you' })).not.toBeInTheDocument();
     });
+
+    it('has quick approve under "A disc needs you", off by default, and saves it', async () => {
+        devices = [device(1, 'iPhone · Safari', 'aaaaaaaaaaaaaaaa')];
+        enabled = true;
+        stubServer();
+        stubBrowser();
+        renderAlerts({ push_enabled: true, push_quick_approve: false });
+        const quick = await screen.findByRole('switch', { name: 'Quick approve from the alert' });
+        expect(quick).not.toBeChecked();
+        expect(screen.getByText(/never replaced/)).toBeInTheDocument();
+        fireEvent.click(quick);
+        await waitFor(() => expect(requests.some((r) => r.method === 'PUT' && r.path === '/api/config')).toBe(true));
+        const put = requests.find((r) => r.method === 'PUT' && r.path === '/api/config')!;
+        expect(put.body).toMatchObject({ push_quick_approve: true });
+    });
+
+    it('hides quick approve while "A disc needs you" is off', async () => {
+        devices = [device(1, 'iPhone · Safari', 'aaaaaaaaaaaaaaaa')];
+        enabled = true;
+        stubServer();
+        stubBrowser();
+        renderAlerts({ push_enabled: true, push_notify_review: false });
+        expect(await screen.findByRole('switch', { name: 'A disc needs you' })).not.toBeChecked();
+        expect(screen.queryByRole('switch', { name: 'Quick approve from the alert' })).not.toBeInTheDocument();
+    });
 });
