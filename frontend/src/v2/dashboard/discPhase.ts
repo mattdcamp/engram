@@ -223,7 +223,7 @@ export function activityLabel(title: LiveTitle): string | null {
 }
 
 /** "Auto-skipped 2 tracks: too short to be an episode (2)." */
-export function autoSkipSummary(titles: LiveTitle[]): string | null {
+export function autoSkipSummary(titles: LiveTitle[], canTakeBack = true): string | null {
     const reasons = new Map<string, number>();
     for (const title of titles) {
         const note = skipNote(title);
@@ -234,19 +234,25 @@ export function autoSkipSummary(titles: LiveTitle[]): string | null {
     const total = [...reasons.values()].reduce((a, b) => a + b, 0);
     if (!total) return null;
     const parts = [...reasons.entries()].map(([reason, n]) => (n > 1 ? `${reason} (${n})` : reason));
-    return `Engram skipped ${total} track${total === 1 ? '' : 's'} before the rip: ${parts.join('; ')}. Un-skip any you want ripped.`;
+    // The invitation only while a skip can still be taken back (see canUnskip).
+    return `Engram skipped ${total} track${total === 1 ? '' : 's'} before the rip: ${parts.join('; ')}.${canTakeBack ? ' Un-skip any you want ripped.' : ''}`;
 }
 
 /** Tracks still to rip that the user can skip: queued, not yet touched by MakeMKV. */
 export const canSkip = (job: Job, title: LiveTitle) => !FINISHED_STATES.has(job.state) && title.state === 'pending';
-/** Skipped tracks that can still be ripped: not stopped mid-rip, and the rip has not passed them. */
+/**
+ * Skipped tracks that can still be ripped. A rip is handed its tracks when it starts, so a
+ * skip can be taken back only before the rip (nothing ripped yet), or during it when the
+ * skip itself was made during it; the server refuses once the rip has passed the track.
+ * Un-skipped any later, a track would never be ripped and would end as failed.
+ */
 export const canUnskip = (job: Job, title: LiveTitle, beforeRip = true) => {
-    if (FINISHED_STATES.has(job.state) || title.state !== 'skipped' || details(title).stopped) return false;
-    // A rip under way was handed its tracks when it started, so a track already in the
-    // library un-skipped then would not be ripped and would end as failed: Rip anyway is
-    // offered only while nothing has been ripped (held, or waiting in review before the rip).
-    if (inLibrary(title)) return job.state === 'identifying' || (job.state === 'review_needed' && beforeRip);
-    return job.state === 'review_needed' || job.state === 'ripping' || job.state === 'identifying';
+    if (title.state !== 'skipped' || details(title).stopped) return false;
+    if (job.state === 'identifying') return true;
+    if (job.state === 'review_needed') return beforeRip;
+    // Tracks Engram left out as already in the library were never given to the rip.
+    if (job.state === 'ripping') return !inLibrary(title) && (beforeRip || details(title).during_rip === true);
+    return false;
 };
 
 const FINISHED_STATES = new Set(['completed', 'failed']);

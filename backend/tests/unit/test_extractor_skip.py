@@ -535,3 +535,35 @@ class TestAllPassSkipAbort:
             )
 
         assert result.aborted_for_skip is False
+
+
+class TestWouldRip:
+    """Whether the running rip would still rip a title if it were un-skipped."""
+
+    def test_no_rip_running_is_unknown(self):
+        ext = MakeMKVExtractor()
+        ext.skip_title_index(5, 3)
+        assert ext.would_rip(5, 3) is None
+
+    def test_per_title_pass_reaches_only_waiting_commands(self):
+        ext = MakeMKVExtractor()
+        ext._eject_preparers[5] = lambda: None
+        ext._queued_commands[5] = {3, 4}
+        ext._running_commands[5] = (object(), 2)
+        ext.skip_title_index(5, 3)
+        assert ext.would_rip(5, 3) is True
+        # Never given to the rip (skipped before it began): no command for it.
+        assert ext.would_rip(5, 9) is False
+        # Its turn has passed: the loop took it off the queue and moved on.
+        ext._queued_commands[5].discard(3)
+        assert ext.would_rip(5, 3) is False
+
+    def test_full_disc_pass_reaches_a_title_skipped_during_it(self):
+        ext = MakeMKVExtractor()
+        ext._eject_preparers[5] = lambda: None
+        ext._queued_commands[5] = set()
+        ext._running_commands[5] = (object(), None)
+        ext.skip_title_index(5, 3)
+        assert ext.would_rip(5, 3) is True
+        # Not skipped during this pass: nothing to take back here.
+        assert ext.would_rip(5, 4) is False
