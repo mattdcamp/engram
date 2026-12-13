@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /**
- * Whether Engram can be reached through the gateway. Engram has no sign-in of
- * its own: the gateway in front of it does that, and when its session runs out
- * an open page keeps drawing from the cache while every request quietly fails
- * (a fetch follows the redirect to the identity provider and dies on CORS; the
- * WebSocket upgrade is refused). Only a full page load signs in again.
+ * Whether Engram can be reached, and signed in to. The sign-in is either a
+ * gateway's in front of Engram or Engram's own (`/api/auth`, off unless turned
+ * on). When either runs out an open page keeps drawing from the cache while
+ * every request quietly fails: behind a gateway a fetch follows the redirect to
+ * the identity provider and dies on CORS; with Engram's own sign-in the API
+ * answers 401. Either way the WebSocket upgrade is refused, and only a full
+ * page load signs in again (the gateway, or Engram's server, sends a page load
+ * through the sign-in and back).
  */
 export type Reach = 'ok' | 'signed-out' | 'unreachable';
 
@@ -26,14 +29,28 @@ export function interpretHealth(response: Pick<Response, 'type' | 'status'> | un
     return response.status === 200 ? 'ok' : 'unreachable';
 }
 
-/** Ask `/health`, without following the gateway's redirect to the sign-in. */
+/**
+ * Ask `/health`, without following the gateway's redirect to the sign-in; if
+ * that answers, ask `/api/auth/me` too. `/health` stays open with Engram's own
+ * sign-in, so only `me` (401 when signed out) can tell. With that sign-in off
+ * `me` answers 200, so a gateway-only setup reads exactly as before.
+ */
 export async function checkHealth(): Promise<Reach> {
+    const ask = (url: string) => fetch(url, { redirect: 'manual', cache: 'no-store', credentials: 'same-origin' });
+    let reach: Reach;
     try {
-        const response = await fetch('/health', { redirect: 'manual', cache: 'no-store', credentials: 'same-origin' });
-        return interpretHealth(response);
+        reach = interpretHealth(await ask('/health'));
     } catch {
         return interpretHealth(undefined);
     }
+    if (reach !== 'ok') return reach;
+    try {
+        const me = await ask('/api/auth/me');
+        if (me.type === 'opaqueredirect' || me.status === 401) return 'signed-out';
+    } catch {
+        // `/health` just answered; a failed `me` alone doesn't mean signed out.
+    }
+    return 'ok';
 }
 
 /** Don't reload for a lost sign-in again this soon after the last time. */

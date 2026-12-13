@@ -112,6 +112,211 @@ export type ArmManualRequest = {
 };
 
 /**
+ * AuthMe
+ *
+ * Whether sign-in is on, and who this is.
+ */
+export type AuthMe = {
+    /**
+     * Access
+     */
+    access: string;
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+    /**
+     * Provider Logout
+     */
+    provider_logout?: boolean;
+    user?: AuthUser | null;
+};
+
+/**
+ * AuthRedirect
+ */
+export type AuthRedirect = {
+    /**
+     * Redirect
+     */
+    redirect: string;
+};
+
+/**
+ * AuthSettings
+ *
+ * The Sign-in settings. The client secret is "***" when set.
+ */
+export type AuthSettings = {
+    /**
+     * Allowed Groups
+     */
+    allowed_groups: string;
+    /**
+     * Client Id
+     */
+    client_id: string;
+    /**
+     * Client Secret
+     */
+    client_secret: string;
+    /**
+     * Complete
+     */
+    complete: boolean;
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+    /**
+     * Env Names
+     */
+    env_names: {
+        [key: string]: string;
+    };
+    /**
+     * Groups Claim
+     */
+    groups_claim: string;
+    /**
+     * Issuer
+     */
+    issuer: string;
+    /**
+     * Locked
+     */
+    locked: Array<string>;
+    /**
+     * Public Url
+     */
+    public_url: string;
+    /**
+     * Redirect Uri
+     */
+    redirect_uri: string;
+    /**
+     * Scopes
+     */
+    scopes: string;
+    /**
+     * Session Hours
+     */
+    session_hours: number;
+    /**
+     * Trusted Networks
+     */
+    trusted_networks: string;
+};
+
+/**
+ * AuthSettingsUpdate
+ *
+ * Leave a field out (or null) to keep it. A blank or "***" secret keeps the stored one.
+ */
+export type AuthSettingsUpdate = {
+    /**
+     * Allowed Groups
+     */
+    allowed_groups?: string | null;
+    /**
+     * Clear Client Secret
+     */
+    clear_client_secret?: boolean;
+    /**
+     * Client Id
+     */
+    client_id?: string | null;
+    /**
+     * Client Secret
+     */
+    client_secret?: string | null;
+    /**
+     * Groups Claim
+     */
+    groups_claim?: string | null;
+    /**
+     * Issuer
+     */
+    issuer?: string | null;
+    /**
+     * Public Url
+     */
+    public_url?: string | null;
+    /**
+     * Scopes
+     */
+    scopes?: string | null;
+    /**
+     * Session Hours
+     */
+    session_hours?: number | null;
+    /**
+     * Trusted Networks
+     */
+    trusted_networks?: string | null;
+};
+
+/**
+ * AuthTestResult
+ */
+export type AuthTestResult = {
+    /**
+     * Credentials
+     */
+    credentials: string;
+    /**
+     * Discovery Url
+     */
+    discovery_url: string;
+    /**
+     * End Session
+     */
+    end_session: boolean;
+    /**
+     * Issuer
+     */
+    issuer?: string | null;
+    /**
+     * Notes
+     */
+    notes: Array<string>;
+    /**
+     * Ok
+     */
+    ok: boolean;
+    /**
+     * Problems
+     */
+    problems: Array<string>;
+};
+
+/**
+ * AuthUser
+ */
+export type AuthUser = {
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Expires At
+     */
+    expires_at: string;
+    /**
+     * Groups
+     */
+    groups: Array<string>;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Subject
+     */
+    subject: string;
+};
+
+/**
  * BlockedImportUnit
  *
  * One (show, season) unit that import/start refused to start.
@@ -2509,6 +2714,16 @@ export type LocalModelsResponse = {
 };
 
 /**
+ * LogoutRequest
+ */
+export type LogoutRequest = {
+    /**
+     * Everywhere
+     */
+    everywhere?: boolean;
+};
+
+/**
  * ManualSubtitleCommitFileIn
  */
 export type ManualSubtitleCommitFileIn = {
@@ -4495,6 +4710,174 @@ export type EnableGpuAccelerationApiAsrGpuEnablePostResponses = {
      */
     200: unknown;
 };
+
+export type CallbackApiAuthCallbackGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/callback';
+};
+
+export type DisableApiAuthDisablePostData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/disable';
+};
+
+export type DisableApiAuthDisablePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: AuthSettings;
+};
+
+export type DisableApiAuthDisablePostResponse = DisableApiAuthDisablePostResponses[keyof DisableApiAuthDisablePostResponses];
+
+export type EnableApiAuthEnablePostData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/enable';
+};
+
+export type EnableApiAuthEnablePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: AuthRedirect;
+};
+
+export type EnableApiAuthEnablePostResponse = EnableApiAuthEnablePostResponses[keyof EnableApiAuthEnablePostResponses];
+
+export type LoginApiAuthLoginGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Next
+         */
+        next?: string | null;
+    };
+    url: '/api/auth/login';
+};
+
+export type LoginApiAuthLoginGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LoginApiAuthLoginGetError = LoginApiAuthLoginGetErrors[keyof LoginApiAuthLoginGetErrors];
+
+export type LogoutApiAuthLogoutPostData = {
+    /**
+     * Body
+     */
+    body?: LogoutRequest | null;
+    path?: never;
+    query?: never;
+    url: '/api/auth/logout';
+};
+
+export type LogoutApiAuthLogoutPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LogoutApiAuthLogoutPostError = LogoutApiAuthLogoutPostErrors[keyof LogoutApiAuthLogoutPostErrors];
+
+export type LogoutApiAuthLogoutPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: AuthRedirect;
+};
+
+export type LogoutApiAuthLogoutPostResponse = LogoutApiAuthLogoutPostResponses[keyof LogoutApiAuthLogoutPostResponses];
+
+export type MeApiAuthMeGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/me';
+};
+
+export type MeApiAuthMeGetErrors = {
+    /**
+     * Not signed in
+     */
+    401: unknown;
+};
+
+export type MeApiAuthMeGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: AuthMe;
+};
+
+export type MeApiAuthMeGetResponse = MeApiAuthMeGetResponses[keyof MeApiAuthMeGetResponses];
+
+export type GetSettingsApiAuthSettingsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/settings';
+};
+
+export type GetSettingsApiAuthSettingsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: AuthSettings;
+};
+
+export type GetSettingsApiAuthSettingsGetResponse = GetSettingsApiAuthSettingsGetResponses[keyof GetSettingsApiAuthSettingsGetResponses];
+
+export type PutSettingsApiAuthSettingsPutData = {
+    body: AuthSettingsUpdate;
+    path?: never;
+    query?: never;
+    url: '/api/auth/settings';
+};
+
+export type PutSettingsApiAuthSettingsPutErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PutSettingsApiAuthSettingsPutError = PutSettingsApiAuthSettingsPutErrors[keyof PutSettingsApiAuthSettingsPutErrors];
+
+export type PutSettingsApiAuthSettingsPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: AuthSettings;
+};
+
+export type PutSettingsApiAuthSettingsPutResponse = PutSettingsApiAuthSettingsPutResponses[keyof PutSettingsApiAuthSettingsPutResponses];
+
+export type TestSettingsApiAuthTestPostData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/test';
+};
+
+export type TestSettingsApiAuthTestPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: AuthTestResult;
+};
+
+export type TestSettingsApiAuthTestPostResponse = TestSettingsApiAuthTestPostResponses[keyof TestSettingsApiAuthTestPostResponses];
 
 export type GetConfigApiConfigGetData = {
     body?: never;

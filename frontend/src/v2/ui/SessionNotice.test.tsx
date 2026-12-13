@@ -11,6 +11,7 @@ import { SessionNotice } from './SessionNotice';
 let health: { type?: ResponseType; status: number } | 'throw' = { status: 200 };
 const apiRequests: Request[] = [];
 let apiFails = false;
+let me = 200;
 
 function stubFetch() {
     apiRequests.length = 0;
@@ -19,6 +20,8 @@ function stubFetch() {
             if (health === 'throw') throw new TypeError('Failed to fetch');
             return { type: health.type ?? 'basic', status: health.status, ok: health.status === 200 };
         }
+        // Engram's own sign-in: 401 when it is on and this browser isn't signed in.
+        if (input === '/api/auth/me') return { type: 'basic', status: me, ok: me === 200 };
         apiRequests.push(input as Request);
         // A fetch that followed the gateway's redirect to the sign-in fails like this.
         if (apiFails) throw new TypeError('Failed to fetch');
@@ -46,6 +49,7 @@ beforeEach(() => {
     vi.useFakeTimers();
     health = { status: 200 };
     apiFails = false;
+    me = 200;
     stubFetch();
     reload.mockClear();
     sessionStorage.clear();
@@ -134,6 +138,14 @@ describe('SessionNotice', () => {
         await act(() => approveDisc(1, { kind: 'movie', body: { title_id: 1 } }).catch(() => undefined));
         await wait(0);
         expect(screen.getByRole('alert')).toHaveTextContent('Signed out');
+    });
+
+    it("with Engram's own sign-in, /health answers but /api/auth/me says signed out: reload once", async () => {
+        me = 401;
+        renderNotice(false);
+        await wait(DOWN_GRACE_MS);
+        expect(screen.getByRole('alert')).toHaveTextContent('Signed out');
+        expect(reload).toHaveBeenCalledOnce();
     });
 
     it('reloads once on its own for a 401 too, however long it stays signed out', async () => {

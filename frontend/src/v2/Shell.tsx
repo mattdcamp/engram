@@ -4,6 +4,7 @@ import { DiscSearch } from './commands/DiscSearch';
 import { useCommands } from './commands/useCommands';
 import { RefreshProblem } from './ui/RefreshProblem';
 import { SessionNotice } from './ui/SessionNotice';
+import { UserMenu } from './ui/UserMenu';
 import { useLiveConnection } from './live/liveConnection';
 import { THEMES, useApplyTheme, useTheme } from './ui/theme';
 
@@ -81,6 +82,7 @@ function Frame() {
                             Old interface
                         </a>
                     </nav>
+                    <UserMenu />
                 </div>
             </header>
             <main className="mx-auto max-w-4xl px-3 py-6">
