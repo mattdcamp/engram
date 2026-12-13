@@ -18,6 +18,7 @@ from app.api.cross_site import CrossSiteGuardMiddleware
 from app.api.dashboard_routes import router as dashboard_router
 from app.api.fork_routes import router as v2_router
 from app.api.history_edit_routes import router as history_edit_router
+from app.api.library_routes import router as library_router
 from app.api.preferences_routes import router as preferences_router
 from app.api.preview_routes import router as preview_router
 from app.api.stats_routes import router as stats_router
@@ -218,6 +219,7 @@ app.include_router(preferences_router)
 app.include_router(storage_router)
 app.include_router(dashboard_router)
 app.include_router(history_edit_router)
+app.include_router(library_router)
 app.include_router(test_router)
 app.include_router(validation_router, prefix="/api", tags=["validation"])
 

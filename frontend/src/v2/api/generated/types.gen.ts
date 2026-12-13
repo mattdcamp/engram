@@ -1295,6 +1295,32 @@ export type DiscEpisodesRequest = {
 };
 
 /**
+ * DiscHintResponse
+ *
+ * A disc that holds the episode, from Engram's rip history.
+ */
+export type DiscHintResponse = {
+    /**
+     * Disc Number
+     */
+    disc_number: number | null;
+    /**
+     * Job Id
+     */
+    job_id: number;
+    /**
+     * Source
+     *
+     * history: a past rip of this disc matched a track to the episode.
+     */
+    source: 'history';
+    /**
+     * Volume Label
+     */
+    volume_label: string;
+};
+
+/**
  * DiscSummaryResponse
  */
 export type DiscSummaryResponse = {
@@ -2488,6 +2514,34 @@ export type JobState = 'idle' | 'identifying' | 'backing_up' | 'review_needed' |
 export type JsonValue = unknown;
 
 /**
+ * LibraryGapsResponse
+ */
+export type LibraryGapsResponse = {
+    /**
+     * Configured
+     *
+     * A TV library folder is set.
+     */
+    configured: boolean;
+    /**
+     * Reason
+     *
+     * Why no shows could be listed, in words.
+     */
+    reason: string | null;
+    /**
+     * Scanned At
+     *
+     * When the library was last walked.
+     */
+    scanned_at: string | null;
+    /**
+     * Shows
+     */
+    shows: Array<ShowGapsResponse>;
+};
+
+/**
  * LocalModelsResponse
  *
  * Model ids available on a local AI server.
@@ -2654,6 +2708,26 @@ export type MatchRequest = {
      * Video Path
      */
     video_path: string;
+};
+
+/**
+ * MissingEpisodeResponse
+ */
+export type MissingEpisodeResponse = {
+    /**
+     * Discs
+     */
+    discs: Array<DiscHintResponse>;
+    /**
+     * Episode Number
+     */
+    episode_number: number;
+    /**
+     * Name
+     *
+     * The episode's title; empty when the roster wasn't read.
+     */
+    name: string;
 };
 
 /**
@@ -3597,6 +3671,47 @@ export type RosterEpisode = {
 };
 
 /**
+ * SeasonGapsResponse
+ *
+ * One season: ``complete``, ``gaps``, ``not_started`` (nothing of it in the
+ * library yet) or ``unchecked`` (no roster to compare with; see ``reason``).
+ */
+export type SeasonGapsResponse = {
+    /**
+     * Episode Count
+     *
+     * Episodes aired so far; null when unchecked.
+     */
+    episode_count: number | null;
+    /**
+     * Missing
+     */
+    missing: Array<MissingEpisodeResponse>;
+    /**
+     * Not In Roster
+     *
+     * Episodes in the library that the roster doesn't list.
+     */
+    not_in_roster: Array<number>;
+    /**
+     * Present
+     */
+    present: Array<number>;
+    /**
+     * Reason
+     */
+    reason: string | null;
+    /**
+     * Season Number
+     */
+    season_number: number;
+    /**
+     * Status
+     */
+    status: 'complete' | 'gaps' | 'not_started' | 'unchecked';
+};
+
+/**
  * SeasonRosterResponse
  *
  * Season episode list (code + name) plus per-episode coverage.
@@ -3706,6 +3821,64 @@ export type SetNameRequest = {
      * Season
      */
     season?: number | null;
+};
+
+/**
+ * ShowGapsResponse
+ *
+ * One show folder. ``checked``: compared with TMDB. ``not_checked``: the
+ * folder has no ``{tmdb-N}`` id. ``unavailable``: TMDB couldn't be read; the
+ * seasons list only what is present.
+ */
+export type ShowGapsResponse = {
+    /**
+     * Episode Count
+     */
+    episode_count: number | null;
+    /**
+     * Folder
+     *
+     * The show's folder name in the TV library.
+     */
+    folder: string;
+    /**
+     * Missing Count
+     */
+    missing_count: number;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Numbering
+     *
+     * The show's episode order: aired and tvdb are compared in that numbering; any other order is compared with the aired order.
+     */
+    numbering: string;
+    /**
+     * Present Count
+     */
+    present_count: number;
+    /**
+     * Reason
+     */
+    reason: string | null;
+    /**
+     * Seasons
+     */
+    seasons: Array<SeasonGapsResponse>;
+    /**
+     * Status
+     */
+    status: 'checked' | 'not_checked' | 'unavailable';
+    /**
+     * Tmdb Id
+     */
+    tmdb_id: number | null;
+    /**
+     * Year
+     */
+    year: number | null;
 };
 
 /**
@@ -7304,6 +7477,38 @@ export type UnskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPostResponses = {
 };
 
 export type UnskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPostResponse = UnskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPostResponses[keyof UnskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPostResponses];
+
+export type GetLibraryGapsApiLibraryGapsGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Refresh
+         *
+         * Walk the library again instead of using the kept result.
+         */
+        refresh?: boolean;
+    };
+    url: '/api/library/gaps';
+};
+
+export type GetLibraryGapsApiLibraryGapsGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetLibraryGapsApiLibraryGapsGetError = GetLibraryGapsApiLibraryGapsGetErrors[keyof GetLibraryGapsApiLibraryGapsGetErrors];
+
+export type GetLibraryGapsApiLibraryGapsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: LibraryGapsResponse;
+};
+
+export type GetLibraryGapsApiLibraryGapsGetResponse = GetLibraryGapsApiLibraryGapsGetResponses[keyof GetLibraryGapsApiLibraryGapsGetResponses];
 
 export type ArmManualIdentityApiManualArmPostData = {
     body: ArmManualRequest;
