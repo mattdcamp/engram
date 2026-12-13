@@ -20,16 +20,14 @@ import {
 import { errorText } from '../api/queries';
 import { configKey, configQuery } from '../api/settings';
 import { CommandButton } from '../commands/CommandButton';
-import { currentEndpointTag, pushSupport, subscribeThisDevice, unsubscribeThisDevice, type PushSupport } from '../ui/push';
+import { blockedHelp, currentEndpointTag, pushSupport, subscribeThisDevice, unsubscribeThisDevice, type PushSupport } from '../ui/push';
 import { CheckResult, inputClass } from './fields';
 import { AlertSwitches } from './sections';
 
-const SUPPORT_TEXT: Record<Exclude<PushSupport, 'ready'>, string> = {
+const SUPPORT_TEXT: Record<Exclude<PushSupport, 'ready' | 'denied'>, string> = {
     unsupported: 'This browser can’t show alerts. Try Chrome, Edge, Firefox or Safari, on a page served over https.',
     'ios-install':
         'On iPhone and iPad, alerts work only in the app on the Home Screen. Tap Share, then Add to Home Screen, and turn alerts on from there.',
-    denied:
-        'Notifications are blocked for this site. Allow them in the browser’s site settings (or, for the installed app, in the system’s notification settings), then reload.',
 };
 
 export function Alerts() {
@@ -54,6 +52,18 @@ export function Alerts() {
             live = false;
         };
     }, [support]);
+
+    // Coming back from the system's or the browser's settings: look again, so
+    // an undone block shows without a reload.
+    useEffect(() => {
+        const look = () => setSupport(pushSupport());
+        document.addEventListener('visibilitychange', look);
+        window.addEventListener('focus', look);
+        return () => {
+            document.removeEventListener('visibilitychange', look);
+            window.removeEventListener('focus', look);
+        };
+    }, []);
 
     const refresh = () => {
         void queryClient.invalidateQueries({ queryKey: pushDevicesKey() });
@@ -92,7 +102,18 @@ export function Alerts() {
                 </p>
             </div>
 
-            {support !== 'ready' ? (
+            {support === 'denied' ? (
+                <div className="flex flex-col gap-1.5" role="note">
+                    <p className="text-warn">Notifications are blocked for Engram on this device.</p>
+                    <p className="text-muted text-pretty">{blockedHelp()}</p>
+                    <div>
+                        <CommandButton
+                            command={{ id: 'alerts.check-again', name: 'Check again', perform: () => setSupport(pushSupport()) }}
+                            className="py-1"
+                        />
+                    </div>
+                </div>
+            ) : support !== 'ready' ? (
                 <p className="text-muted text-pretty" role="note">
                     {SUPPORT_TEXT[support]}
                 </p>

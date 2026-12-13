@@ -28,6 +28,31 @@ export function pushSupport(win: Window = window): PushSupport {
     return 'ready';
 }
 
+/**
+ * Where to undo a block on this device. A web page can't open the system's or
+ * the browser's settings itself (no link reaches them), so this names the
+ * exact place instead.
+ */
+export function blockedHelp(win: Window = window): string {
+    const nav = win.navigator;
+    const ua = nav.userAgent;
+    const installed = isStandalone(win);
+    if (isIos(nav)) return 'Open the Settings app, then Notifications, then Engram, and turn on Allow Notifications.';
+    if (/Android/.test(ua))
+        return installed
+            ? 'Press and hold Engram’s icon, tap App info, then Notifications, and allow them.'
+            : 'Tap the icon left of the address, then Permissions, then Notifications, and allow them.';
+    if (/Firefox\//.test(ua)) return 'Click the icon left of the address and remove the Blocked mark next to Send Notifications.';
+    const safari = /Safari\//.test(ua) && !/Chrome\/|Chromium\/|Edg\//.test(ua);
+    if (safari)
+        return installed
+            ? 'Open System Settings, then Notifications, then Engram, and turn on Allow notifications.'
+            : 'In the Safari menu choose Settings, then Websites, then Notifications, and set this site to Allow.';
+    return installed
+        ? 'Open the menu in the app’s title bar, choose App info, then Settings, and set Notifications to Allow.'
+        : 'Click the icon left of the address, and set Notifications to Allow.';
+}
+
 /** The base64url VAPID key as the bytes `pushManager.subscribe` wants. */
 export function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
     const base64 = (base64url + '='.repeat((4 - (base64url.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/');
