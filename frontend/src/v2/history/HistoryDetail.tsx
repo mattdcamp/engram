@@ -9,6 +9,7 @@ import {
     type HistoryEdit,
     type HistoryTrack,
 } from '../api/history';
+import { artTargetQuery } from '../api/art';
 import { errorText, jobsKey, rosterQuery } from '../api/queries';
 import { CommandButton } from '../commands/CommandButton';
 import { DiscNote } from '../ui/DiscNote';
@@ -43,6 +44,21 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
             <h2 className="text-sm font-medium text-muted">{title}</h2>
             <div className="mt-2">{children}</div>
         </section>
+    );
+}
+
+/** "Choose art" for the library item this disc added to; nothing when there is none. */
+function ChooseArtLink({ jobId }: { jobId: number }) {
+    const { data } = useQuery(artTargetQuery(jobId));
+    if (!data) return null;
+    return (
+        <Link
+            to="/library/art/$kind/$folder"
+            params={{ kind: data.kind, folder: data.folder }}
+            className={`rounded font-medium text-accent hover:underline ${FOCUS}`}
+        >
+            Choose art
+        </Link>
     );
 }
 
@@ -248,6 +264,7 @@ export function HistoryDetail() {
                         </span>
                         {when(detail.completed_at ?? detail.created_at)}
                         <JellyfinLink jobId={detail.id} inLibrary={outcome === 'filed' && detail.tmdb_id != null} />
+                        {outcome === 'filed' && <ChooseArtLink jobId={detail.id} />}
                     </p>
                 </div>
             </header>

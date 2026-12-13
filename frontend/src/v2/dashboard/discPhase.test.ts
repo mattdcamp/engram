@@ -50,6 +50,32 @@ describe('tracks', () => {
             'Engram skipped 2 tracks before the rip: Too short to be an episode (2). Un-skip any you want ripped.',
         );
         expect(autoSkipSummary([title({})])).toBeNull();
+        // No invitation once the skips can no longer be taken back.
+        expect(autoSkipSummary([short], false)).toBe('Engram skipped 1 track before the rip: Too short to be an episode.');
+    });
+
+    it('offers un-skip only while the rip can still reach the track', () => {
+        const auto = title({ state: 'skipped', match_details: JSON.stringify({ auto_skipped: true, reason: 'Too short' }) });
+        const beforeTheRip = title({ state: 'skipped', match_details: JSON.stringify({ reason: 'Skipped by user', skipped: true }) });
+        const duringTheRip = title({ state: 'skipped', match_details: JSON.stringify({ reason: 'Skipped by user', skipped: true, during_rip: true }) });
+        const stopped = title({ state: 'skipped', match_details: JSON.stringify({ skipped: true, stopped: true }) });
+        // Before the rip: every skip can be taken back.
+        for (const t of [auto, beforeTheRip]) {
+            expect(canUnskip(job({ state: 'identifying' }), t)).toBe(true);
+            expect(canUnskip(job({ state: 'review_needed', review_reason: HOLD }), t, true)).toBe(true);
+        }
+        // During the rip: only a skip made during it. The rip was never given the others.
+        expect(canUnskip(job({ state: 'ripping' }), duringTheRip, false)).toBe(true);
+        expect(canUnskip(job({ state: 'ripping' }), auto, false)).toBe(false);
+        expect(canUnskip(job({ state: 'ripping' }), beforeTheRip, false)).toBe(false);
+        expect(canUnskip(job({ state: 'ripping' }), stopped, false)).toBe(false);
+        // Ripping, but its commands are not running yet (nothing ripped): still open.
+        expect(canUnskip(job({ state: 'ripping' }), auto, true)).toBe(true);
+        // After the rip, in review or later: never.
+        for (const state of ['review_needed', 'matching', 'organizing', 'completed', 'failed'] as const) {
+            expect(canUnskip(job({ state }), duringTheRip, false)).toBe(false);
+            expect(canUnskip(job({ state }), auto, false)).toBe(false);
+        }
     });
 
     it('says why a track failed: live text first, then the stored reason', () => {
@@ -135,7 +161,7 @@ describe('tracks already in the library', () => {
         expect(canUnskip(job({ state: 'review_needed' }), skipped, false)).toBe(false);
         expect(canUnskip(job({ state: 'ripping' }), skipped)).toBe(false);
         expect(canUnskip(job({ state: 'completed' }), skipped)).toBe(false);
-        // Other skips keep their un-skip while ripping.
-        expect(canUnskip(job({ state: 'ripping' }), title({ state: 'skipped' }))).toBe(true);
+        // A skip made during the rip keeps its un-skip while ripping.
+        expect(canUnskip(job({ state: 'ripping' }), title({ state: 'skipped', match_details: JSON.stringify({ during_rip: true }) }), false)).toBe(true);
     });
 });

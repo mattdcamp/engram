@@ -472,6 +472,10 @@ class ConfigResponse(BaseModel):
     discdb_export_path: str
     discdb_api_key_set: bool  # True if API key is configured (never expose the key)
     discdb_api_url: str
+    # Artwork and collections
+    fanart_api_key: str = ""  # "***" if set
+    art_write_collection_on_add: bool = False
+    art_fetch_on_add: bool = False
     # OpenSubtitles.com
     opensubtitles_api_key: str  # "***" if set
     opensubtitles_username: str
@@ -1830,7 +1834,10 @@ async def unskip_rip_title(
     if not ok:
         raise HTTPException(
             status_code=400,
-            detail="Title not found or no longer un-skippable (already ripped, or stopped mid-rip)",
+            detail=(
+                "This track can no longer be un-skipped: the rip in progress was not "
+                "given it, or its turn has passed. Re-rip the disc to get it."
+            ),
         )
     return {"status": "unskipped", "job_id": job.id, "title_id": title_id}
 
@@ -2431,6 +2438,9 @@ async def get_config() -> ConfigResponse:
         discdb_api_key_set=bool(config.discdb_api_key),
         discdb_api_url=config.discdb_api_url,
         # OpenSubtitles.com
+        fanart_api_key="***" if getattr(config, "fanart_api_key", "") else "",  # Redacted
+        art_write_collection_on_add=bool(getattr(config, "art_write_collection_on_add", False)),
+        art_fetch_on_add=bool(getattr(config, "art_fetch_on_add", False)),
         opensubtitles_api_key="***" if config.opensubtitles_api_key else "",  # Redacted
         opensubtitles_username=config.opensubtitles_username,
         opensubtitles_password="***" if config.opensubtitles_password else "",  # Redacted
