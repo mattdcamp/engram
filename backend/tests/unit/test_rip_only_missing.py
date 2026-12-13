@@ -160,6 +160,8 @@ class TestRule:
 async def _clean_db():
     await _db.init_db()
     async with async_session() as s:
+        # Children first: Postgres enforces the foreign keys to disc_jobs.
+        await s.execute(text("DELETE FROM rip_samples"))
         await s.execute(text("DELETE FROM disc_titles"))
         await s.execute(text("DELETE FROM disc_jobs"))
         await s.commit()
