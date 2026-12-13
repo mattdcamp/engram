@@ -15,6 +15,7 @@ from app.migration_guards import (
     add_column_if_missing,
     drop_column_if_exists,
     index_exists,
+    portable_columns,
     table_exists,
 )
 
@@ -37,16 +38,18 @@ def upgrade() -> None:
     if not table_exists("history_edits"):
         op.create_table(
             "history_edits",
-            sa.Column("id", sa.Integer(), primary_key=True),
-            sa.Column("job_id", sa.Integer(), sa.ForeignKey("disc_jobs.id"), nullable=False),
-            sa.Column("title_id", sa.Integer(), nullable=True),
-            sa.Column("kind", sa.String(), nullable=False),
-            sa.Column("summary", sa.String(), nullable=False),
-            sa.Column("before_json", sa.String(), nullable=False),
-            sa.Column("after_json", sa.String(), nullable=False),
-            sa.Column("moves_json", sa.String(), nullable=False, server_default="[]"),
-            sa.Column("record_only", sa.Boolean(), nullable=False, server_default=sa.text("0")),
-            sa.Column("created_at", sa.DateTime(), nullable=False),
+            *portable_columns(
+                sa.Column("id", sa.Integer(), primary_key=True),
+                sa.Column("job_id", sa.Integer(), sa.ForeignKey("disc_jobs.id"), nullable=False),
+                sa.Column("title_id", sa.Integer(), nullable=True),
+                sa.Column("kind", sa.String(), nullable=False),
+                sa.Column("summary", sa.String(), nullable=False),
+                sa.Column("before_json", sa.String(), nullable=False),
+                sa.Column("after_json", sa.String(), nullable=False),
+                sa.Column("moves_json", sa.String(), nullable=False, server_default="[]"),
+                sa.Column("record_only", sa.Boolean(), nullable=False, server_default=sa.text("0")),
+                sa.Column("created_at", sa.DateTime(), nullable=False),
+            ),
         )
     if not index_exists("history_edits", "ix_history_edits_job_id"):
         op.create_index("ix_history_edits_job_id", "history_edits", ["job_id"])

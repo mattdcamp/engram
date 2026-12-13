@@ -15,7 +15,7 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-from app.migration_guards import add_column_if_missing, table_exists
+from app.migration_guards import add_column_if_missing, portable_columns, table_exists
 
 # revision identifiers, used by Alembic.
 revision: str = "e1f2a3b4c5d6"
@@ -30,20 +30,22 @@ def upgrade() -> None:
     if not table_exists("show_ordering_preferences"):
         op.create_table(
             "show_ordering_preferences",
-            sa.Column("tmdb_id", sa.Integer(), primary_key=True),
-            sa.Column("ordering", sa.String(), nullable=False, server_default="aired"),
-            sa.Column("episode_group_id", sa.String(), nullable=True),
-            sa.Column(
-                "created_at",
-                sa.DateTime(),
-                nullable=False,
-                server_default=sa.text("(datetime('now'))"),
-            ),
-            sa.Column(
-                "updated_at",
-                sa.DateTime(),
-                nullable=False,
-                server_default=sa.text("(datetime('now'))"),
+            *portable_columns(
+                sa.Column("tmdb_id", sa.Integer(), primary_key=True),
+                sa.Column("ordering", sa.String(), nullable=False, server_default="aired"),
+                sa.Column("episode_group_id", sa.String(), nullable=True),
+                sa.Column(
+                    "created_at",
+                    sa.DateTime(),
+                    nullable=False,
+                    server_default=sa.text("(datetime('now'))"),
+                ),
+                sa.Column(
+                    "updated_at",
+                    sa.DateTime(),
+                    nullable=False,
+                    server_default=sa.text("(datetime('now'))"),
+                ),
             ),
         )
 

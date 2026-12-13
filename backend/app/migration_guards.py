@@ -11,10 +11,27 @@ exists``, or a ``KeyError`` from batch ``drop_column``) and leaves
 Revisions therefore describe the schema to converge on, not a delta to apply:
 each helper here inspects the live schema and skips work that is already done.
 Only valid inside a running migration (they use ``op.get_bind()``).
+
+Revisions were written for SQLite. ``add_column_if_missing`` and
+``portable_columns`` (for ``op.create_table``) pass their columns through
+``app.db_portable.portable_column``, which leaves SQLite's DDL as it was and
+turns boolean ``text("0")``/``text("1")`` defaults, ``datetime('now')`` and
+32-bit integers into their Postgres forms.
 """
 
 import sqlalchemy as sa
 from alembic import op
+
+from app.db_portable import portable_column, portable_columns
+
+__all__ = [
+    "add_column_if_missing",
+    "column_names",
+    "drop_column_if_exists",
+    "index_exists",
+    "portable_columns",
+    "table_exists",
+]
 
 
 def _inspector() -> sa.Inspector:
@@ -42,7 +59,7 @@ def add_column_if_missing(table: str, column: sa.Column) -> None:
     ``ALTER TABLE ... ADD COLUMN`` for an add, so no table rebuild is lost.
     """
     if column.name not in column_names(table):
-        op.add_column(table, column)
+        op.add_column(table, portable_column(column))
 
 
 def drop_column_if_exists(table: str, column: str) -> None:

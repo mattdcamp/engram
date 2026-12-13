@@ -11,7 +11,7 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-from app.migration_guards import index_exists, table_exists
+from app.migration_guards import index_exists, portable_columns, table_exists
 
 # revision identifiers, used by Alembic.
 revision: str = "a4f1c8d20e93"
@@ -26,23 +26,25 @@ def upgrade() -> None:
     if not table_exists("disc_contributions"):
         op.create_table(
             "disc_contributions",
-            sa.Column("id", sa.Integer(), primary_key=True),
-            sa.Column(
-                "queued_at",
-                sa.DateTime(),
-                nullable=False,
-                server_default=sa.text("(datetime('now'))"),
+            *portable_columns(
+                sa.Column("id", sa.Integer(), primary_key=True),
+                sa.Column(
+                    "queued_at",
+                    sa.DateTime(),
+                    nullable=False,
+                    server_default=sa.text("(datetime('now'))"),
+                ),
+                sa.Column("disc_content_hash", sa.LargeBinary(), nullable=False),
+                sa.Column("tmdb_id", sa.Integer(), nullable=False),
+                sa.Column("content_type", sa.String(), nullable=False),
+                sa.Column("season", sa.Integer(), nullable=True),
+                sa.Column("titles_json", sa.String(), nullable=False),
+                sa.Column("pseudonym", sa.String(), nullable=False),
+                sa.Column("uploaded_at", sa.DateTime(), nullable=True),
+                sa.Column("upload_attempts", sa.Integer(), nullable=False, server_default="0"),
+                sa.Column("upload_status", sa.String(), nullable=True),
+                sa.Column("upload_error_msg", sa.String(), nullable=True),
             ),
-            sa.Column("disc_content_hash", sa.LargeBinary(), nullable=False),
-            sa.Column("tmdb_id", sa.Integer(), nullable=False),
-            sa.Column("content_type", sa.String(), nullable=False),
-            sa.Column("season", sa.Integer(), nullable=True),
-            sa.Column("titles_json", sa.String(), nullable=False),
-            sa.Column("pseudonym", sa.String(), nullable=False),
-            sa.Column("uploaded_at", sa.DateTime(), nullable=True),
-            sa.Column("upload_attempts", sa.Integer(), nullable=False, server_default="0"),
-            sa.Column("upload_status", sa.String(), nullable=True),
-            sa.Column("upload_error_msg", sa.String(), nullable=True),
         )
     # Composite index for the enqueue dedup probe (filters on
     # pseudonym + disc_content_hash before each insert). Mirrors the

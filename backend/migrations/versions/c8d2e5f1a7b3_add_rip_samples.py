@@ -11,7 +11,7 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-from app.migration_guards import index_exists, table_exists
+from app.migration_guards import index_exists, portable_columns, table_exists
 
 # revision identifiers, used by Alembic.
 revision: str = "c8d2e5f1a7b3"
@@ -27,18 +27,20 @@ def upgrade() -> None:
     if not table_exists("rip_samples"):
         op.create_table(
             "rip_samples",
-            sa.Column("id", sa.Integer(), primary_key=True),
-            sa.Column("job_id", sa.Integer(), sa.ForeignKey("disc_jobs.id"), nullable=False),
-            sa.Column("recorded_at", sa.DateTime(), nullable=False),
-            sa.Column("elapsed_s", sa.Float(), nullable=False),
-            sa.Column("phase", sa.String(), nullable=False, server_default="rip"),
-            sa.Column("title_id", sa.Integer(), nullable=True),
-            sa.Column("rip_bps", sa.Float(), nullable=True),
-            sa.Column("read_bps", sa.Float(), nullable=True),
-            sa.Column("write_bps", sa.Float(), nullable=True),
-            sa.Column("net_rx_bps", sa.Float(), nullable=True),
-            sa.Column("net_tx_bps", sa.Float(), nullable=True),
-            sa.Column("progress", sa.Float(), nullable=True),
+            *portable_columns(
+                sa.Column("id", sa.Integer(), primary_key=True),
+                sa.Column("job_id", sa.Integer(), sa.ForeignKey("disc_jobs.id"), nullable=False),
+                sa.Column("recorded_at", sa.DateTime(), nullable=False),
+                sa.Column("elapsed_s", sa.Float(), nullable=False),
+                sa.Column("phase", sa.String(), nullable=False, server_default="rip"),
+                sa.Column("title_id", sa.Integer(), nullable=True),
+                sa.Column("rip_bps", sa.Float(), nullable=True),
+                sa.Column("read_bps", sa.Float(), nullable=True),
+                sa.Column("write_bps", sa.Float(), nullable=True),
+                sa.Column("net_rx_bps", sa.Float(), nullable=True),
+                sa.Column("net_tx_bps", sa.Float(), nullable=True),
+                sa.Column("progress", sa.Float(), nullable=True),
+            ),
         )
     if not index_exists("rip_samples", "ix_rip_samples_job_id"):
         op.create_index("ix_rip_samples_job_id", "rip_samples", ["job_id"])

@@ -11,7 +11,7 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-from app.migration_guards import table_exists
+from app.migration_guards import portable_columns, table_exists
 
 # revision identifiers, used by Alembic.
 revision: str = "01f4f5567376"
@@ -26,22 +26,24 @@ def upgrade() -> None:
     if not table_exists("fingerprint_retractions"):
         op.create_table(
             "fingerprint_retractions",
-            sa.Column("id", sa.Integer(), primary_key=True),
-            sa.Column(
-                "queued_at",
-                sa.DateTime(),
-                nullable=False,
-                server_default=sa.text("(datetime('now'))"),
+            *portable_columns(
+                sa.Column("id", sa.Integer(), primary_key=True),
+                sa.Column(
+                    "queued_at",
+                    sa.DateTime(),
+                    nullable=False,
+                    server_default=sa.text("(datetime('now'))"),
+                ),
+                sa.Column("pseudonym", sa.String(), nullable=False),
+                sa.Column("tmdb_id", sa.Integer(), nullable=False),
+                sa.Column("season", sa.Integer(), nullable=True),
+                sa.Column("episode", sa.Integer(), nullable=True),
+                sa.Column("fingerprint_sha256", sa.LargeBinary(), nullable=False),
+                sa.Column("uploaded_at", sa.DateTime(), nullable=True),
+                sa.Column("upload_attempts", sa.Integer(), nullable=False, server_default="0"),
+                sa.Column("upload_status", sa.String(), nullable=True),
+                sa.Column("upload_error_msg", sa.String(), nullable=True),
             ),
-            sa.Column("pseudonym", sa.String(), nullable=False),
-            sa.Column("tmdb_id", sa.Integer(), nullable=False),
-            sa.Column("season", sa.Integer(), nullable=True),
-            sa.Column("episode", sa.Integer(), nullable=True),
-            sa.Column("fingerprint_sha256", sa.LargeBinary(), nullable=False),
-            sa.Column("uploaded_at", sa.DateTime(), nullable=True),
-            sa.Column("upload_attempts", sa.Integer(), nullable=False, server_default="0"),
-            sa.Column("upload_status", sa.String(), nullable=True),
-            sa.Column("upload_error_msg", sa.String(), nullable=True),
         )
 
 

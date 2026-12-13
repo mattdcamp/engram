@@ -11,7 +11,7 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-from app.migration_guards import table_exists
+from app.migration_guards import portable_columns, table_exists
 
 # revision identifiers, used by Alembic.
 revision: str = "f2c6d1a9e4b7"
@@ -27,9 +27,11 @@ def upgrade() -> None:
     if not table_exists("ui_preferences"):
         op.create_table(
             "ui_preferences",
-            sa.Column("key", sa.String(), primary_key=True),
-            sa.Column("value", sa.String(), nullable=False),
-            sa.Column("updated_at", sa.DateTime(), nullable=False),
+            *portable_columns(
+                sa.Column("key", sa.String(), primary_key=True),
+                sa.Column("value", sa.String(), nullable=False),
+                sa.Column("updated_at", sa.DateTime(), nullable=False),
+            ),
         )
 
 
