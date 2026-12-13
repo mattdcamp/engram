@@ -23,6 +23,7 @@ from app.api.library_routes import router as library_router
 from app.api.preferences_routes import router as preferences_router
 from app.api.preview_routes import router as preview_router
 from app.api.push_routes import router as push_router
+from app.api.set_routes import router as set_router
 from app.api.stats_routes import router as stats_router
 from app.api.storage_routes import router as storage_router
 from app.api.validation import router as validation_router
@@ -225,6 +226,7 @@ app.include_router(dashboard_router)
 app.include_router(history_edit_router)
 app.include_router(library_router)
 app.include_router(push_router)
+app.include_router(set_router)
 app.include_router(test_router)
 app.include_router(validation_router, prefix="/api", tags=["validation"])
 
