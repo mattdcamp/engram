@@ -1425,6 +1425,12 @@ export const triggerRealScanApiSimulateTriggerRealScanPost = <ThrowOnError exten
  * cannot be forced through this endpoint; there is no ``force`` parameter here.
  * Per-unit ``force_keys`` overrides are only available on
  * ``POST /api/import/start``.
+ *
+ * The folder must sit inside the configured staging root: the job is created
+ * as regenerable staging (``drive_id="staging"``), which the default cleanup
+ * policy deletes once the job completes. A folder anywhere else (a library
+ * folder, say) belongs on ``POST /api/import/start``, which never deletes its
+ * source.
  */
 export const importFromStagingApiStagingImportPost = <ThrowOnError extends boolean = false>(options: Options<ImportFromStagingApiStagingImportPostData, ThrowOnError>): RequestResult<ImportFromStagingApiStagingImportPostResponses, ImportFromStagingApiStagingImportPostErrors, ThrowOnError> => (options.client ?? client).post<ImportFromStagingApiStagingImportPostResponses, ImportFromStagingApiStagingImportPostErrors, ThrowOnError>({
     url: '/api/staging/import',
@@ -1439,6 +1445,10 @@ export const importFromStagingApiStagingImportPost = <ThrowOnError extends boole
  * Cleanup Job Staging
  *
  * Delete staging files for a specific job.
+ *
+ * Refuses an import job, whose ``staging_path`` is the user's own source
+ * folder (see ``CleanupService.delete_staging``), and any path that is not a
+ * folder inside the configured staging root.
  */
 export const cleanupJobStagingApiStagingJobJobIdDelete = <ThrowOnError extends boolean = false>(options: Options<CleanupJobStagingApiStagingJobJobIdDeleteData, ThrowOnError>): RequestResult<CleanupJobStagingApiStagingJobJobIdDeleteResponses, CleanupJobStagingApiStagingJobJobIdDeleteErrors, ThrowOnError> => (options.client ?? client).delete<CleanupJobStagingApiStagingJobJobIdDeleteResponses, CleanupJobStagingApiStagingJobJobIdDeleteErrors, ThrowOnError>({ url: '/api/staging/job/{job_id}', ...options });
 

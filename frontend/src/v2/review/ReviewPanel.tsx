@@ -31,6 +31,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { ProgressBar } from '../ui/ProgressBar';
 import { parseDialogueCheck } from './dialogue';
 import { DialogueCheck } from './DialogueCheck';
+import { DiscFacts } from './DiscFacts';
 import {
     alreadyThere,
     bestGuess,
@@ -452,6 +453,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
 
     return (
         <div className="flex flex-col" data-panel={jobId}>
+            <DiscFacts job={job} />
             {(plan.review_reason || plan.blockers.length > 0 || identify.enabled || dialogue) && (
                 <div className="flex flex-col gap-2 border-t border-line px-3 py-2">
                     {plan.review_reason && plan.review_reason !== dialogue?.sentence && (
