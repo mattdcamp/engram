@@ -47,7 +47,9 @@ class Settings(BaseSettings):
         case_sensitive=False,
     )
 
-    # Database
+    # Database. SQLite (sqlite+aiosqlite:///...) by default; a Postgres URL
+    # (postgresql+asyncpg://user:pass@host/db, or plain postgresql:// or
+    # postgres://) switches the whole app to Postgres. See docs/postgres-plan.md.
     database_url: str = _default_database_url()
 
     # SQLAlchemy engine echo. Deliberately decoupled from `debug`: the E2E
@@ -71,6 +73,13 @@ class Settings(BaseSettings):
     db_pool_size: int = 20
     db_max_overflow: int = 80
     db_pool_timeout: int = 30
+
+    # Pool sizing when DATABASE_URL is a Postgres URL (postgresql+asyncpg://...).
+    # Every pooled connection is a server process there, and 20 + 80 would reach
+    # Postgres's default max_connections of 100 on its own. Coroutines beyond the
+    # ceiling wait up to db_pool_timeout for a connection. Unused on SQLite.
+    db_pg_pool_size: int = 10
+    db_pg_max_overflow: int = 20
 
     # Server
     host: str = "127.0.0.1"

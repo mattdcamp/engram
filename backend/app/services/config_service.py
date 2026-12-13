@@ -91,6 +91,9 @@ def _build_sync_engine(sync_db_url: str):
     * ``check_same_thread=False`` to match the async engine: pooled sync
       connections are handed between ``asyncio.to_thread`` workers, so a
       connection may be used on a different thread than the one that opened it.
+
+    On Postgres (``postgresql+psycopg://``) none of the SQLite options apply: the
+    engine gets the Postgres pool from ``app.db_dialect.sync_engine_kwargs``.
     """
     from sqlalchemy import event
     from sqlalchemy.engine import make_url
@@ -98,6 +101,10 @@ def _build_sync_engine(sync_db_url: str):
 
     from app.config import settings
     from app.database import set_sqlite_pragma
+    from app.db_dialect import is_postgres, sync_engine_kwargs
+
+    if is_postgres(sync_db_url):
+        return create_engine(sync_db_url, **sync_engine_kwargs(sync_db_url, settings))
 
     db_path = make_url(sync_db_url).database
     is_memory = not db_path or db_path == ":memory:"
@@ -131,8 +138,9 @@ def _get_sync_engine():
         with _sync_engine_lock:
             if _sync_engine is None:
                 from app.config import settings
+                from app.db_dialect import sync_url
 
-                sync_db_url = settings.database_url.replace("+aiosqlite", "")
+                sync_db_url = sync_url(settings.database_url)
                 _sync_engine = _build_sync_engine(sync_db_url)
     return _sync_engine
 

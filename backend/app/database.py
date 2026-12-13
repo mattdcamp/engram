@@ -1,4 +1,4 @@
-"""Database setup with SQLModel and async SQLite."""
+"""Database setup with SQLModel: async SQLite by default, Postgres when configured."""
 
 import asyncio
 import logging
@@ -15,6 +15,8 @@ from sqlmodel import SQLModel
 from app import __version__
 from app.config import settings
 from app.database_backup import backup_before_migrate, mark_startup_complete
+from app.db_dialect import async_engine_kwargs, async_url, is_sqlite, sync_url
+from app.db_portable import bool_literal, server_default_sql
 
 # Import all models so their tables are registered with SQLModel.metadata
 from app.models import AppConfig, DiscJob  # noqa: F401
@@ -29,15 +31,11 @@ _ALEMBIC_INI = Path(__file__).parent.parent / "alembic.ini"
 # SQLAlchemy's async default (5 + 10 = 15) because a multi-season import fans out
 # 100+ concurrent DB-touching coroutines; see Settings.db_pool_size for the full
 # rationale on why a larger pool is safe for WAL SQLite.
-engine = create_async_engine(
-    settings.database_url,
-    echo=settings.db_echo,
-    future=True,
-    connect_args={"check_same_thread": False},  # Needed for SQLite
-    pool_size=settings.db_pool_size,
-    max_overflow=settings.db_max_overflow,
-    pool_timeout=settings.db_pool_timeout,
-)
+#
+# On Postgres (DATABASE_URL=postgresql+asyncpg://...) the engine gets its own
+# smaller pool and no SQLite pragmas; see app/db_dialect.py.
+_DATABASE_URL = async_url(settings.database_url)
+engine = create_async_engine(_DATABASE_URL, **async_engine_kwargs(_DATABASE_URL, settings))
 
 
 def set_sqlite_pragma(dbapi_connection, connection_record):
@@ -64,7 +62,8 @@ def set_sqlite_pragma(dbapi_connection, connection_record):
         cursor.close()
 
 
-sqlalchemy.event.listens_for(engine.sync_engine, "connect")(set_sqlite_pragma)
+if is_sqlite(_DATABASE_URL):
+    sqlalchemy.event.listens_for(engine.sync_engine, "connect")(set_sqlite_pragma)
 
 
 # Async session factory
@@ -138,8 +137,7 @@ def _run_alembic_upgrade() -> None:
         # Check if alembic_version table exists (i.e., Alembic has been initialized)
         from sqlalchemy import create_engine, inspect
 
-        sync_url = settings.database_url.replace("+aiosqlite", "")
-        sync_engine = create_engine(sync_url)
+        sync_engine = create_engine(sync_url(settings.database_url))
         with sync_engine.connect() as conn:
             inspector = inspect(conn)
             has_version_table = "alembic_version" in inspector.get_table_names()
@@ -162,6 +160,25 @@ def _run_alembic_upgrade() -> None:
             logger.error(f"Alembic migration failed: {stuck}", exc_info=True)
         else:
             logger.warning(f"Alembic migration failed (non-fatal): {e}", exc_info=True)
+
+
+def _is_duplicate_column_error(e: Exception) -> bool:
+    """An ADD COLUMN that failed only because the column is already there.
+
+    SQLite: OperationalError "duplicate column name: x". Postgres (psycopg):
+    ProgrammingError (DuplicateColumn) 'column "x" of relation "t" already exists'.
+    """
+    from sqlalchemy.exc import OperationalError, ProgrammingError
+
+    message = str(e).lower()
+    if isinstance(e, OperationalError) and "duplicate column name" in message:
+        return True
+    return (
+        isinstance(e, ProgrammingError)
+        and "column" in message
+        and "already exists" in message
+        and "relation" in message
+    )
 
 
 def _upgrade_to_head_self_healing(alembic_cfg, sync_engine) -> None:
@@ -193,7 +210,6 @@ def _upgrade_to_head_self_healing(alembic_cfg, sync_engine) -> None:
     from alembic import command
     from alembic.runtime.migration import MigrationContext
     from alembic.script import ScriptDirectory
-    from sqlalchemy.exc import OperationalError
 
     script = ScriptDirectory.from_config(alembic_cfg)
     # Upper bound on steps needed to walk from any revision to head — derived
@@ -213,11 +229,7 @@ def _upgrade_to_head_self_healing(alembic_cfg, sync_engine) -> None:
         try:
             command.upgrade(alembic_cfg, "+1")
         except Exception as e:
-            healable = (
-                isinstance(e, OperationalError)
-                and "duplicate column name" in str(e).lower()
-                and next_rev is not None
-            )
+            healable = _is_duplicate_column_error(e) and next_rev is not None
             if not healable:
                 # iterate_revisions includes its lower bound; the current
                 # revision is already applied, so it is not pending.
@@ -248,14 +260,32 @@ def _get_expected_columns(table_name: str) -> set[str]:
     return {col.name for col in table.columns}
 
 
+async def _get_table_names(conn) -> set[str]:
+    """Names of the tables in the database (dialect-neutral).
+
+    On SQLite the inspector reads sqlite_master, as this code used to do by hand.
+    """
+    return set(
+        await conn.run_sync(lambda sync_conn: sqlalchemy.inspect(sync_conn).get_table_names())
+    )
+
+
 async def _get_actual_columns(conn, table_name: str) -> set[str]:
-    """Get actual column names from the database for a table."""
-    result = await conn.execute(sa_text(f"PRAGMA table_info('{table_name}')"))
-    rows = result.fetchall()
-    return {row[1] for row in rows}  # column name is at index 1
+    """Get actual column names from the database for a table (empty if it is missing).
+
+    On SQLite the inspector runs PRAGMA table_xinfo, as this code used to do by hand.
+    """
+
+    def _columns(sync_conn) -> set[str]:
+        try:
+            return {col["name"] for col in sqlalchemy.inspect(sync_conn).get_columns(table_name)}
+        except sqlalchemy.exc.NoSuchTableError:
+            return set()
+
+    return await conn.run_sync(_columns)
 
 
-def _model_default_literal(col) -> str | None:
+def _model_default_literal(col, dialect_name: str = "sqlite") -> str | None:
     """Render a column's declared Python default as a SQL literal, or None.
 
     Used to backfill existing rows when adding a column on upgrade. Only scalar
@@ -265,6 +295,8 @@ def _model_default_literal(col) -> str | None:
     This is what keeps non-Optional ``str = ""`` columns from landing as NULL:
     their type is SQLModel's ``AutoString`` (a ``TypeDecorator``), which the
     caller's ``isinstance(col.type, String)`` check does not match.
+
+    Booleans render as 1/0 on SQLite and true/false on Postgres.
     """
     default = col.default
     if default is None or not getattr(default, "is_scalar", False):
@@ -272,13 +304,44 @@ def _model_default_literal(col) -> str | None:
 
     value = default.arg
     if isinstance(value, bool):
-        return "1" if value else "0"
+        return bool_literal(value, dialect_name)
     if isinstance(value, (int, float)):
         return str(value)
     if isinstance(value, str):
         escaped = value.replace("'", "''")
         return f"'{escaped}'"
     return None
+
+
+def _add_column_sql(table_name: str, col, dialect) -> str:
+    """The ALTER TABLE ... ADD COLUMN statement _add_missing_columns runs for ``col``.
+
+    Build DEFAULT clause. Prefer an explicit server_default, then the model's
+    declared Python default (so existing rows backfill with the value the model
+    would insert), then a type-based fallback. Types and literals are rendered
+    for ``dialect`` (BIGINT and true/false on Postgres; unchanged on SQLite).
+    """
+    col_type = col.type.compile(dialect=dialect)
+    model_default = _model_default_literal(col, dialect.name)
+    if col.server_default is not None:
+        default_clause = f" DEFAULT {server_default_sql(col, dialect.name)}"
+    elif model_default is not None:
+        # Honors non-Optional str = "" columns whose type is SQLModel's
+        # AutoString (a TypeDecorator, NOT a String subclass) — the
+        # isinstance checks below miss those and would leave existing
+        # rows NULL, 500ing GET /api/config for upgrading users.
+        default_clause = f" DEFAULT {model_default}"
+    elif col.nullable:
+        default_clause = " DEFAULT NULL"
+    elif isinstance(col.type, sqlalchemy.types.String):
+        default_clause = " DEFAULT ''"
+    elif isinstance(col.type, (sqlalchemy.types.Integer, sqlalchemy.types.Float)):
+        default_clause = " DEFAULT 0"
+    elif isinstance(col.type, sqlalchemy.types.Boolean):
+        default_clause = f" DEFAULT {bool_literal(False, dialect.name)}"
+    else:
+        default_clause = ""
+    return f"ALTER TABLE {table_name} ADD COLUMN {col.name} {col_type}{default_clause}"
 
 
 async def _add_missing_columns() -> None:
@@ -290,9 +353,9 @@ async def _add_missing_columns() -> None:
     the model metadata against the live schema and issuing ALTER TABLE
     ADD COLUMN for any gaps.
     """
+    dialect = engine.dialect
     async with engine.begin() as conn:
-        result = await conn.execute(sa_text("SELECT name FROM sqlite_master WHERE type='table'"))
-        existing_tables = {row[0] for row in result.fetchall()}
+        existing_tables = await _get_table_names(conn)
 
         for table_name, table in SQLModel.metadata.tables.items():
             if table_name not in existing_tables:
@@ -307,33 +370,12 @@ async def _add_missing_columns() -> None:
 
             for col_name in missing:
                 col = table.c[col_name]
-                col_type = col.type.compile(dialect=engine.dialect)
-                # Build DEFAULT clause. Prefer an explicit server_default, then the
-                # model's declared Python default (so existing rows backfill with the
-                # value the model would insert), then a type-based fallback.
-                model_default = _model_default_literal(col)
-                if col.server_default is not None:
-                    default_clause = f" DEFAULT {col.server_default.arg}"
-                elif model_default is not None:
-                    # Honors non-Optional str = "" columns whose type is SQLModel's
-                    # AutoString (a TypeDecorator, NOT a String subclass) — the
-                    # isinstance checks below miss those and would leave existing
-                    # rows NULL, 500ing GET /api/config for upgrading users.
-                    default_clause = f" DEFAULT {model_default}"
-                elif col.nullable:
-                    default_clause = " DEFAULT NULL"
-                elif isinstance(col.type, sqlalchemy.types.String):
-                    default_clause = " DEFAULT ''"
-                elif isinstance(col.type, (sqlalchemy.types.Integer, sqlalchemy.types.Float)):
-                    default_clause = " DEFAULT 0"
-                elif isinstance(col.type, sqlalchemy.types.Boolean):
-                    default_clause = " DEFAULT 0"
-                else:
-                    default_clause = ""
-
-                sql = f"ALTER TABLE {table_name} ADD COLUMN {col_name} {col_type}{default_clause}"
+                sql = _add_column_sql(table_name, col, dialect)
                 await conn.execute(sa_text(sql))
-                logger.info(f"Added missing column: {table_name}.{col_name} ({col_type})")
+                logger.info(
+                    f"Added missing column: {table_name}.{col_name} "
+                    f"({col.type.compile(dialect=dialect)})"
+                )
 
 
 async def _drop_extra_columns() -> None:
@@ -349,10 +391,13 @@ async def _drop_extra_columns() -> None:
 
     SQLite DROP COLUMN requires 3.35.0+. Each drop is best-effort: a failure
     (e.g., the column participates in an index) is logged and skipped, never fatal.
+    On Postgres a failed statement aborts the whole transaction, so there each
+    drop runs in its own savepoint.
     """
+    on_postgres = engine.dialect.name == "postgresql"
+    drop_failure = sqlalchemy.exc.DBAPIError if on_postgres else sqlalchemy.exc.OperationalError
     async with engine.begin() as conn:
-        result = await conn.execute(sa_text("SELECT name FROM sqlite_master WHERE type='table'"))
-        existing_tables = {row[0] for row in result.fetchall()}
+        existing_tables = await _get_table_names(conn)
 
         for table_name in SQLModel.metadata.tables:
             if table_name not in existing_tables:
@@ -363,12 +408,15 @@ async def _drop_extra_columns() -> None:
             extra = actual - expected
 
             for col_name in extra:
+                statement = sa_text(f'ALTER TABLE {table_name} DROP COLUMN "{col_name}"')
                 try:
-                    await conn.execute(
-                        sa_text(f'ALTER TABLE {table_name} DROP COLUMN "{col_name}"')
-                    )
+                    if on_postgres:
+                        async with conn.begin_nested():
+                            await conn.execute(statement)
+                    else:
+                        await conn.execute(statement)
                     logger.info(f"Dropped obsolete column: {table_name}.{col_name}")
-                except sqlalchemy.exc.OperationalError as e:
+                except drop_failure as e:
                     logger.warning(
                         f"Could not drop obsolete column {table_name}.{col_name}: {e}",
                         exc_info=True,
@@ -388,8 +436,7 @@ async def _migrate_app_config(target_engine: AsyncEngine | None = None) -> None:
 
     async with eng.begin() as conn:
         # Check which tables exist
-        result = await conn.execute(sa_text("SELECT name FROM sqlite_master WHERE type='table'"))
-        existing_tables = {row[0] for row in result.fetchall()}
+        existing_tables = await _get_table_names(conn)
 
         if "app_config" not in existing_tables:
             return
@@ -407,10 +454,11 @@ async def _migrate_app_config(target_engine: AsyncEngine | None = None) -> None:
             f"extra: {extra or 'none'}, missing: {missing or 'none'}"
         )
 
-        # 1. Read existing config data
-        rows = (await conn.execute(sa_text("SELECT * FROM app_config"))).fetchall()
-        col_result = await conn.execute(sa_text("PRAGMA table_info('app_config')"))
-        old_col_names = [row[1] for row in col_result.fetchall()]
+        # 1. Read existing config data (column names straight from the result, in
+        # the same order as the row values)
+        result = await conn.execute(sa_text("SELECT * FROM app_config"))
+        old_col_names = list(result.keys())
+        rows = result.fetchall()
 
         # 2. Drop old table
         await conn.execute(sa_text("DROP TABLE app_config"))

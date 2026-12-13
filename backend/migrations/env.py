@@ -12,6 +12,7 @@ from sqlalchemy.engine import Connection
 from sqlmodel import SQLModel
 
 from app.config import settings
+from app.db_dialect import sync_url
 
 # Import all models so their tables are registered with SQLModel.metadata
 from app.models import AppConfig, DiscJob  # noqa: F401
@@ -20,8 +21,11 @@ from app.models import AppConfig, DiscJob  # noqa: F401
 config = context.config
 
 # Override sqlalchemy.url with the project's sync database URL
-_sync_url = settings.database_url.replace("+aiosqlite", "")
-config.set_main_option("sqlalchemy.url", _sync_url)
+# (sqlite+aiosqlite -> sqlite, postgresql+asyncpg -> postgresql+psycopg).
+# configparser treats "%" as interpolation, so a password with "%" in it must be
+# doubled here.
+_sync_url = sync_url(settings.database_url)
+config.set_main_option("sqlalchemy.url", _sync_url.replace("%", "%%"))
 
 # Set up loggers from config file. disable_existing_loggers=False so a
 # programmatic upgrade (init_db() runs Alembic on startup and in tests) doesn't
@@ -67,7 +71,17 @@ def do_run_migrations(connection: Connection) -> None:
 
 
 def run_migrations_online() -> None:
-    """Run migrations in 'online' mode using a sync engine."""
+    """Run migrations in 'online' mode using a sync engine.
+
+    A caller can hand in its own connection (``config.attributes["connection"]``)
+    to run against a database other than ``settings.database_url``; the
+    SQLite-to-Postgres data move does this to stamp the new database.
+    """
+    given = config.attributes.get("connection")
+    if given is not None:
+        do_run_migrations(given)
+        return
+
     connectable = create_engine(
         config.get_main_option("sqlalchemy.url"),
         poolclass=pool.NullPool,
