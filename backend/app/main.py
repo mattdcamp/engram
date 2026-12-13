@@ -36,6 +36,7 @@ mimetypes.add_type("text/css", ".css")
 mimetypes.add_type("application/javascript", ".js")
 mimetypes.add_type("application/javascript", ".mjs")
 mimetypes.add_type("image/svg+xml", ".svg")
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 
 
 @asynccontextmanager
@@ -291,19 +292,30 @@ def mount_brand_assets(app: FastAPI, static_dir: Path) -> None:
         app.mount("/brand", StaticFiles(directory=brand_dir), name="brand")
 
 
-# Serve bundled frontend in production/PyInstaller builds
-# In frozen builds, _MEIPASS is the bundle root and static files are at app/static/
-# In dev, __file__ is inside app/ so we just append "static"
-if getattr(sys, "_MEIPASS", None):
-    _static_dir = Path(sys._MEIPASS) / "app" / "static"
-else:
-    # __file__ is already absolute for an imported module on 3.9+, so the
-    # abspath() this replaced was a no-op and no resolve() is wanted either:
-    # resolve() would canonicalize symlinked ancestors, which is the behaviour
-    # normalize_user_path deliberately keeps away from (see paths.py).
-    _static_dir = Path(__file__).parent / "static"
+def root_static_files(static_dir: Path) -> dict[str, Path]:
+    """The build's root-level files (favicon, ``manifest.webmanifest``, ...), by URL path.
 
-if _static_dir.is_dir():
+    Built once at startup by listing the static dir: no manual enumeration
+    needed, but files added later are not seen until a restart. The catch-all
+    uses the request path only as a key, so user input is never interpolated
+    into a filesystem path. ``index.html`` is left out: it is the SPA page, sent
+    with its own headers. Subdirectories are left out too: nested files belong
+    under /assets or /brand (their own mounts); a new root-level subdir from the
+    Vite build would need its own mount.
+    """
+    return {
+        entry.name: entry
+        for entry in static_dir.iterdir()
+        if entry.name != "index.html" and entry.is_file()
+    }
+
+
+def mount_frontend(app: FastAPI, static_dir: Path) -> None:
+    """Serve the built frontend: /assets, /brand, root files, and the SPA pages.
+
+    Registered last: the catch-all route would otherwise shadow every route
+    added after it.
+    """
     from fastapi import Request
     from fastapi.responses import FileResponse, RedirectResponse
     from fastapi.staticfiles import StaticFiles
@@ -326,22 +338,10 @@ if _static_dir.is_dir():
             return resp
 
     # Mount static assets (JS, CSS, images)
-    app.mount("/assets", _ImmutableStatic(directory=_static_dir / "assets"), name="assets")
-    mount_brand_assets(app, _static_dir)
+    app.mount("/assets", _ImmutableStatic(directory=static_dir / "assets"), name="assets")
+    mount_brand_assets(app, static_dir)
 
-    # Root-level static files emitted by the Vite build (favicon, SVGs, etc.).
-    # Built once at server startup by listing the static dir — no manual
-    # enumeration needed, but files added later are not seen until a restart.
-    # Maps URL path -> on-disk path; the catch-all uses the request path only
-    # as a dict key, so user input is never interpolated into a filesystem path.
-    _ROOT_STATIC_FILES = {
-        _entry.name: _entry
-        for _entry in _static_dir.iterdir()
-        if _entry.name != "index.html" and _entry.is_file()
-        # is_file() intentionally excludes subdirectories — nested assets belong
-        # under /assets or /brand (the StaticFiles mounts above). A new
-        # root-level subdir from the Vite build would need its own mount.
-    }
+    root_files = root_static_files(static_dir)
 
     @app.get("/{full_path:path}")
     async def serve_spa(full_path: str, request: Request):
@@ -355,18 +355,35 @@ if _static_dir.is_dir():
         # from the startup listing, so no user input is interpolated into a
         # filesystem path. Nested assets are served by the /assets mount
         # above; any other path is a client-side route -> index.html.
-        static_file = _ROOT_STATIC_FILES.get(full_path)
+        static_file = root_files.get(full_path)
         # is_file() is a runtime safety net — a file present at startup could
         # have been removed since; fall through to index.html, never a 500.
         if static_file is not None and static_file.is_file():
-            return FileResponse(static_file)
+            # Root files keep their names across builds (the web app manifest
+            # among them), so they are revalidated rather than cached blind:
+            # a changed app name or icon reaches installed apps.
+            return FileResponse(static_file, headers={"Cache-Control": "no-cache"})
         # index.html keeps a stable name across builds, so without this header the
         # browser heuristically caches it and keeps loading the OLD hashed bundles
         # after an update. no-cache forces revalidation; FileResponse's ETag makes
         # the revalidation a cheap 304 when unchanged.
-        return FileResponse(
-            spa_index(_static_dir, full_path), headers={"Cache-Control": "no-cache"}
-        )
+        return FileResponse(spa_index(static_dir, full_path), headers={"Cache-Control": "no-cache"})
+
+
+# Serve bundled frontend in production/PyInstaller builds
+# In frozen builds, _MEIPASS is the bundle root and static files are at app/static/
+# In dev, __file__ is inside app/ so we just append "static"
+if getattr(sys, "_MEIPASS", None):
+    _static_dir = Path(sys._MEIPASS) / "app" / "static"
+else:
+    # __file__ is already absolute for an imported module on 3.9+, so the
+    # abspath() this replaced was a no-op and no resolve() is wanted either:
+    # resolve() would canonicalize symlinked ancestors, which is the behaviour
+    # normalize_user_path deliberately keeps away from (see paths.py).
+    _static_dir = Path(__file__).parent / "static"
+
+if _static_dir.is_dir():
+    mount_frontend(app, _static_dir)
 
 else:
 
