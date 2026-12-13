@@ -218,12 +218,51 @@ describe('the review queue', () => {
         expect(options.map((o) => o.textContent)).toEqual(['S01E02 · The Train Job']);
         fireEvent.click(options[0]);
 
+        // S01E01 is already in the library: it is answered on its track before anything is sent.
+        expect(
+            await within(card(2)).findByRole('button', { name: '1 episode already in the library: skip, replace or keep both' }),
+        ).toBeDisabled();
+        fireEvent.click(within(card(2)).getByRole('button', { name: 'Keep both' }));
         fireEvent.click(await within(card(2)).findByRole('button', { name: 'Add 2 episodes to the library' }));
         await waitFor(() => expect(posts()).toHaveLength(1));
         expect(posts()[0]).toEqual({
             method: 'POST',
             path: '/api/jobs/2/review/batch',
-            body: { decisions: [{ title_id: 101, episode_code: 'S01E01' }, { title_id: 102, episode_code: 'S01E02' }] },
+            body: {
+                decisions: [
+                    { title_id: 101, episode_code: 'S01E01', conflict_resolution: 'rename' },
+                    { title_id: 102, episode_code: 'S01E02' },
+                ],
+            },
+        });
+    });
+
+    it('commits a skip and an add in one press', async () => {
+        stubServer();
+        await renderQueue('/review/2');
+        const picker = await within(card(2)).findByRole('combobox', { name: 'Track #2' });
+        const user = userEvent.setup();
+        await user.click(picker);
+        await user.clear(picker);
+        await user.type(picker, 'train');
+        fireEvent.click((await screen.findAllByRole('option'))[0]);
+
+        // The episode on track #1 is in the library already: skip it, add the other.
+        fireEvent.click(await within(card(2)).findByRole('button', { name: 'Skip' }));
+        expect(within(card(2)).getByRole('button', { name: 'Skip (chosen)' })).toBeDefined();
+        fireEvent.click(
+            await within(card(2)).findByRole('button', { name: 'Add 1 episode to the library, skip 1 already there' }),
+        );
+        await waitFor(() => expect(posts()).toHaveLength(1));
+        expect(posts()[0]).toEqual({
+            method: 'POST',
+            path: '/api/jobs/2/review/batch',
+            body: {
+                decisions: [
+                    { title_id: 101, episode_code: 'S01E01', conflict_resolution: 'skip' },
+                    { title_id: 102, episode_code: 'S01E02' },
+                ],
+            },
         });
     });
 
@@ -238,7 +277,8 @@ describe('the review queue', () => {
         expect(within(card(2)).getByRole('combobox', { name: 'Track #2' })).toHaveValue('S01E02 · The Train Job');
 
         fireEvent.click(within(card(2)).getByRole('button', { name: 'Make extras' }));
-        expect(within(card(2)).getByRole('button', { name: 'Add 2 extras to the library' })).toBeDefined();
+        // The button waits for the library check on the new choices before it offers to send them.
+        expect(await within(card(2)).findByRole('button', { name: 'Add 2 extras to the library' })).toBeDefined();
         expect(within(card(2)).getByRole('combobox', { name: 'Track #2' })).toHaveValue('Extra');
 
         fireEvent.click(within(card(2)).getByRole('button', { name: 'Clear selection' }));
