@@ -678,6 +678,10 @@ export type ConfigResponse = {
      */
     pretranscribe_full_file: boolean;
     /**
+     * Rip Only Missing
+     */
+    rip_only_missing: boolean;
+    /**
      * Ripping File Poll Interval
      */
     ripping_file_poll_interval: number;
@@ -1065,6 +1069,10 @@ export type ConfigUpdate = {
      * Pretranscribe Full File
      */
     pretranscribe_full_file?: boolean | null;
+    /**
+     * Rip Only Missing
+     */
+    rip_only_missing?: boolean | null;
     /**
      * Ripping File Poll Interval
      */
@@ -3604,7 +3612,7 @@ export type ReviewReasonResponse = {
     /**
      * Code
      */
-    code: 'stopped' | 'duplicate' | 'alternate_version' | 'too_short' | 'user_skipped' | 'play_all' | 'extra_runtime' | 'not_feature' | 'extra' | 'likely_original' | 'longest' | 'selected' | 'feature_candidate' | 'matched' | 'low_confidence' | 'unmatched' | 'episode_conflict' | 'organize_failed' | 'held_extra' | 'library_conflict' | 'rip_failed' | 'waiting_to_rip' | 'in_progress' | 'failed' | 'discarded' | 'unselected' | 'filed';
+    code: 'stopped' | 'duplicate' | 'alternate_version' | 'too_short' | 'user_skipped' | 'play_all' | 'already_in_library' | 'extra_runtime' | 'not_feature' | 'extra' | 'likely_original' | 'longest' | 'selected' | 'feature_candidate' | 'matched' | 'low_confidence' | 'unmatched' | 'episode_conflict' | 'organize_failed' | 'held_extra' | 'library_conflict' | 'rip_failed' | 'waiting_to_rip' | 'in_progress' | 'failed' | 'discarded' | 'unselected' | 'filed';
     /**
      * Evidence
      */
@@ -3935,7 +3943,7 @@ export type RosterEpisode = {
     /**
      * Status
      */
-    status: 'assigned' | 'duplicate' | 'missing' | 'off';
+    status: 'assigned' | 'duplicate' | 'missing' | 'off' | 'in_library';
 };
 
 /**

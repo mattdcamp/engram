@@ -183,6 +183,11 @@ class AppConfig(SQLModel, table=True):
         default=False, sa_column_kwargs={"server_default": text("0")}
     )
 
+    # Skip, before the rip, a track whose content Engram knows is already in the
+    # library (the same track added before and its file still there, or a
+    # TheDiscDB episode held at this quality or better). Off: every track is ripped.
+    rip_only_missing: bool = Field(default=False, sa_column_kwargs={"server_default": text("0")})
+
     # Offer a Stop control on the track MakeMKV is ripping (dashboard and API).
     # Stopping kills the running MakeMKV command and discards that track.
     stop_track_enabled: bool = Field(default=False, sa_column_kwargs={"server_default": text("0")})

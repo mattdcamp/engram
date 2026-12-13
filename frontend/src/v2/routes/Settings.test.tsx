@@ -28,7 +28,7 @@ const config: Config = {
     naming_movie_file_format: '', naming_movie_format: '{title} ({year})', naming_season_format: 'Season {season:02d}',
     naming_tv_show_format: '{show}', opensubtitles_api_key: '', opensubtitles_password: '', opensubtitles_username: '',
     pretranscribe_full_file: false, ripping_file_poll_interval: 5, ripping_file_ready_timeout: 600,
-    ripping_stability_checks: 3, sentinel_poll_interval: 2, setup_complete: true, skip_alternate_versions: false,
+    ripping_stability_checks: 3, sentinel_poll_interval: 2, setup_complete: true, skip_alternate_versions: false, rip_only_missing: false,
     skip_duplicate_titles: false, staging_cleanup_days: 7, staging_cleanup_policy: 'on_success', staging_path: 'S:/Staging',
     staging_watch_enabled: false, stop_track_enabled: false, timeout_backing_up_seconds: 7200,
     timeout_identifying_seconds: 600, timeout_matching_seconds: 1800, timeout_organizing_seconds: 600,

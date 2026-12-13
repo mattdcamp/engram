@@ -441,6 +441,7 @@ class ConfigResponse(BaseModel):
     movie_dialogue_check: bool
     skip_duplicate_titles: bool
     skip_alternate_versions: bool
+    rip_only_missing: bool
     stop_track_enabled: bool
     hold_before_rip: bool
     naming_season_format: str
@@ -931,7 +932,9 @@ class RosterEpisode(BaseModel):
     # spot a track holding several episodes: segment-format shows list ~7min
     # episodes while the DVD track is a ~22min three-segment block.
     runtime: int | None = None
-    status: Literal["assigned", "duplicate", "missing", "off"]
+    # ``in_library``: a track of this disc was skipped before the rip because
+    # the episode is already in the library (the rip_only_missing setting).
+    status: Literal["assigned", "duplicate", "missing", "off", "in_library"]
     assigned_title_ids: list[int]
     # Subtitle-reference availability (the source of truth for auto-matching).
     # ``missing`` means no precomputed vector and no downloaded SRT exist for the
@@ -1067,7 +1070,18 @@ async def get_season_roster(
         select(DiscTitle).where(DiscTitle.job_id == job.id).order_by(DiscTitle.title_index)
     )
     assigned: dict[int, list[int]] = {}
+    # Episodes a track of this disc holds in the library already, skipped
+    # before the rip (rip_only_missing): on the disc, and not missing.
+    from app.services.library_presence import IN_LIBRARY_KEY, is_in_library_skip
+
+    held: set[int] = set()
     for title in result.scalars().all():
+        if is_in_library_skip(title):
+            found = json.loads(title.match_details).get(IN_LIBRARY_KEY) or {}
+            code = parse_episode_code(found.get("episode"))
+            if code and code[0] == season_num:
+                held.update(code[1])
+            continue
         parsed = parse_episode_code(title.matched_episode)
         if not parsed or parsed[0] != season_num:
             continue
@@ -1077,7 +1091,7 @@ async def get_season_roster(
         for episode_number in parsed[1]:
             assigned.setdefault(episode_number, []).append(title.id)
 
-    present = sorted(assigned)
+    present = sorted(set(assigned) | held)
     lo, hi = (present[0], present[-1]) if present else (0, -1)
 
     # Episodes the show's other discs have already filed. Only a finished
@@ -1154,6 +1168,8 @@ async def get_season_roster(
                 if len(assigned.get(ep["episode_number"], [])) > 1
                 else "assigned"
                 if len(assigned.get(ep["episode_number"], [])) == 1
+                else "in_library"
+                if ep["episode_number"] in held
                 else "missing"
                 if lo <= ep["episode_number"] <= hi
                 else "off"
@@ -2375,6 +2391,7 @@ async def get_config() -> ConfigResponse:
         movie_dialogue_check=config.movie_dialogue_check,
         skip_duplicate_titles=config.skip_duplicate_titles,
         skip_alternate_versions=config.skip_alternate_versions,
+        rip_only_missing=config.rip_only_missing,
         stop_track_enabled=config.stop_track_enabled,
         hold_before_rip=config.hold_before_rip,
         naming_season_format=config.naming_season_format,
@@ -4269,6 +4286,7 @@ async def _collect_environment() -> dict:
             "always_review": config.always_review,
             "skip_duplicate_titles": config.skip_duplicate_titles,
             "skip_alternate_versions": config.skip_alternate_versions,
+            "rip_only_missing": config.rip_only_missing,
             "stop_track_enabled": config.stop_track_enabled,
             "hold_before_rip": config.hold_before_rip,
             "discdb_enabled": config.discdb_enabled,
