@@ -14,6 +14,7 @@ from app import __version__
 from app.api import manager as ws_manager
 from app.api import router as api_router
 from app.api import test_router
+from app.api.art_routes import router as art_router
 from app.api.cross_site import CrossSiteGuardMiddleware
 from app.api.dashboard_routes import router as dashboard_router
 from app.api.fork_routes import router as v2_router
@@ -212,6 +213,7 @@ app.add_middleware(CrossSiteGuardMiddleware, allowed_origins=_allowed_origins)
 # Include API routes
 app.include_router(api_router)
 app.include_router(v2_router)
+app.include_router(art_router)
 app.include_router(stats_router)
 app.include_router(preview_router)
 app.include_router(preferences_router)
