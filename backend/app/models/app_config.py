@@ -328,6 +328,18 @@ class AppConfig(SQLModel, table=True):
     # with is_safe_remote_url: a LAN address is the expected value here.
     dashboard_base_url: str = ""
 
+    # Jellyfin handoff (app.services.jellyfin_service). jellyfin_url is the
+    # address Engram calls (an in-cluster one, say); jellyfin_public_url is what
+    # a browser opens for "Play in Jellyfin", blank meaning jellyfin_url. The API
+    # key is a secret like the other keys (SECRET_FIELDS). Scanning after an add
+    # is opt-in: server_default 0 so a NULL reads as off.
+    jellyfin_url: str = Field(default="", sa_column_kwargs={"server_default": text("''")})
+    jellyfin_api_key: str = Field(default="", sa_column_kwargs={"server_default": text("''")})
+    jellyfin_public_url: str = Field(default="", sa_column_kwargs={"server_default": text("''")})
+    jellyfin_scan_after_add: bool = Field(
+        default=False, sa_column_kwargs={"server_default": text("0")}
+    )
+
     # Onboarding
     setup_complete: bool = False  # Set True after user completes setup wizard
 

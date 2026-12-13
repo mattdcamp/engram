@@ -103,6 +103,10 @@ v2 always draws from a local copy of what the server last said (`localCopy.ts`: 
 
 The copy keeps a page looking alive after the gateway sign-in runs out or the server goes away. `ui/SessionNotice.tsx` (logic in `live/reach.ts`) asks `/health` without following redirects when the live connection has been down for 10 seconds or an API request fails with a network error or 401, and shows "Signed out" or "Can't reach Engram" at the top of every screen with a Reload command (`app.reload`). A lost sign-in reloads the page by itself, once a minute at most per tab, which sends the browser through the gateway's sign-in and back to the same address; an unreachable server never reloads. The notice clears once `/health` answers and the live connection is back. API requests send `X-Requested-With: XMLHttpRequest` so proxies that honour it answer with a 401 instead of a redirect.
 
+## Jellyfin
+
+Settings, Jellyfin holds the server address Engram calls (an in-cluster one in production), an API key (a secret like the others: shown only as "Key saved", and the server sends the saved key only to the saved address, so a typed address needs a typed key), an optional address for links, and "Scan Jellyfin after adding to the library" (off until an address and key are saved). With the switch on, the backend asks Jellyfin for a full library scan shortly after files are added, several adds making one scan; a Jellyfin that is down never holds up an add. A disc in the library gets "Play in Jellyfin" (`history/JellyfinLink.tsx`) on its History page and its "Since last time" row: the server looks the disc's TMDB id up in Jellyfin (`GET /api/jobs/{id}/jellyfin`) and the link opens it in a new tab. Until Jellyfin has scanned it in, History says "Not in Jellyfin yet" and the row shows nothing.
+
 ## Commands
 
 Every action is a command (`commands/types.ts`): an id, a name, `perform`, and optionally a `shortcut`. A screen registers its commands with `useCommands([...])` and draws their buttons with `CommandButton`; the same definition appears in the palette (Ctrl/Cmd+K). To give an action a keyboard shortcut later, add `shortcut` to its definition.

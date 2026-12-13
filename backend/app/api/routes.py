@@ -502,6 +502,13 @@ class ConfigResponse(BaseModel):
     discord_notify_ripped: bool = False
     discord_mention_review: str = ""
     dashboard_base_url: str = ""
+    # Jellyfin handoff. The key is redacted like the others; jellyfin_configured
+    # says whether address and key are both stored, so screens need not sniff.
+    jellyfin_url: str = ""
+    jellyfin_api_key: str = ""  # "***" if set
+    jellyfin_public_url: str = ""
+    jellyfin_scan_after_add: bool = False
+    jellyfin_configured: bool = False
 
 
 # How a reviewer answers a "file already exists in library" conflict (#685).
@@ -2440,6 +2447,11 @@ async def get_config() -> ConfigResponse:
         discord_notify_ripped=config.discord_notify_ripped is True,
         discord_mention_review=config.discord_mention_review or "",
         dashboard_base_url=config.dashboard_base_url or "",
+        jellyfin_url=config.jellyfin_url or "",
+        jellyfin_api_key="***" if config.jellyfin_api_key else "",  # Redacted
+        jellyfin_public_url=config.jellyfin_public_url or "",
+        jellyfin_scan_after_add=config.jellyfin_scan_after_add is True,
+        jellyfin_configured=bool(config.jellyfin_url and config.jellyfin_api_key),
     )
 
 

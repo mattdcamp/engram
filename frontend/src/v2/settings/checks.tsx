@@ -10,6 +10,7 @@ import {
     asrStatusQuery,
     checkAi,
     checkFfmpeg,
+    checkJellyfin,
     checkMakemkv,
     checkOpenSubtitles,
     checkPath,
@@ -129,6 +130,18 @@ export function AiCheck({ provider, model, baseUrl }: { provider: string; model:
             label="Test connection"
             busyLabel="Testing…"
             run={() => checkAi(provider, model, baseUrl)}
+            describe={validation('Connected')}
+        />
+    );
+}
+
+/** Tests the saved address with the typed key, or the saved key when none is typed. */
+export function JellyfinCheck({ typed }: { typed: string }) {
+    return (
+        <CheckButton
+            label="Test"
+            busyLabel="Testing…"
+            run={() => checkJellyfin('', typed)}
             describe={validation('Connected')}
         />
     );
