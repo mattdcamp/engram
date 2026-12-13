@@ -6,7 +6,11 @@ import { LiveUpdates } from './live/LiveUpdates';
 import { keepLocalCopy, restoreLocalCopy } from './localCopy';
 import { createQueryClient } from './queryClient';
 import { createAppRouter } from './router';
+import { listenForInstall } from './ui/install';
 import './v2.css';
+
+// The browser's install prompt fires once, early: keep it for the Install command.
+listenForInstall();
 
 const queryClient = createQueryClient();
 // Draw from the last copy first; the server's answers then update it.

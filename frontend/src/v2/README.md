@@ -101,3 +101,14 @@ The copy keeps a page looking alive after the gateway sign-in runs out or the se
 ## Commands
 
 Every action is a command (`commands/types.ts`): an id, a name, `perform`, and optionally a `shortcut`. A screen registers its commands with `useCommands([...])` and draws their buttons with `CommandButton`; the same definition appears in the palette (Ctrl/Cmd+K). To give an action a keyboard shortcut later, add `shortcut` to its definition.
+
+## Installed as an app
+
+v2 installs from the web: Install in Chrome and Edge, Add to Home Screen on Android and iOS. It then opens in its own window at `/`.
+
+- `public/manifest.webmanifest` names it, sets `display: standalone`, the dark bar and splash colours, the icons and two shortcuts (Review queue, History). `index.html` links it with `crossorigin="use-credentials"`: the gateway sign-in redirects any request without its cookie, the manifest included. The backend serves it as a root file (`application/manifest+json`, revalidated each time), not as an SPA route.
+- Icons live in `public/brand/web/` (`/brand/web/`): `icon-192/512` (the app icon), `maskable-192/512` (full-bleed, for Android's shapes) and `apple-touch-icon.png` (180px, opaque). Regenerate them from the mark with `npm run brand:web` (sharp, already a dev dependency).
+- `<meta name="theme-color">` has one tag per scheme; `ui/theme.ts` points both at the held theme's top-bar colour.
+- `ui/install.ts` keeps the browser's `beforeinstallprompt` (listened for in `main.tsx`, before rendering) and decides the offer: an Install button (the palette's "Install as an app", `app.install`, and a box under Settings' sections) where the browser has a prompt; "Tap Share, then Add to Home Screen" on iPhone and iPad; nothing when already running installed (`display-mode: standalone`) or where the browser can't install.
+- The page runs edge to edge (`viewport-fit=cover`): the top bar, the page and anything fixed to the bottom pad by `env(safe-area-inset-*)`. A new bar or sheet fixed to an edge must do the same.
+- No service worker yet. Nothing needs one to install, and one that caches would risk an old build after a deploy or a cached page in place of the sign-in. Push notifications will add one (no fetch handler, no caching); registering it later needs no reinstall.
