@@ -13,20 +13,39 @@ proxy in front signs people in).
   `<issuer>/.well-known/openid-configuration`, the authorization-code flow with
   PKCE (S256), `state` and `nonce`, the token exchange, and ID-token validation
   (signature against the provider's JWKS, issuer, audience, expiry, nonce).
+- Engram adds its own checks on top. A token response without an ID token is
+  refused. The audience must contain the client ID (Authlib on its own checks
+  only `azp`) and the issuer must be the configured one. Only public-key
+  signatures are accepted (RS\*, PS\*, ES\*, EdDSA): `alg: none`, and HS256
+  signed with the client secret, are refused even if the provider advertises
+  them. A provider with no `jwks_uri`, or one that signs only with a shared
+  secret, is refused. Keys are always fetched from `jwks_uri`, never taken
+  from the discovery document itself.
+- The discovery document must name the configured issuer. No endpoint in it
+  may point at a link-local address (169.254.0.0/16, fe80::/10) or a cloud
+  metadata host, and the endpoints Engram's server calls itself (token,
+  userinfo, JWKS) must be https when the issuer is. Endpoints on another host
+  than the issuer are allowed, since some providers split them. Redirects are
+  never followed.
 - The state, nonce and PKCE verifier live for 10 minutes in a signed cookie
   (`engram_auth_flow`) scoped to `/api/auth`, so nothing else ever carries it
   and a restart during a sign-in doesn't lose it.
 - After a successful sign-in Engram stores a session row (subject, name,
   email, groups, expiry, the ID token for sign-out) in the `auth_sessions`
-  table and gives the browser a cookie `engram_session` holding only a random
-  session id, a timestamp and a signature (about 80 bytes; no tokens, so the
-  WebSocket handshake stays small). The cookie is `HttpOnly`, `SameSite=Lax`,
-  `Path=/`, and `Secure` when the request is https (see "Behind a proxy").
-  The database keeps only a SHA-256 of the id.
+  table and gives the browser a cookie holding only a random session id, a
+  timestamp and a signature (about 80 bytes; no tokens, so the WebSocket
+  handshake stays small). The cookie is `HttpOnly`, `SameSite=Lax` and
+  `Path=/`. On https (see "Behind a proxy") it is `Secure` and named
+  `__Host-engram_session`, so the browser takes it only from this exact host
+  over https: a sibling subdomain or a plain-http page can't plant one. On
+  plain http (a LAN address, loopback) it is `engram_session`. Each request
+  reads only the name for its own scheme. The database keeps only a SHA-256 of
+  the id.
 - Every request checks the session server-side: it must exist, not be
   expired, belong to the provider and client in force, and the user's groups
   must still be allowed. Tightening the allowed groups, switching client or
-  turning sign-in off takes effect at once. Sessions last 7 days by default;
+  turning sign-in off takes effect at once. Sessions last 7 days by default
+  (30 days at most);
   there is no sliding renewal: after the lifetime the next page load goes
   through the provider again (silently, if the provider's own session is still
   alive).
@@ -42,14 +61,21 @@ With sign-in on, everything needs a session except:
 | `/health` | probes, and the page's own "can I reach Engram" check |
 | `/api/auth/login`, `/api/auth/callback`, `/api/auth/logout`, `/api/auth/me` | the sign-in itself (`me` answers 401 on its own when nobody is signed in) |
 | `/signed-out`, `/assets/*`, `/brand/*`, root files of the build (favicon...) | what the signed-out page needs; none of it holds data |
-| direct requests from this machine (loopback) | the backup hook inside the pod, `kubectl port-forward` (VLC), the desktop app |
-| direct requests from a **trusted network** (setting, default empty) | media players and scripts on the LAN |
+| direct requests from this machine (loopback), addressed to `localhost`, `*.localhost` or an IP | the backup hook inside the pod (`127.0.0.1`), `kubectl port-forward` (VLC on `localhost:PORT`), the desktop app |
+| direct requests from a **trusted network** (setting, default empty), addressed to an IP or a loopback name | media players and scripts on the LAN |
 
 "Direct" means the request has no `X-Forwarded-For`, `X-Real-IP` or
 `Forwarded` header. A request a proxy passed on is never let in by its peer
 address, so a reverse proxy on the same machine does not open the app. If you
 run such a proxy, make sure it sends `X-Forwarded-For` (nginx, Caddy, Traefik
 and Envoy do by default).
+
+"Addressed to" is the `Host` header. This stops **DNS rebinding**: a web page
+on an attacker's domain can point its own name at `127.0.0.1` (which reaches
+Engram through a running `kubectl port-forward`) or at a LAN address. Its
+requests then come from loopback or the LAN, but they carry the attacker's
+host name, so they get no bypass. A media player on the LAN must therefore
+use Engram's IP address, not a host name, to skip sign-in.
 
 Without a session: `/api/*` answers `401` JSON (never a redirect), a page load
 (`GET` outside `/api`, including `/v1`, `/docs`) is redirected to
@@ -58,8 +84,9 @@ with code 1008 before it is accepted. The cross-site request guard still runs
 first.
 
 The new interface handles a lost session the way it handles an expired gateway
-sign-in: the notice at the top asks `/health` and `/api/auth/me`, says "Signed
-out", and reloads once, which goes through the provider and back.
+sign-in: the notice at the top asks `/health`, and `/api/auth/me` too when
+`/health` says Engram's sign-in is on (`"sign_in": true`). It then says "Signed
+out" and reloads once, which goes through the provider and back.
 
 `next` is only ever a path on this site: anything with a scheme, host, `//`,
 backslash or control character, or under `/api/auth`, becomes `/`.
@@ -76,25 +103,56 @@ that field read-only in the interface.
 | Issuer | `ENGRAM_AUTH_ISSUER` | | Authentik: `https://auth.example.org/application/o/<slug>/`. The discovery URL is accepted too |
 | Client ID | `ENGRAM_AUTH_CLIENT_ID` | | |
 | Client secret | `ENGRAM_AUTH_CLIENT_SECRET` | | Shown as "Set"/"Not set", never returned. Blank: public client (PKCE only) |
-| Allowed groups | `ENGRAM_AUTH_ALLOWED_GROUPS` | (anyone) | Comma-separated, case-insensitive |
+| Allowed groups | `ENGRAM_AUTH_ALLOWED_GROUPS` | (anyone) | Comma-separated, case-insensitive. Blank needs an explicit "let everyone at the provider in" to turn on |
+| Admin groups | `ENGRAM_AUTH_ADMIN_GROUPS` | (as allowed groups) | Who may change these settings or turn sign-in off while it is on |
 | Groups claim | `ENGRAM_AUTH_GROUPS_CLAIM` | `groups` | A dotted path (`realm_access.roles`) works too |
 | Scopes | `ENGRAM_AUTH_SCOPES` | `openid profile email` | Must include `openid` |
-| Session length | `ENGRAM_AUTH_SESSION_HOURS` | `168` | 1 to 8784 hours |
-| Public URL | `ENGRAM_AUTH_PUBLIC_URL` | (from the request) | e.g. `https://rips.example.org`, no path |
-| Trusted networks | `ENGRAM_AUTH_TRUSTED_NETWORKS` | (none) | CIDRs, comma-separated |
+| Session length | `ENGRAM_AUTH_SESSION_HOURS` | `168` | 1 to 720 hours (30 days) |
+| Public URL | `ENGRAM_AUTH_PUBLIC_URL` | (from the request) | e.g. `https://rips.example.org`, no path. Must be https to turn sign-in on from another machine |
+| Trusted networks | `ENGRAM_AUTH_TRUSTED_NETWORKS` | (none) | CIDRs, comma-separated, none wider than /8 (IPv4) or /32 (IPv6). A list with a wider one is ignored whole |
 | Cookie secret | `ENGRAM_AUTH_SESSION_SECRET` | generated | Not shown in the interface |
 
 The redirect URI is `<public URL>/api/auth/callback` (Settings shows the exact
 value with a Copy button).
 
-The API: `GET/PUT /api/auth/settings`, `POST /api/auth/test`,
-`POST /api/auth/enable`, `POST /api/auth/disable`, `GET /api/auth/me`,
-`POST /api/auth/logout` (`{"everywhere": true}` also ends the provider session).
-These settings are not part of `PUT /api/config` or the settings export.
+The API: `GET/PUT /api/auth/settings`, `POST /api/auth/setup-code`,
+`POST /api/auth/test`, `POST /api/auth/enable`, `POST /api/auth/disable`,
+`GET /api/auth/me`, `POST /api/auth/logout` (`{"everywhere": true}` also ends
+the provider session). These settings are not part of `PUT /api/config` or the
+settings export.
+
+### Who may change the settings
+
+- All the settings routes (`settings`, `setup-code`, `test`, `enable`,
+  `disable`) accept loopback, and other addresses only with **LAN access** on
+  (on by default for a headless install), like Engram's other routes that make
+  the server send requests.
+- **While sign-in is off**, saving settings and turning it on also need proof
+  that you run the server: either the request comes from the server itself
+  (loopback, addressed to `localhost` or an IP, not through a proxy), or it
+  carries the **setup code**. Settings, Sign-in has a *Write code to the log*
+  button; Engram then writes a line like
+  `Sign-in setup code: 7KQ2-M9XD (type it in Settings, Sign-in; good for 30 more minutes)`
+  to its log, at WARNING level. Read it with `kubectl logs`, `docker logs` or
+  the console, and type it into the Setup code box; it is sent with each Save
+  and Turn on. The code lasts 30 minutes and is kept only in memory (a restart
+  forgets it). Asking again while one is live writes the same code again.
+  Five wrong codes throw it away. Without this, anyone who could reach Engram
+  while sign-in is off could point it at their own provider and turn it on.
+- **While sign-in is on**, every change (and Turn off) needs the loopback
+  bypass or a signed-in user in the **admin groups**. With no admin groups set,
+  everyone who is allowed in counts as an admin, and Settings says so. A
+  trusted network is never an admin. A change that would take away your own
+  admin rights, or your own access, is refused.
+- Changing the issuer or client ID drops the stored client secret unless a new
+  one is sent with the change, so a secret is never sent to a provider it
+  wasn't made for. With the secret set by `ENGRAM_AUTH_CLIENT_SECRET`, the
+  issuer and client ID can't be changed in Settings.
 
 ## Turning it on without locking yourself out
 
-1. Fill in issuer, client ID and secret, Save.
+1. Fill in issuer, client ID, secret, public URL and allowed groups, Save
+   (with the setup code, unless you're on the server itself).
 2. **Test**: Engram reads the discovery document and the signing keys, and
    sends the token endpoint a made-up code with the client credentials. A
    provider answers `invalid_grant` once it has accepted the client and
@@ -105,7 +163,9 @@ These settings are not part of `PUT /api/config` or the settings export.
    only if your account passes the group rule. Anything else (a wrong secret,
    a redirect URI the provider doesn't know, a group mismatch, settings changed
    in the meantime) leaves it off and says why under Sign-in. Turn on must be
-   started from the public URL, if one is set.
+   started from the public URL. From any machine but the server itself, the
+   public URL must be set and be https. With no allowed groups it also needs
+   the "let everyone with an account at the provider sign in" box ticked.
 
 While it is on, the provider settings (issuer, client, secret, scopes, groups
 claim, public URL) can't be changed: turn it off first. A change to the allowed
@@ -114,7 +174,8 @@ groups that would exclude the person making it is refused.
 ### Getting back in
 
 - From the Engram machine itself (or `kubectl port-forward`), loopback needs no
-  session: open Settings, Sign-in, Turn off.
+  session: open `http://localhost:PORT/settings`, Sign-in, Turn off (use
+  `localhost` or `127.0.0.1` in the address, not a host name).
 - If the provider is down or the settings are wrong: set
   `ENGRAM_AUTH_ENABLED=false` and restart Engram. The variable wins over the
   stored switch; remove it (and turn sign-in on again from Settings) when the
@@ -177,8 +238,8 @@ groups that would exclude the person making it is refused.
 - No API tokens or signed media links. Non-browser clients get in only from
   loopback (including `kubectl port-forward`) or a trusted network. With a
   trusted network set, anyone on it can use Engram without signing in.
-- No roles: everyone allowed in can do everything, including changing
-  settings and turning sign-in off.
+- No roles beyond the admin groups: everyone allowed in can use all of
+  Engram, and (without admin groups) change the sign-in settings too.
 - No refresh tokens and no back-channel logout: a user removed at the provider
   keeps their Engram session until it expires, unless the allowed groups change
   or sign-in is turned off (which ends every session).
@@ -187,7 +248,14 @@ groups that would exclude the person making it is refused.
   but has no sign-out button or signed-out notice.
 - Behind the Vite dev server every request is loopback, so sign-in can't be
   exercised there; use the built app.
-- DNS-rebinding and the loopback trust are unchanged from before: a request
-  that reaches Engram from this machine is trusted as it always was.
+- With sign-in **off**, the rest of the API is as open as it always was
+  (including to DNS rebinding through a `kubectl port-forward`); only the
+  sign-in settings themselves need the setup code.
+- The metadata/link-local check looks at the address written in a URL; it
+  doesn't resolve host names, so a provider host name that resolves to such an
+  address isn't caught (the setup code is what keeps a stranger from setting
+  the issuer at all).
+- The setup code lives in one process's memory: with several Engram workers
+  it would not be shared (Engram runs one).
 - Tested only against an in-process stub provider shaped like Authentik, never
   against a real Authentik.
