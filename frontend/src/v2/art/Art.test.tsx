@@ -70,6 +70,7 @@ const DETAIL: ArtItemDetail = {
 
 const COLLECTIONS: CollectionsResponse = {
     unidentified: 1,
+    tmdb: true,
     collections: [
         {
             id: 2344,
@@ -87,6 +88,9 @@ const COLLECTIONS: CollectionsResponse = {
 
 const requests: { method: string; path: string; body: unknown }[] = [];
 
+/** What the collections route answers; a test may swap it and must put it back. */
+let collectionsAnswer: CollectionsResponse = COLLECTIONS;
+
 function stubServer() {
     vi.stubGlobal('fetch', async (request: Request) => {
         const url = new URL(request.url);
@@ -99,7 +103,7 @@ function stubServer() {
         if (path === `/api/art/items/movie/${MATRIX}` && request.method === 'GET') return json(DETAIL);
         if (path === `/api/art/items/movie/${MATRIX}/slots/logo` && request.method === 'PUT')
             return json({ path: `${MATRIX}/logo.png`, width: 800, height: 300 });
-        if (path === '/api/art/collections') return json(COLLECTIONS);
+        if (path === '/api/art/collections') return json(collectionsAnswer);
         if (path === '/api/art/collections/2344' && request.method === 'PUT')
             return json({ written: [`${MATRIX}/${MATRIX}.nfo`], refused: [] });
         return json([]);
@@ -186,6 +190,18 @@ describe('Art item', () => {
 });
 
 describe('Collections', () => {
+    it('says when TMDB is not set up, not that nothing belongs to a collection', async () => {
+        collectionsAnswer = { collections: [], unidentified: 0, tmdb: false };
+        try {
+            stubServer();
+            await renderAt('/library/collections');
+            expect(await screen.findByText('No TMDB token in Settings, so collections can’t be looked up.')).toBeInTheDocument();
+            expect(screen.queryByText('No movie in the library belongs to a TMDB collection.')).toBeNull();
+        } finally {
+            collectionsAnswer = COLLECTIONS;
+        }
+    });
+
     it('lists parts in and missing, and writes a collection to the library', async () => {
         stubServer();
         await renderAt('/library/collections');

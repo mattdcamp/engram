@@ -1112,6 +1112,12 @@ export type CollectionsResponse = {
      */
     collections: Array<CollectionSummary>;
     /**
+     * Tmdb
+     *
+     * Whether a TMDB token is set. Without one no collection can be looked up.
+     */
+    tmdb?: boolean;
+    /**
      * Unidentified
      *
      * Movies with no TMDB id to look up.

@@ -18,6 +18,16 @@ import {
     ToolsSection,
 } from '../settings/sections';
 
+/** Discord, then alerts on this device: both answer "tell me when a disc…". */
+function NotificationsAndAlerts() {
+    return (
+        <>
+            <NotificationsSection />
+            <Alerts />
+        </>
+    );
+}
+
 const SECTIONS: { id: string; label: string; Body: ComponentType }[] = [
     { id: 'ripping', label: 'Ripping', Body: RippingSection },
     { id: 'review', label: 'Review', Body: ReviewSection },
@@ -27,7 +37,7 @@ const SECTIONS: { id: string; label: string; Body: ComponentType }[] = [
     { id: 'ai', label: 'AI', Body: AiSection },
     { id: 'metadata', label: 'Metadata', Body: MetadataSection },
     { id: 'tools', label: 'Tools', Body: ToolsSection },
-    { id: 'notifications', label: 'Notifications', Body: NotificationsSection },
+    { id: 'notifications', label: 'Notifications', Body: NotificationsAndAlerts },
     { id: 'sign-in', label: 'Sign-in', Body: SignInSection },
     { id: 'jellyfin', label: 'Jellyfin', Body: JellyfinSection },
     { id: 'appearance', label: 'Appearance', Body: AppearanceSection },
@@ -76,7 +86,6 @@ export function Settings() {
                 ))}
             </Tabs.Root>
             <InstallApp />
-            <Alerts />
             <section aria-label="Only in the old interface" className="rounded-lg border border-line px-3 py-2 text-sm">
                 <h2 className="font-medium">Only in the old interface</h2>
                 <ul className="mt-2 list-disc space-y-1 pl-5 text-muted">

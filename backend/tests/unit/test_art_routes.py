@@ -309,6 +309,7 @@ class TestCollections:
         assert resp.status_code == 200
         body = resp.json()
         assert body["unidentified"] == 1  # the folder named without an id
+        assert body["tmdb"] is True
         (col,) = body["collections"]
         assert col["name"] == "The Matrix Collection" and col["in_library"] == 2
         assert [(p["tmdb_id"], p["folder"], p["state"]) for p in col["parts"]] == [
