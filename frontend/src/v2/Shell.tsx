@@ -34,6 +34,13 @@ function Frame() {
             keywords: 'ripped added library filed past',
             perform: () => void navigate({ to: '/history' }),
         },
+        {
+            id: 'go.library',
+            name: 'Go to library',
+            section: 'Go to',
+            keywords: 'gaps missing episodes shows seasons tv',
+            perform: () => void navigate({ to: '/library' }),
+        },
         { id: 'go.settings', name: 'Go to settings', section: 'Go to', perform: () => void navigate({ to: '/settings' }) },
         {
             id: 'go.old-interface',
@@ -77,6 +84,9 @@ function Frame() {
                         </Link>
                         <Link to="/history" className="rounded-md px-2 py-1 whitespace-nowrap sm:px-2.5 text-muted hover:bg-raised hover:text-ink [&.active]:bg-raised [&.active]:font-medium [&.active]:text-ink [&.active]:shadow-[inset_0_-2px_0_var(--color-accent)]">
                             History
+                        </Link>
+                        <Link to="/library" className="rounded-md px-2 py-1 whitespace-nowrap sm:px-2.5 text-muted hover:bg-raised hover:text-ink [&.active]:bg-raised [&.active]:font-medium [&.active]:text-ink [&.active]:shadow-[inset_0_-2px_0_var(--color-accent)]">
+                            Library
                         </Link>
                         <Link to="/settings" className="rounded-md px-2 py-1 whitespace-nowrap sm:px-2.5 text-muted hover:bg-raised hover:text-ink [&.active]:bg-raised [&.active]:font-medium [&.active]:text-ink [&.active]:shadow-[inset_0_-2px_0_var(--color-accent)]">
                             Settings
