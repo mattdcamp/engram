@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import type { Destination, ReviewTrack } from '../api/queries';
+import type { Comparison, Destination, ReviewTrack } from '../api/queries';
 import { CommandButton } from '../commands/CommandButton';
 import type { Command } from '../commands/types';
 import { clock } from '../format';
 import { TrackPreview } from '../ui/TrackPreview';
 import type { Code } from './decisions';
 import { EpisodePicker } from './EpisodePicker';
+import { LibraryCompare } from './LibraryCompare';
 import { SourceBadges } from './SourceBadges';
 import type { EpisodeOption } from './episodeOptions';
 
@@ -65,6 +66,7 @@ export function TrackRow({
     actions = [],
     previewJobId,
     destination,
+    comparison,
 }: {
     track: ReviewTrack;
     /** "S01E03 · The Train Job" for a track already matched, when it isn't being decided here. */
@@ -78,6 +80,8 @@ export function TrackRow({
     previewJobId?: number;
     /** Where the choice as it stands would file this track. */
     destination?: Destination;
+    /** The library copy this track would replace, beside it: given only for a track already there. */
+    comparison?: Comparison | null;
 }) {
     const [previewing, setPreviewing] = useState(false);
     return (
@@ -166,6 +170,7 @@ export function TrackRow({
                         <span className="sr-only"> track #{track.title_index}</span>
                     </button>
                 )}
+                {comparison && <LibraryCompare comparison={comparison} label={`Track #${track.title_index}`} />}
             </div>
             {previewing && previewJobId != null && (
                 <div className="w-full pt-1">

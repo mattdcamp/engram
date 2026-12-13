@@ -31,6 +31,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { ProgressBar } from '../ui/ProgressBar';
 import { parseDialogueCheck } from './dialogue';
 import { DialogueCheck } from './DialogueCheck';
+import { DiscFacts } from './DiscFacts';
 import {
     alreadyThere,
     bestGuess,
@@ -211,12 +212,31 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
         ...destinationsQuery(jobId, deciding),
         enabled: deciding.length > 0,
         placeholderData: keepPreviousData,
+        // The server reads a few library copies per request: ask again until every comparison is in.
+        refetchInterval: (query) =>
+            query.state.data?.some((d) => d.comparison && !d.comparison.complete) ? 3000 : false,
     });
     const destinationOf = new Map((destinations ?? []).map((d) => [d.title_id, d]));
     // Still asking where the current choices would go: nothing is sent until the answer is in,
     // so an episode already in the library is settled on the page, not bounced back by the server.
     const checking = isTv && deciding.length > 0 && (destinationsPending || destinationsStale);
     const inLibrary: InLibrary = new Map(destinationsStale ? [] : (destinations ?? []).map((d) => [d.title_id, !!d.exists]));
+    /**
+     * The library copy beside the rip, for a track that would land on it: a TV
+     * track whose episode is already there, or the movie's feature. Informs the
+     * Skip / Keep both / Replace choice; never makes it.
+     */
+    const comparisonOf = (track: ReviewTrack) => {
+        if (destinationsStale) return undefined;
+        const comparison = destinationOf.get(track.title_id)?.comparison ?? undefined;
+        if (!comparison) return undefined;
+        if (isTv) {
+            return decidableIds.has(track.title_id) && alreadyThere(track, codeFor(track, choices), inLibrary)
+                ? comparison
+                : undefined;
+        }
+        return feature?.title_id === track.title_id ? comparison : undefined;
+    };
 
     const tv = isTv ? tvAction(plan, choices, resolutions, inLibrary) : null;
     // How far along the season is, with the choices as they stand.
@@ -453,6 +473,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
 
     return (
         <div className="flex flex-col" data-panel={jobId}>
+            <DiscFacts job={job} />
             {(plan.identity_sources ?? []).length > 0 && (
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line px-3 py-2" data-identity-sources>
                     <span className="text-sm text-muted">What it is, by</span>
@@ -588,6 +609,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                                     control={trackControl}
                                     actions={trackActions(track)}
                                     destination={destinationOf.get(track.title_id)}
+                                    comparison={comparisonOf(track)}
                                     previewJobId={RIPPED.has(track.state) ? jobId : undefined}
                                     selection={
                                         decidableIds.has(track.title_id)
@@ -667,6 +689,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                     warning={warning}
                     keepsExtras={action.keeps_extras}
                     deletesRips={action.deletes_rips}
+                    comparison={comparisonOf(feature)}
                     busy={reviewTitle.isPending}
                     onCancel={() => setConfirming(false)}
                     onConfirm={(edition) =>

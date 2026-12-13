@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import asdict
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
@@ -28,7 +28,13 @@ from app.core.review_plan import (
 from app.core.review_sources import SourceStance
 from app.database import get_session
 from app.models.disc_job import DiscJob, DiscTitle
-from app.services.destination_preview import Decision, preview_destinations
+from app.services import media_probe
+from app.services.destination_preview import (
+    Decision,
+    add_comparisons,
+    preview_destinations,
+    stored_rip_facts,
+)
 
 router = APIRouter(prefix="/api", tags=["v2"])
 
@@ -202,6 +208,50 @@ class DestinationsRequest(BaseModel):
     decisions: list[DestinationDecision] = Field(max_length=500)
 
 
+class MediaFactsResponse(BaseModel):
+    """What is known about one file. Null: not known (the file couldn't be read)."""
+
+    size_bytes: int | None
+    modified_at: str | None = Field(description="The file's modified time, ISO 8601 UTC.")
+    duration_seconds: float | None
+    video_codec: str | None = Field(description='ffprobe\'s codec name: "hevc", "h264", ...')
+    width: int | None
+    height: int | None
+    resolution: str | None = Field(description='"4K", "1080p", "720p", "576p" or "480p".')
+    hdr: str | None = Field(
+        description='"HDR10", "HLG" or "Dolby Vision". Null is SDR when probed, else unknown.'
+    )
+    audio_codec: str | None = Field(description="The default (else first) audio stream's codec.")
+    audio_channels: int | None
+    audio_tracks: int | None
+    subtitle_tracks: int | None
+    probed: bool = Field(
+        description="The file itself was read; false means only size, time and stored facts."
+    )
+
+
+class ComparisonResponse(BaseModel):
+    """The rip beside the library copy it would replace."""
+
+    library: MediaFactsResponse
+    rip: MediaFactsResponse
+    verdict: Literal["better", "worse", "same", "different"] | None = Field(
+        description=(
+            "The rip relative to the library copy. ``different``: the lengths are more "
+            "than a few percent apart, so probably another cut. Null: too little known."
+        )
+    )
+    basis: Literal["duration", "resolution", "hdr", "size", "equal"] | None = Field(
+        description="What decided the verdict."
+    )
+    differences: list[
+        Literal["duration", "resolution", "hdr", "video_codec", "size", "audio", "subtitles"]
+    ] = Field(description="The facts that differ.")
+    complete: bool = Field(
+        description="False while a file is still to be read (capped per request): ask again."
+    )
+
+
 class DestinationResponse(BaseModel):
     title_id: int
     path: str | None = Field(description="The full library path; null when the track is not filed.")
@@ -211,6 +261,10 @@ class DestinationResponse(BaseModel):
     )
     exists: bool = Field(description="Another file already holds this place in the library.")
     problem: str | None = Field(description="Why no path could be worked out, in words.")
+    comparison: ComparisonResponse | None = Field(
+        default=None,
+        description="When ``exists``: the library copy beside this rip, with a verdict.",
+    )
 
 
 class DestinationsResponse(BaseModel):
@@ -226,19 +280,41 @@ async def preview_review_destinations(
     """Where the given review decisions would file each track. Moves nothing.
 
     The paths come from the organizer's own naming, so they are the ones filing
-    would use; ``exists`` says a file is already in that place.
+    would use; ``exists`` says a file is already in that place, and
+    ``comparison`` then sets that copy beside the rip (size, length, codec,
+    resolution, HDR, audio, subtitles, modified time) with a verdict. Files
+    are read with ffprobe, a few per request with a short timeout each and
+    cached by path, size and time; ``comparison.complete`` is false for one
+    left for the next request. A file that can't be read still gives its size
+    and time.
     """
     from app.api.history_edit_routes import _job_info, _roots
+    from app.api.preview_routes import _tools
 
     titles = list(
         (await session.execute(select(DiscTitle).where(DiscTitle.job_id == job.id))).scalars().all()
     )
     info = _job_info(job, titles)
     sources = {t.id or 0: t.output_filename for t in titles}
+    stored = {
+        t.id or 0: stored_rip_facts(t.file_size_bytes, t.duration_seconds, t.video_resolution)
+        for t in titles
+    }
     decisions = [Decision(d.title_id, d.episode_code, d.edition) for d in request.decisions]
     roots = await _roots()
     # Off the event loop: an {episode_title} format asks TMDB (cached) for the roster.
     found = await asyncio.to_thread(preview_destinations, info, sources, decisions, roots)
+    if any(d.exists for d in found):
+        try:
+            ffprobe = (await _tools()).ffprobe
+        except Exception:  # noqa: BLE001 — no ffprobe still compares sizes and times
+            ffprobe = None
+
+        def probe(paths):
+            result = media_probe.default_prober.facts(paths, ffprobe)
+            return result.facts, result.pending
+
+        found = await asyncio.to_thread(add_comparisons, found, sources, stored, probe)
     return DestinationsResponse(destinations=[DestinationResponse(**asdict(d)) for d in found])
 
 

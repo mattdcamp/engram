@@ -71,6 +71,12 @@ is "In library" (a state) or "added" (in a sentence). v2 doesn't say "file", "fi
 
 The review plan carries `identity_sources` for the disc and `sources` for each track (built in `backend/app/core/review_sources.py` from what the pipeline already stored): one entry per source that ran and left evidence (AI, Dialogue, Heuristics, TMDB, DiscDB, You, ...), with its own original confidence where it measured one (never review's 1.0), its stance on the answer as it stands, a summary and a few detail rows. `review/SourceBadges.tsx` draws them as small tap targets (`AI 95%`, `DiscDB`) at the top of the review card and beside each track's length; hover, focus or a tap opens the details, a second tap, Escape or a tap outside closes them, and on a phone they open as a sheet at the bottom. Tones: 75% and up good, 50% and up warn, below that bad (`review/sources.ts`).
 
+## Compare before replace
+
+When a track would land where a file is already in the library (a TV episode already there, or the movie), the destination preview (`POST /api/jobs/{id}/review/destinations`) adds `comparison`: the library copy and the rip side by side (`library` / `rip`: size, modified time, length, video codec, frame size and label, HDR, audio, subtitle count), the facts that differ, and a verdict for the rip: `better` / `worse` / `same`, or `different` when the lengths are more than a few percent apart (another cut, so replacing would be a mistake). Rules: `backend/app/core/media_compare.py`. Files are read with ffprobe in `backend/app/services/media_probe.py`: a short timeout each, a few per request, cached by path + size + mtime; a file that can't be read still gives size and time, and the rip falls back to what the job stored. `comparison.complete` is false while a file waits for the next request, and the review card asks again every 3 s until it isn't.
+
+`review/LibraryCompare.tsx` draws it under Skip / Keep both / Replace (and in the movie's confirm dialog): one line ("In library: This rip is higher resolution · 720p → 1080p") that opens on a tap into a three-column table (fact, In library, This rip) with differing rows marked. It informs the choice only: Skip stays the default and nothing is sent until the button is pressed.
+
 ## Regenerating the API client
 
 The client covers every backend endpoint. After changing any endpoint:
