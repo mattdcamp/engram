@@ -197,6 +197,7 @@ SECRET_FIELDS = frozenset(
         "discdb_api_key",
         "discord_webhook_url",
         "jellyfin_api_key",
+        "fanart_api_key",
     }
 )
 

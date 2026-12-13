@@ -5,6 +5,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { checkFanart } from '../api/art';
 import { errorText } from '../api/queries';
 import {
     asrStatusQuery,
@@ -112,6 +113,11 @@ export function TmdbCheck({ typed }: { typed: string }) {
             describe={validation('Token works')}
         />
     );
+}
+
+/** Typed key, or (blank) the saved one. */
+export function FanartCheck({ typed }: { typed: string }) {
+    return <CheckButton label="Test key" run={() => checkFanart(typed)} describe={validation('Key works')} />;
 }
 
 export function OpenSubtitlesCheck() {

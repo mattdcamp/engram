@@ -435,6 +435,9 @@ class JobManager:
         state_machine.on_terminal_state(self._enqueue_disc_contribution_on_terminal)
         state_machine.on_terminal_state(self._reconcile_backup_on_terminal)
         state_machine.on_terminal_state(self._notify_discord_on_terminal)
+        # Opt-in collection/art for the title just added; a background task
+        # that never fails or delays the add (art_service.schedule_on_added).
+        state_machine.on_terminal_state(self._art_on_terminal)
 
         # Reset the watchdog activity clock whenever a job changes phase.
         state_machine.on_transition(self._note_activity_on_transition)
@@ -2036,6 +2039,14 @@ class JobManager:
                 await session.commit()
         except Exception as e:
             logger.warning(f"Job {job_id}: backup reconciliation failed: {e}", exc_info=True)
+
+    async def _art_on_terminal(self, job_id: int, state: JobState) -> None:
+        """on_terminal_state hook: start the opt-in add-time art/collection task."""
+        if state != JobState.COMPLETED:
+            return
+        from app.services.art_service import schedule_on_added
+
+        schedule_on_added(job_id)
 
     async def _notify_discord_on_terminal(self, job_id: int, state: JobState) -> None:
         """on_terminal_state hook: schedule a Discord notification and return immediately.
