@@ -776,6 +776,82 @@ class IdentificationCoordinator:
             )
         )
 
+    async def _skip_already_in_library_before_rip(
+        self, session, job_id: int, *, trust_identity: bool
+    ) -> None:
+        """Mark tracks whose content is already in the library SKIPPED before the rip.
+
+        Opt-in: runs only with the ``rip_only_missing`` setting on. The rule and
+        its evidence live in :mod:`app.services.library_presence`; it skips only
+        when Engram knows (the same track was added before and its file is still
+        there, or TheDiscDB names an episode the library holds at this quality
+        or better). The rows land in the same state as the other pre-rip skips,
+        so the card says why and the un-skip works while the disc is in.
+
+        Runs again when the identity is corrected before the rip: the skips this
+        rule made under the old identity are put back first, so a wrong show's
+        library never decides what this disc rips. ``trust_identity`` False keeps
+        TheDiscDB's evidence out (it names a place in the identified show's
+        folder); the same-disc evidence does not depend on the identity.
+        """
+        from app.services.config_service import get_config
+        from app.services.library_presence import find_already_in_library, is_in_library_skip
+
+        cfg = await get_config()
+        # getattr: a config stub written before the setting existed has no such
+        # field, and means "off" like the default.
+        if not getattr(cfg, "rip_only_missing", False):
+            return
+
+        job = await session.get(DiscJob, job_id)
+        if job is None:
+            return
+        db_titles = (
+            (await session.execute(select(DiscTitle).where(DiscTitle.job_id == job_id)))
+            .scalars()
+            .all()
+        )
+        restored = [t for t in db_titles if is_in_library_skip(t) and not t.output_filename]
+        for t in restored:
+            t.state = TitleState.PENDING
+            t.is_selected = True
+            t.match_details = None
+            session.add(t)
+        if restored:
+            await session.commit()
+
+        found = await find_already_in_library(
+            session,
+            job,
+            list(db_titles),
+            mappings=self._get_discdb_mappings(job_id),
+            cfg=cfg,
+            use_discdb=trust_identity,
+        )
+        again = {t.title_index for t in restored}
+        for t in restored:
+            if t.title_index not in found:
+                await ws_manager.broadcast_title_update(job_id, t.id, TitleState.PENDING.value)
+        if not found:
+            return
+        skipped = await self._mark_skipped_before_rip(
+            session,
+            job_id,
+            db_titles,
+            {index: hit.reason for index, hit in found.items()},
+            extra={index: hit.details() for index, hit in found.items()},
+        )
+        logger.info(
+            f"Job {job_id}: rip_only_missing skipped {len(skipped)} track(s) already in the "
+            f"library: "
+            + "; ".join(
+                f"title {dt.title_index}: {found[dt.title_index].reason} "
+                f"({found[dt.title_index].evidence}, {found[dt.title_index].library_path})"
+                + (" [again]" if dt.title_index in again else "")
+                for dt in skipped
+            )
+        )
+
     async def _mark_skipped_before_rip(
         self,
         session,
@@ -1209,9 +1285,16 @@ class IdentificationCoordinator:
                 # A and B returned above: with no usable identity they rip
                 # permissively by design. Duplicates first, so the short-title
                 # filter sees them as already decided. Then a localized version
-                # of the film, so only the original is ripped.
+                # of the film, so only the original is ripped. Then what the
+                # library already holds (rip_only_missing), once the copies are
+                # settled, so a skipped copy is not weighed again.
                 await self._skip_duplicate_titles_before_rip(session, job_id, titles)
                 await self._skip_alternate_versions_before_rip(session, job_id, titles)
+                await self._skip_already_in_library_before_rip(
+                    session,
+                    job_id,
+                    trust_identity=not _collision and not analysis.identity_unconfirmed,
+                )
                 await self._skip_short_titles_before_rip(
                     job,
                     session,
@@ -2008,6 +2091,7 @@ class IdentificationCoordinator:
                 raise ValueError(f"Cannot set name on job in state: {job.state}")
 
             mid_rip = job.state == JobState.RIPPING
+            _prev_tmdb_id = job.tmdb_id
             restored: list[DiscTitle] = []
             if not mid_rip and ContentType(content_type_str) != ContentType.TV:
                 # Before the ripped check: an unripped Play All tag reads as ripped.
@@ -2091,6 +2175,16 @@ class IdentificationCoordinator:
             job.updated_at = datetime.now(UTC)
             await session.commit()
             await _broadcast_restored_titles(job_id, restored)
+            if resume_action in ("start_rip", "start_backup"):
+                # Pre-rip: what the library holds is weighed again for the
+                # corrected identity. TheDiscDB's episodes are trusted only
+                # when the show did not change: its mappings came with the
+                # identity the disc was first given.
+                await self._skip_already_in_library_before_rip(
+                    session,
+                    job_id,
+                    trust_identity=job.tmdb_id is not None and job.tmdb_id == _prev_tmdb_id,
+                )
 
             await ws_manager.broadcast_job_update(
                 job_id,
@@ -2363,6 +2457,16 @@ class IdentificationCoordinator:
             job.updated_at = datetime.now(UTC)
             await session.commit()
             await _broadcast_restored_titles(job_id, restored)
+            if resume_action in ("start_rip", "start_backup"):
+                # Pre-rip: what the library holds is weighed again for the
+                # corrected identity. TheDiscDB's episodes are trusted only
+                # when the show did not change: its mappings came with the
+                # identity the disc was first given.
+                await self._skip_already_in_library_before_rip(
+                    session,
+                    job_id,
+                    trust_identity=job.tmdb_id is not None and job.tmdb_id == _prev_tmdb_id,
+                )
 
             # Restart subtitle download with the corrected title. The original
             # subtitle attempt likely failed against the unresolvable label,

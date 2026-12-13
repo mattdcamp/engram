@@ -172,6 +172,33 @@ class TestRosterEpisodesFiledByOtherDiscs:
 
         assert all(ep["filed_by"] == [] for ep in episodes.values())
 
+    async def test_an_episode_skipped_as_already_in_the_library_is_not_missing(self, client):
+        """rip_only_missing skipped this disc's E02 before the rip: the slot is
+        on the disc and in the library, not a gap."""
+        import json
+
+        await _seed_config()
+        job = await _seed_tv_job()
+        await _seed_title(job.id, 0, "S03E01")
+        skipped = await _seed_title(job.id, 1, None, TitleState.SKIPPED)
+        async with _unit_session_factory() as session:
+            title = await session.get(DiscTitle, skipped.id)
+            title.match_details = json.dumps(
+                {
+                    "reason": "Already in the library: S03E02",
+                    "auto_skipped": True,
+                    "already_in_library": {"evidence": "discdb", "episode": "S03E02"},
+                }
+            )
+            await session.commit()
+        await _seed_title(job.id, 2, "S03E04")
+
+        episodes = await self._roster(client, job.id)
+
+        assert episodes["S03E02"]["status"] == "in_library"
+        assert episodes["S03E02"]["assigned_title_ids"] == []
+        assert episodes["S03E03"]["status"] == "missing"
+
     async def test_lists_each_disc_once_oldest_first(self, client):
         await _seed_config()
         first = await _seed_tv_job(volume_label="FAM_S3_D1", state=JobState.COMPLETED)
