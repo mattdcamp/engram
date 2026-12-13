@@ -27,6 +27,8 @@ from app.api.set_routes import router as set_router
 from app.api.stats_routes import router as stats_router
 from app.api.storage_routes import router as storage_router
 from app.api.validation import router as validation_router
+from app.auth.middleware import SignInMiddleware, allow_root_files
+from app.auth.routes import router as auth_router
 from app.config import settings
 from app.core.logging import setup_logging
 from app.database import init_db
@@ -60,6 +62,16 @@ async def lifespan(app: FastAPI):
 
     await init_db()
     logger.info("Database initialized")
+
+    # Built-in sign-in: load whether it is on (off unless turned on or set by
+    # ENGRAM_AUTH_ENABLED). Until this runs, the middleware lets everything by.
+    from app.auth import config as auth_config
+
+    _auth = await auth_config.reload()
+    if _auth.enabled:
+        logger.info(
+            "Sign-in is on" + (" (set by ENGRAM_AUTH_ENABLED)" if "enabled" in _auth.locked else "")
+        )
 
     # Auto-detect tools and populate config
     from app.api.validation import detect_ffmpeg, detect_makemkv
@@ -202,6 +214,11 @@ _allowed_origins = (
     else _default_origins
 )
 
+# Added first so it runs innermost: the cross-site guard refuses first, and
+# CORS answers a preflight before sign-in is asked for. A pass-through while
+# sign-in is off (the default). See app/auth/middleware.py for the rules.
+app.add_middleware(SignInMiddleware)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_allowed_origins,
@@ -229,6 +246,7 @@ app.include_router(push_router)
 app.include_router(set_router)
 app.include_router(test_router)
 app.include_router(validation_router, prefix="/api", tags=["validation"])
+app.include_router(auth_router)
 
 
 @app.websocket("/ws")
@@ -249,8 +267,15 @@ async def websocket_endpoint(websocket: WebSocket):
 
 @app.get("/health")
 async def health_check():
-    """Health check endpoint."""
-    return {"status": "healthy"}
+    """Health check endpoint.
+
+    ``sign_in`` says whether Engram's own sign-in is on, so the page's
+    reachability check asks ``/api/auth/me`` only then. A signed-out caller
+    learns nothing more from it than from the 401 every other route gives.
+    """
+    from app.auth import config as auth_config
+
+    return {"status": "healthy", "sign_in": auth_config.is_enabled()}
 
 
 def _under(full_path: str, prefix: str) -> bool:
@@ -350,6 +375,8 @@ def mount_frontend(app: FastAPI, static_dir: Path) -> None:
     mount_brand_assets(app, static_dir)
 
     root_files = root_static_files(static_dir)
+    # The same files are what a signed-out screen may load without a session.
+    allow_root_files(root_files)
 
     @app.get("/{full_path:path}")
     async def serve_spa(full_path: str, request: Request):

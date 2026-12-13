@@ -12,10 +12,11 @@ const WORDS = {
 };
 
 /**
- * Says so when the gateway sign-in has run out or the server can't be reached,
- * since the page otherwise looks alive from its cached copy. A lost sign-in
- * reloads the page by itself, once, which sends the browser through the
- * gateway's sign-in and back to the same address; if that was tried a moment
+ * Says so when the sign-in (a gateway's, or Engram's own) has run out or the
+ * server can't be reached, since the page otherwise looks alive from its cached
+ * copy. A lost sign-in reloads the page by itself, once, which sends the
+ * browser through the sign-in and back to the same address (the gateway does
+ * that, or Engram's server for a page load without a session); if that was tried a moment
  * ago and it is still signed out, the notice stays with a Reload button
  * instead. An unreachable server never reloads: the page would only go blank.
  */

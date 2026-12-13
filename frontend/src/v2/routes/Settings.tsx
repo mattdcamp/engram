@@ -3,6 +3,7 @@ import type { ComponentType } from 'react';
 import { usePreference } from '../api/preferences';
 import { Alerts } from '../settings/Alerts';
 import { AppearanceSection } from '../settings/Appearance';
+import { SignInSection } from '../settings/SignIn';
 import { InstallApp } from '../settings/InstallApp';
 import {
     AiSection,
@@ -27,6 +28,7 @@ const SECTIONS: { id: string; label: string; Body: ComponentType }[] = [
     { id: 'metadata', label: 'Metadata', Body: MetadataSection },
     { id: 'tools', label: 'Tools', Body: ToolsSection },
     { id: 'notifications', label: 'Notifications', Body: NotificationsSection },
+    { id: 'sign-in', label: 'Sign-in', Body: SignInSection },
     { id: 'jellyfin', label: 'Jellyfin', Body: JellyfinSection },
     { id: 'appearance', label: 'Appearance', Body: AppearanceSection },
 ];

@@ -54,6 +54,15 @@ export function restoreLocalCopy(queryClient: QueryClient, storage: Storage, ver
     }
 }
 
+/** Drop the saved copy (on the signed-out page, so nothing stays behind in the browser). */
+export function forgetLocalCopy(storage: Storage): void {
+    try {
+        storage.removeItem(STORAGE_KEY);
+    } catch {
+        /* storage unavailable */
+    }
+}
+
 /** Keep the saved copy current as the cache changes. Returns a function that stops. */
 export function keepLocalCopy(queryClient: QueryClient, storage: Storage, version: string): () => void {
     let timer: ReturnType<typeof setTimeout> | null = null;

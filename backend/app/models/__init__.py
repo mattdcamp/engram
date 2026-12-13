@@ -4,6 +4,7 @@ from sqlmodel import SQLModel
 
 from app.db_portable import make_portable
 from app.models.app_config import AppConfig
+from app.models.auth_session import AuthSession
 from app.models.box_set import BoxSet
 from app.models.disc_job import (
     TERMINAL_JOB_STATES,
@@ -33,6 +34,7 @@ __all__ = [
     "TitleState",
     "ContentType",
     "AppConfig",
+    "AuthSession",
     "BoxSet",
     "DiscContribution",
     "FingerprintContribution",
