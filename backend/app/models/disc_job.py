@@ -265,6 +265,14 @@ class DiscJob(SQLModel, table=True):
     # A few words the user wrote about this disc ("scratched, skips at 40 min",
     # "borrowed from Sam"). Shown wherever the disc is; never read by Engram.
     note: str | None = None
+    # Box-set mode: the set this disc was ripped under (app.services.box_sets),
+    # None when no set was active or the disc wasn't taken as part of it.
+    box_set_id: int | None = Field(default=None, index=True)
+    # What the active set did with this disc, JSON: {"set_id", "set_name",
+    # "outcome": "applied"|"linked"|"not_part", "season", "season_source":
+    # "label"|"discdb"|"next"|null, "disc_number", "reason"}. "not_part" is the
+    # "Not part of <set>?" note (box_set_id stays None). None = no set was active.
+    box_set_json: str | None = None
     # Which episode numbering this job's matched_episode codes, references and
     # filenames use (TheTVDB spec 2026-10-08). "tmdb" is the canonical default;
     # "tvdb" means TheTVDB official order. server_default so rows that predate

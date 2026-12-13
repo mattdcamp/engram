@@ -547,6 +547,8 @@ def identity_classification_sources(job: Any, *, ai_applied: bool = False) -> li
     elif source == "staging_import":
         rows = [SourceDetail("Note", "Named from the imported folder")]
         out.append(Source("import", "Import", None, stance, words, rows))
+    elif source == "box_set":
+        out.append(Source("set", "Set", None, stance, words, _box_set_rows(job)))
 
     if corrected and not ai_applied:
         current = _identity_words(
@@ -558,6 +560,33 @@ def identity_classification_sources(job: Any, *, ai_applied: bool = False) -> li
         rows = [SourceDetail("Engram had", words)] if auto is not None else []
         out.insert(0, Source("you", "You", None, "picked", f"You named it {current}", rows))
     return out
+
+
+_SET_SEASON_FROM = {
+    "label": "Disc label",
+    "discdb": "TheDiscDB",
+    "next": "Next missing in the set",
+}
+
+
+def _box_set_rows(job: Any) -> list[SourceDetail]:
+    """What the active box set supplied (``box_set_json``)."""
+    note = load_dict(getattr(job, "box_set_json", None)) or {}
+    rows: list[SourceDetail] = []
+    if note.get("set_name"):
+        rows.append(SourceDetail("Set", _short(note["set_name"], 60)))
+    if isinstance(note.get("season"), int):
+        rows.append(SourceDetail("Season", str(note["season"])))
+    if note.get("season_source") in _SET_SEASON_FROM:
+        rows.append(SourceDetail("Season from", _SET_SEASON_FROM[note["season_source"]]))
+    if isinstance(note.get("disc_number"), int):
+        rows.append(SourceDetail("Disc", str(note["disc_number"])))
+    if note.get("picked_by") == "runtime":
+        rows.append(SourceDetail("Picked by", "Runtime fits the one film still missing"))
+        rows.append(SourceDetail("Note", "Named from its length. Check it before adding."))
+    elif note.get("picked_by") == "candidate":
+        rows.append(SourceDetail("Picked by", "A match that is in the set"))
+    return rows
 
 
 def _tmdb_rows(pick: dict) -> list[SourceDetail]:

@@ -219,7 +219,7 @@ def _apply_manual_identity(analysis, manual: ManualIdentity) -> None:
     analysis.tmdb_id = manual.tmdb_id
     analysis.tmdb_name = manual.title if manual.tmdb_id else None
     analysis.confidence = 1.0
-    analysis.classification_source = "manual"
+    analysis.classification_source = manual.source
     analysis.needs_review = False
     analysis.review_reason = None
     analysis.is_ambiguous_movie = False
@@ -227,6 +227,12 @@ def _apply_manual_identity(analysis, manual: ManualIdentity) -> None:
     analysis.tmdb_degraded_reason = None
     analysis._tmdb_signal = None
     analysis._discdb_signal = None
+    if manual.review_reason:
+        # Applied, but not trusted: the identify flow's unconfirmed-identity
+        # path (Gate C) rips under a reidentify prompt that ends in review.
+        analysis.needs_review = True
+        analysis.identity_unconfirmed = True
+        analysis.review_reason = manual.review_reason
 
 
 def _check_season_answer(season: int | None, all_seasons: bool) -> None:
@@ -1017,6 +1023,14 @@ class IdentificationCoordinator:
                     job, job_id, titles, session, disc_name=disc_name
                 )
 
+                # Box-set mode: with a set active and nothing armed, the set may
+                # supply the identity, applied exactly like an armed answer
+                # (source "box_set"). None, and the job untouched, with no set.
+                if manual_identity is None:
+                    from app.services.box_sets import identity_for_disc
+
+                    manual_identity = await identity_for_disc(session, job, analysis, disc_name)
+
                 # User-asserted identity wins over anything classification found.
                 # Applied before any field is copied onto the job so every
                 # downstream branch sees the manual values.
@@ -1300,7 +1314,11 @@ class IdentificationCoordinator:
                     session,
                     job_id,
                     trust_identity=not _collision and not analysis.identity_unconfirmed,
-                    content_type_settled=(not analysis.needs_review or analysis.is_ambiguous_movie),
+                    # A supplied identity settles the content type even when it
+                    # asks to be checked (a box-set film named from its length).
+                    content_type_settled=(
+                        not analysis.needs_review or analysis.is_ambiguous_movie or _is_manual
+                    ),
                 )
 
                 # Start subtitle download for ALL TV content — except when identity is
