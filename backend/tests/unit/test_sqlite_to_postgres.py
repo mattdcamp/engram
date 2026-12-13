@@ -17,13 +17,16 @@ from sqlmodel import Session, SQLModel
 import app.models  # noqa: F401
 from app.models import (
     AppConfig,
+    DiscContribution,
     DiscJob,
     DiscTitle,
     FingerprintContribution,
     HistoryEdit,
     RipSample,
+    ShowOrderingPreference,
     UiPreference,
 )
+from app.models.fingerprint import FingerprintRetraction
 from app.scripts import sqlite_to_postgres as mover
 
 BIG = 40 * 1024**3  # a 40 GB title: past 32-bit INTEGER
@@ -167,6 +170,22 @@ def _make_source(path, *, orphan=False):
             HistoryEdit(job_id=1, kind="identity", summary="s", before_json="{}", after_json="{}")
         )
         session.add(UiPreference(key="theme", value='"dark"'))
+        session.add(
+            DiscContribution(
+                disc_content_hash=b"\xde\xad",
+                tmdb_id=1400,
+                content_type="tv",
+                season=1,
+                titles_json="[]",
+                pseudonym="p",
+            )
+        )
+        session.add(
+            FingerprintRetraction(pseudonym="p", tmdb_id=1400, fingerprint_sha256=b"\x01" * 32)
+        )
+        session.add(
+            ShowOrderingPreference(tmdb_id=1400, ordering="dvd", tvdb_suggestion_dismissed=True)
+        )
         session.commit()
     if orphan:
         with engine.begin() as conn:
@@ -221,6 +240,7 @@ def test_round_trip_copies_and_verifies_every_table(source, target):
     assert counts["rip_samples"] == 7
     assert counts["app_config"] == 1
     assert {t.name for t in report.tables} == set(SQLModel.metadata.tables)
+    assert all(t.sent.rows > 0 for t in report.tables), counts  # every table has data
     assert all(t.source_rows == t.sent.rows == t.readback.rows for t in report.tables)
     assert report.orphans.count == 0
     assert report.sequences == []  # SQLite target: nothing to reset

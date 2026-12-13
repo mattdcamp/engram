@@ -204,26 +204,77 @@ async def test_orm_round_trip_through_asyncpg(app_on_pg):
 
 
 def test_data_move_round_trip(tmp_path, pg):
+    import hashlib
+
+    from tests.unit.test_sqlite_to_postgres import BIG as SOURCE_BIG
     from tests.unit.test_sqlite_to_postgres import _make_source
 
     source_path = tmp_path / "engram.db"
     _make_source(source_path, orphan=True)
+    before = hashlib.sha256(source_path.read_bytes()).hexdigest()
     source = mover.open_sqlite_readonly(source_path)
     try:
         with pytest.raises(mover.MoveError, match="Nothing was written"):
             mover.move(source, pg)
+        assert sa.inspect(pg).get_table_names() == []
         report = mover.move(source, pg, orphans=mover.ORPHANS_FIX, batch_size=5)
         assert report.ok, [t.name for t in report.tables if not t.ok]
+        assert all(t.sent.rows > 0 for t in report.tables)
+        assert all(t.readback.rows == t.sent.rows for t in report.tables)
         assert "disc_jobs.id" in report.sequences
         with pytest.raises(mover.MoveError, match="already has rows"):
             mover.move(source, pg, orphans=mover.ORPHANS_FIX)
         assert mover.move(source, pg, orphans=mover.ORPHANS_FIX, wipe_target=True).ok
     finally:
         source.dispose()
+    assert hashlib.sha256(source_path.read_bytes()).hexdigest() == before
 
-    # Sequences were moved past the copied ids: a new row gets the next one.
+    # Values that SQLite stores loosely arrive typed.
+    with Session(pg) as session:
+        title = session.exec(select(DiscTitle).order_by(DiscTitle.id)).first()
+        assert title.file_size_bytes == SOURCE_BIG
+        assert isinstance(title.discdb_flagged, bool)
+        job = session.get(DiscJob, 1)
+        assert job.created_at == datetime(2026, 12, 1, 20, 15, 30, 123456, tzinfo=UTC)
+
+    # Every serial sequence was moved past the copied ids: a new row in each
+    # table with a serial key gets max(id) + 1 instead of a duplicate-key error.
+    with pg.begin() as conn:
+        for table in SQLModel.metadata.sorted_tables:
+            pk = list(table.primary_key.columns)
+            if f"{table.name}.{pk[0].name}" not in report.sequences:
+                continue
+            top = conn.execute(sa.select(sa.func.max(pk[0]))).scalar()
+            new_id = conn.execute(
+                sa.text(f"SELECT nextval(pg_get_serial_sequence('{table.name}', '{pk[0].name}'))")
+            ).scalar()
+            assert new_id == top + 1, table.name
     with Session(pg) as session:
         session.add(DiscJob(drive_id="F:"))
         session.commit()
-        ids = sorted(session.exec(select(DiscJob.id)).all())
-    assert ids[-1] == max(ids[:-1]) + 1
+
+
+def test_data_move_refuses_a_live_wal(tmp_path, pg):
+    from tests.unit.test_sqlite_to_postgres import _make_source
+
+    source_path = tmp_path / "engram.db"
+    _make_source(source_path)
+    (tmp_path / "engram.db-wal").write_bytes(b"not empty")
+    with pytest.raises(mover.MoveError, match="still running"):
+        mover.open_sqlite_readonly(source_path)
+    code = mover.main(["--sqlite", str(source_path), "--postgres", PG_URL])
+    assert code == 1
+    assert sa.inspect(pg).get_table_names() == []
+
+
+def test_data_move_cli(tmp_path, pg, capsys):
+    from tests.unit.test_sqlite_to_postgres import _make_source
+
+    source_path = tmp_path / "engram.db"
+    _make_source(source_path)
+    assert mover.main(["--sqlite", str(source_path), "--postgres", PG_URL]) == 0
+    out = capsys.readouterr().out
+    assert "RESULT: every table matches" in out
+    assert (PG_URL.split("@")[0].split(":")[-1] + "@") not in out  # password hidden
+    assert mover.main(["--sqlite", str(source_path), "--postgres", PG_URL]) == 1
+    assert "already has rows" in capsys.readouterr().err
