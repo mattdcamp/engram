@@ -140,7 +140,19 @@ describe('Alerts', () => {
         stubServer();
         stubBrowser({ permission: 'denied' });
         renderAlerts();
-        expect(await screen.findByText(/blocked for this site/)).toBeInTheDocument();
+        expect(await screen.findByText('Notifications are blocked for Engram on this device.')).toBeInTheDocument();
+        expect(screen.getByText(/set Notifications to Allow/)).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Turn on alerts on this device' })).not.toBeInTheDocument();
+    });
+
+    it('notices an undone block on Check again, without a reload', async () => {
+        stubServer();
+        stubBrowser({ permission: 'denied' });
+        renderAlerts();
+        await screen.findByText('Notifications are blocked for Engram on this device.');
+        vi.stubGlobal('Notification', { permission: 'default', requestPermission: vi.fn(async () => 'granted') });
+        fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+        expect(await screen.findByRole('button', { name: 'Turn on alerts on this device' })).toBeInTheDocument();
     });
 
     it('turns alerts on for this device: permission, server key, service worker, subscription', async () => {

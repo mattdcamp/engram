@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { endpointTag, keyBytes, pushSupport, subscribeThisDevice, unsubscribeThisDevice } from './push';
+import { blockedHelp, endpointTag, keyBytes, pushSupport, subscribeThisDevice, unsubscribeThisDevice } from './push';
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 Version/18.1 Mobile/15E148 Safari/604.1';
 const CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36';
@@ -18,6 +18,28 @@ function fakeWindow({
         ...(push ? { PushManager: class {}, Notification: { permission } } : {}),
     } as unknown as Window;
 }
+
+const MAC_SAFARI = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.1 Safari/605.1.15';
+const FIREFOX = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0';
+
+describe('blockedHelp', () => {
+    it('sends an iPhone to the Settings app', () => {
+        expect(blockedHelp(fakeWindow({ ua: IPHONE, standalone: true }))).toBe(
+            'Open the Settings app, then Notifications, then Engram, and turn on Allow Notifications.',
+        );
+    });
+    it('points Chrome at the icon beside the address, and the installed app at App info', () => {
+        expect(blockedHelp(fakeWindow())).toMatch(/icon left of the address/);
+        expect(blockedHelp(fakeWindow({ standalone: true }))).toMatch(/App info/);
+    });
+    it('names Safari’s and the Mac’s own settings', () => {
+        expect(blockedHelp(fakeWindow({ ua: MAC_SAFARI }))).toMatch(/Safari menu/);
+        expect(blockedHelp(fakeWindow({ ua: MAC_SAFARI, standalone: true }))).toMatch(/System Settings/);
+    });
+    it('knows Firefox', () => {
+        expect(blockedHelp(fakeWindow({ ua: FIREFOX }))).toMatch(/Send Notifications/);
+    });
+});
 
 describe('pushSupport', () => {
     it('is ready in a browser with the Push API', () => {
