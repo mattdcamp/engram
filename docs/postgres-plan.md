@@ -204,16 +204,28 @@ through a port-forward, and everything below ran against it.
   `ENGRAM_TEST_SNAPSHOT` writes them), including after a title row was updated,
   which moves it in Postgres's heap.
 - Existing unit tests on Postgres (`ENGRAM_TEST_UNIT_POSTGRES_URL` switches the
-  unit tests' database from in-memory SQLite to Postgres): 23 DB-heavy files
+  unit tests' database from in-memory SQLite to Postgres): 25 DB-heavy files
   that start no subprocess (routes for dashboard, history, config, config
   transfer, episode ordering, library gaps, Jellyfin, review sources; prior
   rips, alternate versions, namespaces, match language, runtime warning,
   destination preview, always-review, simulation skip, skip-rip, re-identify,
-  retractions, headless seed). Results are in the branch's last report; no
-  Postgres-specific failure was found.
+  retractions, headless seed, rip only missing, art routes). 1 failure, in a
+  test's own cleanup (below); everything else passed.
 - SQLite: the existing migration, backup, pool, config and reconciler tests and
   the new portable/dialect/data-move tests, with and without the drivers
   installed.
+
+Found on Postgres: foreign keys are enforced there and never on SQLite (the app
+sets no `foreign_keys` pragma). The only failure in the unit runs was a test's
+own cleanup deleting `disc_jobs` with `rip_samples` still pointing at it (fixed
+in the test). In the app, two places can now fail where SQLite leaves orphans:
+`identification_coordinator.py` deletes a job's `disc_titles` on a (re)scan
+while `fingerprint_contributions.title_id` may still point at them (only on a
+re-scan of a job that already has contributions), and the debug-only
+`/api/simulate/reset-all-jobs` does not clear `history_edits` or
+`fingerprint_contributions` first. Not changed: any fix changes what SQLite
+does too (see open question 8). The data move refuses existing orphans unless
+`--orphans fix`.
 
 Not yet proven: the matching, ripping and organizing pipeline on Postgres
 (those paths start MakeMKV, ffmpeg or ffprobe and were not run), behaviour
@@ -269,3 +281,7 @@ Postgres stays in Postgres.
    right path.
 6. After the switch, is a `pg_dump` CronJob to the same backup target fine, or do
    you want a Velero hook like the other Postgres apps use?
+8. Foreign keys: on a re-scan of a job that already has fingerprint
+   contributions, should those rows be deleted, detached (`title_id` set to
+   NULL) or should the re-scan keep the old titles? Today SQLite leaves them
+   pointing at deleted titles; Postgres would refuse the re-scan.
