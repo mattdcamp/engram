@@ -35,6 +35,7 @@ export type {
     JobResponse as Job,
     ReviewGroupResponse as ReviewGroup,
     ReviewPlanResponse as ReviewPlan,
+    ReviewSourceResponse as ReviewSource,
     DestinationResponse as Destination,
     ReviewTrackResponse as ReviewTrack,
     RosterEpisode,
