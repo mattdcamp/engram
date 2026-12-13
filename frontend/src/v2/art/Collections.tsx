@@ -119,7 +119,11 @@ export function Collections() {
                 <p className="text-sm text-muted">{plural(data.unidentified, 'movie')} without a TMDB id couldn’t be looked up.</p>
             )}
             {data.collections.length === 0 ? (
-                <p className="text-sm text-muted">No movie in the library belongs to a TMDB collection.</p>
+                <p className="text-sm text-muted">
+                    {data.tmdb === false
+                        ? 'No TMDB token in Settings, so collections can’t be looked up.'
+                        : 'No movie in the library belongs to a TMDB collection.'}
+                </p>
             ) : (
                 <ul aria-label="Collections" className="flex flex-col gap-3">
                     {data.collections.map((c) => (

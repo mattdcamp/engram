@@ -166,6 +166,10 @@ class CollectionSummary(BaseModel):
 class CollectionsResponse(BaseModel):
     collections: list[CollectionSummary]
     unidentified: int = Field(description="Movies with no TMDB id to look up.")
+    tmdb: bool = Field(
+        default=True,
+        description="Whether a TMDB token is set. Without one no collection can be looked up.",
+    )
 
 
 class CollectionWriteResponse(BaseModel):
@@ -571,7 +575,7 @@ async def list_collections(
         return out, unidentified
 
     collections, unidentified = await asyncio.to_thread(build)
-    return CollectionsResponse(collections=collections, unidentified=unidentified)
+    return CollectionsResponse(collections=collections, unidentified=unidentified, tmdb=bool(key))
 
 
 async def _collection_members(

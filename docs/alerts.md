@@ -8,8 +8,8 @@ Engram changes while it is off.
 
 ## Turning it on
 
-1. Open Engram's new interface, **Settings**, and find **Alerts** (below the
-   sections, next to "Install as an app").
+1. Open Engram's new interface, **Settings**, open **Notifications** and find
+   **Alerts** under Discord.
 2. Press **Turn on alerts on this device**. The browser asks whether Engram may
    show notifications; allow it.
 3. The device appears in the list. **Send a test** checks that alerts arrive.
