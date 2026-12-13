@@ -1,12 +1,21 @@
 import { useMutation, useQueries, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import { approveDisc, errorText, jobsKey, jobsQuery, reviewPlanKey, reviewPlanQuery, type Job } from '../api/queries';
+import {
+    approveDisc,
+    destinationsQuery,
+    errorText,
+    jobsKey,
+    jobsQuery,
+    reviewPlanKey,
+    reviewPlanQuery,
+    type Job,
+} from '../api/queries';
 import { CommandButton } from '../commands/CommandButton';
 import type { Command } from '../commands/types';
 import { useCommands } from '../commands/useCommands';
 import { jobName, plural } from '../format';
-import { sureApproval } from '../review/decisions';
+import { sureApproval, tvDeciding, type InLibrary } from '../review/decisions';
 import { ReviewPanel } from '../review/ReviewPanel';
 import { JobStatus } from '../ui/JobStatus';
 import { Poster } from '../ui/Poster';
@@ -162,29 +171,45 @@ export function Queue() {
         mutationFn: async (ids: number[]) => {
             const failed: string[] = [];
             let filed = 0;
+            let skipped = 0;
             for (const id of ids) {
                 const name = jobName(byId.get(id)!);
                 try {
                     const plan = await queryClient.fetchQuery({ ...reviewPlanQuery(id), staleTime: 0 });
-                    const approval = sureApproval(plan);
+                    // Which of its episodes the library already has, so they are skipped here
+                    // as they are on the review card instead of bouncing back from the server.
+                    let inLibrary: InLibrary = new Map();
+                    const deciding = plan.content_type === 'tv' ? tvDeciding(plan) : [];
+                    if (deciding.length > 0) {
+                        const destinations = await queryClient
+                            .fetchQuery({ ...destinationsQuery(id, deciding), staleTime: 0 })
+                            .catch(() => []);
+                        inLibrary = new Map(destinations.map((d) => [d.title_id, !!d.exists]));
+                    }
+                    const approval = sureApproval(plan, inLibrary);
                     if (!approval) {
                         failed.push(`${name}: needs a look first`);
                         continue;
                     }
                     await approveDisc(id, approval);
                     filed += 1;
+                    if (approval.kind === 'tv') {
+                        skipped += approval.body.decisions.filter((d) => d.conflict_resolution === 'skip').length;
+                    }
                 } catch (error) {
                     failed.push(`${name}: ${errorText(error)}`);
                 }
                 void queryClient.invalidateQueries({ queryKey: reviewPlanKey(id) });
             }
             await queryClient.invalidateQueries({ queryKey: jobsKey() });
-            return { filed, failed };
+            return { filed, skipped, failed };
         },
-        onSuccess: ({ filed, failed }) => {
+        onSuccess: ({ filed, skipped, failed }) => {
             setTicked(new Set());
             setOutcome(
-                `Added ${plural(filed, 'disc')}.${failed.length ? ` ${failed.length} not added: ${failed.join('; ')}` : ''}`,
+                `Added ${plural(filed, 'disc')}.${skipped ? ` Skipped ${plural(skipped, 'episode')} already in the library.` : ''}${
+                    failed.length ? ` ${failed.length} not added: ${failed.join('; ')}` : ''
+                }`,
             );
         },
     });
