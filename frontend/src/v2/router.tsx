@@ -7,6 +7,8 @@ import {
     lazyRouteComponent,
     notFound,
 } from '@tanstack/react-router';
+import { artItemQuery, artLibraryQuery, collectionsQuery, type ArtKind } from './api/art';
+import { parseArtSearch } from './art/search';
 import { historyDetailQuery, historyListQuery, parseHistoryFilters } from './api/history';
 import { importDefaultsQuery } from './api/importing';
 import { preferencesQuery } from './api/preferences';
@@ -113,7 +115,42 @@ const historyDetailRoute = createRoute({
     component: lazyRouteComponent(() => import('./history/HistoryDetail'), 'HistoryDetail'),
 });
 
+// Art and collections for the library. Another branch adds `/library` (gaps);
+// the two should become one Library section once both are in.
+const artRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/art',
+    validateSearch: parseArtSearch,
+    loader: ({ context }) => context.queryClient.ensureQueryData({ ...artLibraryQuery(), revalidateIfStale: true }),
+    component: lazyRouteComponent(() => import('./art/ArtLibrary'), 'ArtLibrary'),
+});
+
+const artCollectionsRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/art/collections',
+    loader: ({ context }) => context.queryClient.ensureQueryData({ ...collectionsQuery(), revalidateIfStale: true }),
+    component: lazyRouteComponent(() => import('./art/Collections'), 'Collections'),
+});
+
+const artItemRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/art/$kind/$folder',
+    params: {
+        parse: ({ kind, folder }) => {
+            if (kind !== 'movie' && kind !== 'show') throw notFound();
+            return { kind: kind as ArtKind, folder };
+        },
+        stringify: ({ kind, folder }) => ({ kind, folder }),
+    },
+    loader: ({ context, params }) =>
+        context.queryClient.ensureQueryData({ ...artItemQuery(params.kind, params.folder), revalidateIfStale: true }),
+    component: lazyRouteComponent(() => import('./art/ArtItem'), 'ArtItem'),
+});
+
 export const routeTree = rootRoute.addChildren([
+    artRoute,
+    artCollectionsRoute,
+    artItemRoute,
     homeRoute,
     queueRoute,
     reviewRoute,

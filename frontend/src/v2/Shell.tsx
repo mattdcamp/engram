@@ -32,6 +32,13 @@ function Frame() {
             keywords: 'ripped added library filed past',
             perform: () => void navigate({ to: '/history' }),
         },
+        {
+            id: 'go.art',
+            name: 'Go to art',
+            section: 'Go to',
+            keywords: 'poster backdrop logo artwork collections jellyfin plex library',
+            perform: () => void navigate({ to: '/art' }),
+        },
         { id: 'go.settings', name: 'Go to settings', section: 'Go to', perform: () => void navigate({ to: '/settings' }) },
         {
             id: 'go.old-interface',
@@ -73,6 +80,9 @@ function Frame() {
                         </Link>
                         <Link to="/history" className="rounded-md px-2 py-1 whitespace-nowrap sm:px-2.5 text-muted hover:bg-raised hover:text-ink [&.active]:bg-raised [&.active]:font-medium [&.active]:text-ink [&.active]:shadow-[inset_0_-2px_0_var(--color-accent)]">
                             History
+                        </Link>
+                        <Link to="/art" className="rounded-md px-2 py-1 whitespace-nowrap sm:px-2.5 text-muted hover:bg-raised hover:text-ink [&.active]:bg-raised [&.active]:font-medium [&.active]:text-ink [&.active]:shadow-[inset_0_-2px_0_var(--color-accent)]">
+                            Art
                         </Link>
                         <Link to="/settings" className="rounded-md px-2 py-1 whitespace-nowrap sm:px-2.5 text-muted hover:bg-raised hover:text-ink [&.active]:bg-raised [&.active]:font-medium [&.active]:text-ink [&.active]:shadow-[inset_0_-2px_0_var(--color-accent)]">
                             Settings

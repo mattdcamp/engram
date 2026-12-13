@@ -2,7 +2,7 @@
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { configKey, configQuery, localModelsQuery, removeTvdbKey, type Config } from '../api/settings';
-import { AiCheck, DiscordCheck, GpuPanel, OpenSubtitlesCheck, PathCheck, TmdbCheck, ToolPathCheck, ToolsStatus } from './checks';
+import { AiCheck, DiscordCheck, FanartCheck, GpuPanel, OpenSubtitlesCheck, PathCheck, TmdbCheck, ToolPathCheck, ToolsStatus } from './checks';
 import { Group, NumberSetting, SecretSetting, SelectSetting, TextSetting, ToggleSetting } from './fields';
 import { NAMING_PRESETS, presetOf, previewFormat } from './naming';
 
@@ -437,6 +437,28 @@ export function MetadataSection() {
                             );
                         },
                     }}
+                />
+            </Group>
+            <Group
+                title="Artwork and collections"
+                help="Art and collection files are written beside the media, for Jellyfin and Plex to read on their next scan. Choose art under Art."
+            >
+                <SecretSetting
+                    field="fanart_api_key"
+                    label="fanart.tv API key"
+                    setText="Key saved"
+                    help="Optional. Adds fanart.tv’s logos, clear art, disc art, banners and thumbs to the choices. A personal key from your fanart.tv account."
+                    check={(typed) => <FanartCheck typed={typed} />}
+                />
+                <ToggleSetting
+                    field="art_write_collection_on_add"
+                    label="Write the collection for new movies"
+                    help="When a movie is added to the library and TMDB lists it in a collection, write the collection beside it. Jellyfin groups it with Automatically add to collection on."
+                />
+                <ToggleSetting
+                    field="art_fetch_on_add"
+                    label="Fetch art for new titles"
+                    help="When a title is added to the library, save the top-rated poster, backdrop and logo it doesn’t have yet. Art already there is never replaced."
                 />
             </Group>
             <Group title="TheDiscDB">

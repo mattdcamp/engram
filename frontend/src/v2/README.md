@@ -66,6 +66,10 @@ is "In library" (a state) or "added" (in a sentence). v2 doesn't say "file", "fi
 
 The review plan carries `identity_sources` for the disc and `sources` for each track (built in `backend/app/core/review_sources.py` from what the pipeline already stored): one entry per source that ran and left evidence (AI, Dialogue, Heuristics, TMDB, DiscDB, You, ...), with its own original confidence where it measured one (never review's 1.0), its stance on the answer as it stands, a summary and a few detail rows. `review/SourceBadges.tsx` draws them as small tap targets (`AI 95%`, `DiscDB`) at the top of the review card and beside each track's length; hover, focus or a tap opens the details, a second tap, Escape or a tap outside closes them, and on a phone they open as a sheet at the bottom. Tones: 75% and up good, 50% and up warn, below that bad (`review/sources.ts`).
 
+## Art and collections
+
+`art/` is the Art screen (`/art`, nav "Art"): a grid of every movie and show in the library with marks for the art each has, search and filters (`art/search.ts`, kept in the address); an item page (`/art/$kind/$folder`) with one section per kind of art (current image, candidates from TMDB and fanart.tv by source, Paste link, Upload, Remove) and season posters per season; and `/art/collections` (each TMDB collection, its parts in the library or missing, Write to library / Remove). History's detail links "Choose art" for a disc that was added. The server writes the files beside the media for Jellyfin and Plex to read (`docs/art-and-collections.md`); data comes through `api/art.ts`. Another branch adds a `/library` page; Art should move under one Library section with it.
+
 ## Regenerating the API client
 
 The client covers every backend endpoint. After changing any endpoint:

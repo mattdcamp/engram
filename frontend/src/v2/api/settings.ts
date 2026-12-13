@@ -66,7 +66,7 @@ export async function saveConfig(body: ConfigUpdate): Promise<SaveResult> {
     return data as SaveResult;
 }
 
-/** The eight credentials: the server never returns them, only whether one is stored. */
+/** The credentials: the server never returns them, only whether one is stored. */
 export const SECRET_FIELDS = [
     'makemkv_key',
     'tmdb_api_key',
@@ -76,6 +76,7 @@ export const SECRET_FIELDS = [
     'opensubtitles_password',
     'discdb_api_key',
     'discord_webhook_url',
+    'fanart_api_key',
 ] as const;
 export type SecretField = (typeof SECRET_FIELDS)[number];
 
