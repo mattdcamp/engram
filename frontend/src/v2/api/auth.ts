@@ -11,13 +11,14 @@ import {
     meApiAuthMeGetQueryKey,
 } from './generated/@tanstack/react-query.gen';
 import {
+    askForSetupCodeApiAuthSetupCodePost,
     disableApiAuthDisablePost,
     enableApiAuthEnablePost,
     logoutApiAuthLogoutPost,
     putSettingsApiAuthSettingsPut,
     testSettingsApiAuthTestPost,
 } from './generated/sdk.gen';
-import type { AuthSettings, AuthSettingsUpdate } from './generated/types.gen';
+import type { AuthSettings, AuthSettingsUpdate, EnableRequest } from './generated/types.gen';
 
 export type { AuthMe, AuthSettings, AuthSettingsUpdate, AuthTestResult, AuthUser } from './generated/types.gen';
 
@@ -50,8 +51,17 @@ export const testAuth = async () => (await testSettingsApiAuthTestPost({ throwOn
  * the provider's sign-in page. Sign-in is switched on only when that sign-in
  * comes back, so a mistake can't lock anyone out.
  */
-export async function startEnable(): Promise<string> {
-    return (await enableApiAuthEnablePost({ throwOnError: true })).data.redirect;
+export async function startEnable(body: EnableRequest): Promise<string> {
+    return (await enableApiAuthEnablePost({ body, throwOnError: true })).data.redirect;
+}
+
+/**
+ * Have the server write the setup code to its own log. From any computer but
+ * the server itself, saving and turning on while sign-in is off need it: it
+ * proves the person setting up sign-in can read the server's log.
+ */
+export async function askForSetupCode(): Promise<string> {
+    return (await askForSetupCodeApiAuthSetupCodePost({ throwOnError: true })).data.detail;
 }
 
 export async function disableAuth(): Promise<AuthSettings> {

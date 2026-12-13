@@ -12,16 +12,28 @@ let health: { type?: ResponseType; status: number } | 'throw' = { status: 200 };
 const apiRequests: Request[] = [];
 let apiFails = false;
 let me = 200;
+/** What `/health` says about Engram's own sign-in (undefined: an older server that doesn't say). */
+let signIn: boolean | undefined = true;
+let meAsked = 0;
 
 function stubFetch() {
     apiRequests.length = 0;
     vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
         if (input === '/health') {
             if (health === 'throw') throw new TypeError('Failed to fetch');
-            return { type: health.type ?? 'basic', status: health.status, ok: health.status === 200 };
+            const said = signIn === undefined ? {} : { sign_in: signIn };
+            return {
+                type: health.type ?? 'basic',
+                status: health.status,
+                ok: health.status === 200,
+                json: async () => ({ status: 'healthy', ...said }),
+            };
         }
         // Engram's own sign-in: 401 when it is on and this browser isn't signed in.
-        if (input === '/api/auth/me') return { type: 'basic', status: me, ok: me === 200 };
+        if (input === '/api/auth/me') {
+            meAsked += 1;
+            return { type: 'basic', status: me, ok: me === 200 };
+        }
         apiRequests.push(input as Request);
         // A fetch that followed the gateway's redirect to the sign-in fails like this.
         if (apiFails) throw new TypeError('Failed to fetch');
@@ -50,6 +62,8 @@ beforeEach(() => {
     health = { status: 200 };
     apiFails = false;
     me = 200;
+    signIn = true;
+    meAsked = 0;
     stubFetch();
     reload.mockClear();
     sessionStorage.clear();
@@ -146,6 +160,25 @@ describe('SessionNotice', () => {
         await wait(DOWN_GRACE_MS);
         expect(screen.getByRole('alert')).toHaveTextContent('Signed out');
         expect(reload).toHaveBeenCalledOnce();
+    });
+
+    it("doesn't ask /api/auth/me when /health says Engram's own sign-in is off", async () => {
+        signIn = false;
+        me = 401; // would read as signed out if it were asked
+        renderNotice(false);
+        await wait(DOWN_GRACE_MS);
+        expect(meAsked).toBe(0);
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('asks /api/auth/me when an older server says nothing about sign-in', async () => {
+        signIn = undefined;
+        me = 401;
+        renderNotice(false);
+        await wait(DOWN_GRACE_MS);
+        expect(meAsked).toBeGreaterThan(0);
+        expect(screen.getByRole('alert')).toHaveTextContent('Signed out');
     });
 
     it('reloads once on its own for a 401 too, however long it stays signed out', async () => {

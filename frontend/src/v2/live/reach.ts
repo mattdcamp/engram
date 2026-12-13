@@ -31,19 +31,23 @@ export function interpretHealth(response: Pick<Response, 'type' | 'status'> | un
 
 /**
  * Ask `/health`, without following the gateway's redirect to the sign-in; if
- * that answers, ask `/api/auth/me` too. `/health` stays open with Engram's own
- * sign-in, so only `me` (401 when signed out) can tell. With that sign-in off
- * `me` answers 200, so a gateway-only setup reads exactly as before.
+ * that answers and says Engram's own sign-in is on (`sign_in`), ask
+ * `/api/auth/me` too. `/health` stays open with that sign-in, so only `me`
+ * (401 when signed out) can tell. With it off nothing more is asked, so a
+ * gateway-only setup reads exactly as before.
  */
 export async function checkHealth(): Promise<Reach> {
     const ask = (url: string) => fetch(url, { redirect: 'manual', cache: 'no-store', credentials: 'same-origin' });
     let reach: Reach;
+    let signIn = false;
     try {
-        reach = interpretHealth(await ask('/health'));
+        const health = await ask('/health');
+        reach = interpretHealth(health);
+        if (reach === 'ok') signIn = await saysSignInIsOn(health);
     } catch {
         return interpretHealth(undefined);
     }
-    if (reach !== 'ok') return reach;
+    if (reach !== 'ok' || !signIn) return reach;
     try {
         const me = await ask('/api/auth/me');
         if (me.type === 'opaqueredirect' || me.status === 401) return 'signed-out';
@@ -51,6 +55,17 @@ export async function checkHealth(): Promise<Reach> {
         // `/health` just answered; a failed `me` alone doesn't mean signed out.
     }
     return 'ok';
+}
+
+/** Whether a `/health` answer says Engram's own sign-in is on. Unreadable: assume on and ask. */
+async function saysSignInIsOn(health: Response): Promise<boolean> {
+    try {
+        const body: unknown = await health.json();
+        if (body && typeof body === 'object' && 'sign_in' in body) return (body as { sign_in: unknown }).sign_in !== false;
+    } catch {
+        // fall through
+    }
+    return true;
 }
 
 /** Don't reload for a lost sign-in again this soon after the last time. */

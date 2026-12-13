@@ -149,9 +149,17 @@ export type AuthRedirect = {
  */
 export type AuthSettings = {
     /**
+     * Admin Groups
+     */
+    admin_groups: string;
+    /**
      * Allowed Groups
      */
     allowed_groups: string;
+    /**
+     * Can Change
+     */
+    can_change: boolean;
     /**
      * Client Id
      */
@@ -203,6 +211,10 @@ export type AuthSettings = {
      */
     session_hours: number;
     /**
+     * Setup Code Needed
+     */
+    setup_code_needed: boolean;
+    /**
      * Trusted Networks
      */
     trusted_networks: string;
@@ -214,6 +226,14 @@ export type AuthSettings = {
  * Leave a field out (or null) to keep it. A blank or "***" secret keeps the stored one.
  */
 export type AuthSettingsUpdate = {
+    /**
+     * Admin Groups
+     */
+    admin_groups?: string | null;
+    /**
+     * Allow Everyone
+     */
+    allow_everyone?: boolean;
     /**
      * Allowed Groups
      */
@@ -250,6 +270,10 @@ export type AuthSettingsUpdate = {
      * Session Hours
      */
     session_hours?: number | null;
+    /**
+     * Setup Code
+     */
+    setup_code?: string | null;
     /**
      * Trusted Networks
      */
@@ -1822,6 +1846,20 @@ export type EditRequest = {
      */
     kind: 'identity' | 'track';
     track?: TrackChangeBody | null;
+};
+
+/**
+ * EnableRequest
+ */
+export type EnableRequest = {
+    /**
+     * Allow Everyone
+     */
+    allow_everyone?: boolean;
+    /**
+     * Setup Code
+     */
+    setup_code?: string | null;
 };
 
 /**
@@ -4315,6 +4353,16 @@ export type SetNameRequest = {
 };
 
 /**
+ * SetupCodeIssued
+ */
+export type SetupCodeIssued = {
+    /**
+     * Detail
+     */
+    detail: string;
+};
+
+/**
  * ShowGapsResponse
  *
  * One show folder. ``checked``: compared with TMDB. ``not_checked``: the
@@ -5184,11 +5232,23 @@ export type DisableApiAuthDisablePostResponses = {
 export type DisableApiAuthDisablePostResponse = DisableApiAuthDisablePostResponses[keyof DisableApiAuthDisablePostResponses];
 
 export type EnableApiAuthEnablePostData = {
-    body?: never;
+    /**
+     * Body
+     */
+    body?: EnableRequest | null;
     path?: never;
     query?: never;
     url: '/api/auth/enable';
 };
+
+export type EnableApiAuthEnablePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type EnableApiAuthEnablePostError = EnableApiAuthEnablePostErrors[keyof EnableApiAuthEnablePostErrors];
 
 export type EnableApiAuthEnablePostResponses = {
     /**
@@ -5311,6 +5371,22 @@ export type PutSettingsApiAuthSettingsPutResponses = {
 };
 
 export type PutSettingsApiAuthSettingsPutResponse = PutSettingsApiAuthSettingsPutResponses[keyof PutSettingsApiAuthSettingsPutResponses];
+
+export type AskForSetupCodeApiAuthSetupCodePostData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/setup-code';
+};
+
+export type AskForSetupCodeApiAuthSetupCodePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: SetupCodeIssued;
+};
+
+export type AskForSetupCodeApiAuthSetupCodePostResponse = AskForSetupCodeApiAuthSetupCodePostResponses[keyof AskForSetupCodeApiAuthSetupCodePostResponses];
 
 export type TestSettingsApiAuthTestPostData = {
     body?: never;

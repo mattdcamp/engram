@@ -4,10 +4,16 @@
  * sign-in on runs the test, then sends you through a real sign-in; it is on
  * only once that sign-in comes back, so a wrong setting can't lock you out.
  * A field set by an ENGRAM_AUTH_* variable on the server is read-only here.
+ *
+ * While sign-in is off, saving and turning on from any computer but the
+ * server need the setup code Engram writes to its own log (`setup_code_needed`).
+ * While it is on, only admins (the admin groups, or everyone allowed in when
+ * none are set) can change anything (`can_change`).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type ReactNode } from 'react';
 import {
+    askForSetupCode,
     authSettingsKey,
     authSettingsQuery,
     disableAuth,
@@ -23,7 +29,7 @@ import { errorText } from '../api/queries';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { CheckResult, buttonClass, inputClass } from './fields';
 
-type TextKey = 'issuer' | 'client_id' | 'allowed_groups' | 'groups_claim' | 'scopes' | 'public_url' | 'trusted_networks';
+type TextKey = 'issuer' | 'client_id' | 'allowed_groups' | 'admin_groups' | 'groups_claim' | 'scopes' | 'public_url' | 'trusted_networks';
 type Draft = Partial<Record<TextKey | 'client_secret' | 'session_hours', string>>;
 
 /** Settings that pick the provider; the server refuses changing them while sign-in is on. */
@@ -50,8 +56,13 @@ function SignInForm({ settings, returned }: { settings: AuthSettings; returned: 
     const queryClient = useQueryClient();
     const [draft, setDraft] = useState<Draft>({});
     const [confirmOff, setConfirmOff] = useState(false);
+    const [code, setCode] = useState('');
+    const [everyone, setEveryone] = useState(false);
     const locked = new Set(settings.locked);
     const changed = Object.keys(draft).length > 0;
+    const readOnly = !settings.can_change;
+    const needsCode = settings.setup_code_needed && !code.trim();
+    const groupsBlank = (draft.allowed_groups ?? settings.allowed_groups).trim() === '';
 
     const save = useMutation({
         mutationFn: (body: AuthSettingsUpdate) => saveAuthSettings(body),
@@ -61,8 +72,10 @@ function SignInForm({ settings, returned }: { settings: AuthSettings; returned: 
         },
     });
     const test = useMutation({ mutationFn: testAuth });
+    const askCode = useMutation({ mutationFn: askForSetupCode });
     const enable = useMutation({
-        mutationFn: startEnable,
+        mutationFn: () =>
+            startEnable({ setup_code: settings.setup_code_needed ? code : null, allow_everyone: everyone }),
         // Off to the provider; the callback brings the browser back here.
         onSuccess: (url) => window.location.assign(url),
     });
@@ -89,7 +102,7 @@ function SignInForm({ settings, returned }: { settings: AuthSettings; returned: 
             return copy;
         });
     };
-    const frozen = (key: string) => locked.has(key) || (settings.enabled && PROVIDER_KEYS.has(key));
+    const frozen = (key: string) => readOnly || locked.has(key) || (settings.enabled && PROVIDER_KEYS.has(key));
     const note = (key: string): ReactNode => {
         if (locked.has(key)) return `Set by ${settings.env_names[key] ?? 'the server'}.`;
         if (settings.enabled && PROVIDER_KEYS.has(key)) return 'Turn sign-in off to change this.';
@@ -102,6 +115,8 @@ function SignInForm({ settings, returned }: { settings: AuthSettings; returned: 
             if (key === 'session_hours') body.session_hours = Math.round(Number(raw));
             else (body as Record<string, string>)[key] = raw;
         }
+        if (settings.setup_code_needed) body.setup_code = code;
+        if (draft.allowed_groups !== undefined && draft.allowed_groups.trim() === '') body.allow_everyone = everyone;
         save.mutate(body);
     };
 
@@ -136,7 +151,7 @@ function SignInForm({ settings, returned }: { settings: AuthSettings; returned: 
                         <button
                             type="button"
                             className={buttonClass}
-                            disabled={!settings.complete || changed || test.isPending}
+                            disabled={readOnly || !settings.complete || changed || test.isPending}
                             onClick={() => test.mutate()}
                         >
                             {test.isPending ? 'Testing…' : 'Test'}
@@ -145,7 +160,7 @@ function SignInForm({ settings, returned }: { settings: AuthSettings; returned: 
                             <button
                                 type="button"
                                 className={`${buttonClass} text-bad`}
-                                disabled={enabledLocked || disable.isPending}
+                                disabled={readOnly || enabledLocked || disable.isPending}
                                 onClick={() => setConfirmOff(true)}
                             >
                                 Turn off
@@ -154,7 +169,14 @@ function SignInForm({ settings, returned }: { settings: AuthSettings; returned: 
                             <button
                                 type="button"
                                 className={buttonClass}
-                                disabled={enabledLocked || !settings.complete || changed || enable.isPending}
+                                disabled={
+                                    enabledLocked ||
+                                    !settings.complete ||
+                                    changed ||
+                                    needsCode ||
+                                    (groupsBlank && !everyone) ||
+                                    enable.isPending
+                                }
                                 onClick={() => enable.mutate()}
                             >
                                 {enable.isPending ? 'Testing…' : 'Turn on'}
@@ -167,6 +189,38 @@ function SignInForm({ settings, returned }: { settings: AuthSettings; returned: 
                         Turn on tests the settings, then has you sign in at the provider. Sign-in is on only if that
                         works. Locked out? Set ENGRAM_AUTH_ENABLED=false on the server and restart.
                     </p>
+                )}
+                {readOnly && (
+                    <p className="px-3 py-2 text-sm text-muted text-pretty">
+                        Only admins can change these settings while sign-in is on. Ask someone in the admin groups.
+                    </p>
+                )}
+                {settings.setup_code_needed && (
+                    <SetupCode
+                        code={code}
+                        onChange={setCode}
+                        onAsk={() => askCode.mutate()}
+                        asking={askCode.isPending}
+                        asked={askCode.data}
+                        askError={askCode.isError ? errorText(askCode.error) : null}
+                    />
+                )}
+                {groupsBlank && !readOnly && (!settings.enabled || draft.allowed_groups !== undefined) && (
+                    <label className="flex items-start gap-2 px-3 py-2.5 text-sm">
+                        <input
+                            type="checkbox"
+                            className="mt-1"
+                            checked={everyone}
+                            onChange={(event) => setEveryone(event.target.checked)}
+                        />
+                        <span>
+                            <span className="font-medium text-ink">Let everyone with an account at the provider sign in</span>
+                            <span className="block text-muted text-pretty">
+                                No allowed groups are set. Anyone who can sign in at your provider, for any app, could use
+                                Engram. Set allowed groups instead unless that’s what you want.
+                            </span>
+                        </span>
+                    </label>
                 )}
                 {test.data && <TestOutcome result={test.data} />}
                 {test.isError && <Line tone="bad">{errorText(test.error)}</Line>}
@@ -217,6 +271,14 @@ function SignInForm({ settings, returned }: { settings: AuthSettings; returned: 
                     note={note('allowed_groups')}
                 />
                 <Text
+                    label="Admin groups"
+                    help="While sign-in is on, only these groups can change these settings or turn sign-in off. Blank: everyone allowed in can."
+                    value={value('admin_groups')}
+                    onChange={(v) => edit('admin_groups', v)}
+                    disabled={frozen('admin_groups')}
+                    note={note('admin_groups')}
+                />
+                <Text
                     label="Groups claim"
                     help="The ID-token claim that lists groups. Authentik: groups."
                     value={value('groups_claim')}
@@ -235,7 +297,7 @@ function SignInForm({ settings, returned }: { settings: AuthSettings; returned: 
                     label="Session length"
                     type="number"
                     unit="hours"
-                    help="How long a sign-in lasts. 168 is a week."
+                    help="How long a sign-in lasts. 168 is a week; 720 (30 days) at most."
                     value={value('session_hours')}
                     onChange={(v) => edit('session_hours', v)}
                     disabled={frozen('session_hours')}
@@ -244,7 +306,7 @@ function SignInForm({ settings, returned }: { settings: AuthSettings; returned: 
                 <Text
                     label="Public URL"
                     type="url"
-                    help="The address people open Engram at, e.g. https://rips.example.org. Blank: the address of each request."
+                    help="The https address people open Engram at, e.g. https://rips.example.org. Needed to turn sign-in on from another computer."
                     value={value('public_url')}
                     onChange={(v) => edit('public_url', v)}
                     disabled={frozen('public_url')}
@@ -252,7 +314,7 @@ function SignInForm({ settings, returned }: { settings: AuthSettings; returned: 
                 />
                 <Text
                     label="Trusted networks"
-                    help="Direct connections from these networks skip sign-in, e.g. 192.168.1.0/24 for a media player. Never add your proxy’s network. This computer always skips it."
+                    help="Direct connections from these networks skip sign-in, e.g. 192.168.1.0/24 for a media player. Never add your proxy’s network. No wider than /8 (IPv4) or /32 (IPv6). This computer always skips it."
                     value={value('trusted_networks')}
                     onChange={(v) => edit('trusted_networks', v)}
                     disabled={frozen('trusted_networks')}
@@ -260,7 +322,7 @@ function SignInForm({ settings, returned }: { settings: AuthSettings; returned: 
                 />
                 <RedirectUri uri={settings.redirect_uri} />
                 <div className="flex flex-wrap items-center gap-2 px-3 py-2.5">
-                    <button type="submit" className={buttonClass} disabled={!changed || save.isPending}>
+                    <button type="submit" className={buttonClass} disabled={readOnly || !changed || needsCode || save.isPending}>
                         {save.isPending ? 'Saving…' : 'Save'}
                     </button>
                     {changed && (
@@ -286,6 +348,54 @@ function SignInForm({ settings, returned }: { settings: AuthSettings; returned: 
                 </ConfirmDialog>
             )}
         </section>
+    );
+}
+
+function SetupCode({
+    code,
+    onChange,
+    onAsk,
+    asking,
+    asked,
+    askError,
+}: {
+    code: string;
+    onChange: (value: string) => void;
+    onAsk: () => void;
+    asking: boolean;
+    asked: string | undefined;
+    askError: string | null;
+}) {
+    const id = useId();
+    return (
+        <div className={rowClass}>
+            <label htmlFor={id} className={labelClass}>
+                Setup code
+            </label>
+            <p id={`${id}-help`} className={helpClass}>
+                So that only whoever runs the server can set up sign-in, saving and turning it on from this computer need
+                a code from Engram’s log. Press Write code, then find “Sign-in setup code” in the log (for example{' '}
+                <code className="font-mono">kubectl logs</code> or <code className="font-mono">docker logs</code>). It
+                lasts 30 minutes.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+                <input
+                    id={id}
+                    value={code}
+                    placeholder="XXXX-XXXX"
+                    aria-describedby={`${id}-help`}
+                    autoComplete="off"
+                    spellCheck={false}
+                    onChange={(event) => onChange(event.target.value)}
+                    className={`${inputClass} w-40 font-mono`}
+                />
+                <button type="button" className={buttonClass} disabled={asking} onClick={onAsk}>
+                    {asking ? 'Writing…' : 'Write code to the log'}
+                </button>
+            </div>
+            {asked && <CheckResult tone="good">{asked}</CheckResult>}
+            {askError && <CheckResult tone="bad">{askError}</CheckResult>}
+        </div>
     );
 }
 
