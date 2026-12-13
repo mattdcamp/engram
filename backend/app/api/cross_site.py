@@ -1,7 +1,7 @@
 """Refuse state-changing requests a browser makes on behalf of another site.
 
-Engram has no login of its own. Behind a gateway single sign-on, a signed-in
-browser carries the gateway's cookie on every request to the app, including one
+Behind a gateway single sign-on, or with Engram's own sign-in on (app.auth), a
+signed-in browser carries its cookie on every request to the app, including one
 fired by a page on another site, so that page could drive the API. This
 middleware refuses such requests by the headers browsers attach and pages
 cannot forge:

@@ -23,6 +23,8 @@ from app.api.preview_routes import router as preview_router
 from app.api.stats_routes import router as stats_router
 from app.api.storage_routes import router as storage_router
 from app.api.validation import router as validation_router
+from app.auth.middleware import SignInMiddleware, allow_root_files
+from app.auth.routes import router as auth_router
 from app.config import settings
 from app.core.logging import setup_logging
 from app.database import init_db
@@ -55,6 +57,16 @@ async def lifespan(app: FastAPI):
 
     await init_db()
     logger.info("Database initialized")
+
+    # Built-in sign-in: load whether it is on (off unless turned on or set by
+    # ENGRAM_AUTH_ENABLED). Until this runs, the middleware lets everything by.
+    from app.auth import config as auth_config
+
+    _auth = await auth_config.reload()
+    if _auth.enabled:
+        logger.info(
+            "Sign-in is on" + (" (set by ENGRAM_AUTH_ENABLED)" if "enabled" in _auth.locked else "")
+        )
 
     # Auto-detect tools and populate config
     from app.api.validation import detect_ffmpeg, detect_makemkv
@@ -197,6 +209,11 @@ _allowed_origins = (
     else _default_origins
 )
 
+# Added first so it runs innermost: the cross-site guard refuses first, and
+# CORS answers a preflight before sign-in is asked for. A pass-through while
+# sign-in is off (the default). See app/auth/middleware.py for the rules.
+app.add_middleware(SignInMiddleware)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_allowed_origins,
@@ -220,6 +237,7 @@ app.include_router(dashboard_router)
 app.include_router(history_edit_router)
 app.include_router(test_router)
 app.include_router(validation_router, prefix="/api", tags=["validation"])
+app.include_router(auth_router)
 
 
 @app.websocket("/ws")
@@ -342,6 +360,8 @@ if _static_dir.is_dir():
         # under /assets or /brand (the StaticFiles mounts above). A new
         # root-level subdir from the Vite build would need its own mount.
     }
+    # The same files are what a signed-out screen may load without a session.
+    allow_root_files(_ROOT_STATIC_FILES)
 
     @app.get("/{full_path:path}")
     async def serve_spa(full_path: str, request: Request):
