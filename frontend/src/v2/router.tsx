@@ -69,6 +69,22 @@ const reviewRoute = createRoute({
     component: queue,
 });
 
+// Quick approve: where the review alert opens when push_quick_approve is on.
+// One disc, what one tap adds and skips, and "Add to library".
+const quickReviewRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/review/$jobId/quick',
+    params: {
+        parse: ({ jobId }) => {
+            const id = Number(jobId);
+            if (!Number.isInteger(id) || id <= 0) throw notFound();
+            return { jobId: id };
+        },
+        stringify: ({ jobId }) => ({ jobId: String(jobId) }),
+    },
+    component: lazyRouteComponent(() => import('./review/QuickApprove'), 'QuickApproveRoute'),
+});
+
 const settingsRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/settings',
@@ -227,6 +243,7 @@ export const routeTree = rootRoute.addChildren([
     homeRoute,
     queueRoute,
     reviewRoute,
+    quickReviewRoute,
     settingsRoute,
     importRoute,
     historyRoute,

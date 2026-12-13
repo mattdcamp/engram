@@ -534,6 +534,17 @@ class TestRefusals:
             me = await c.get("/api/auth/me")
             assert me.status_code == 401
 
+    async def test_quick_approve_signed_out_goes_through_sign_in_and_back(self, fake):
+        await configure()
+        async with client() as c:
+            # The alert's page: sign in, then back to the quick screen.
+            page = await c.get("/review/7/quick")
+            assert page.status_code == 302
+            assert page.headers["location"] == "/api/auth/login?next=%2Freview%2F7%2Fquick"
+            # The alert's action: refused, and the service worker opens that page.
+            assert (await c.post("/api/jobs/7/quick-approve", json={})).status_code == 401
+            assert (await c.get("/api/jobs/7/quick-approve")).status_code == 401
+
     async def test_open_paths(self, fake):
         await configure()
         async with client() as c:

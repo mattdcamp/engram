@@ -277,11 +277,33 @@ async def _send_job_event(job_id: int, event_key: str) -> None:
             .scalars()
             .all()
         )
-    alert = web_push.build_alert(job, titles, event_key)
+    alert = None
+    if event_key == "review" and getattr(config, "push_quick_approve", False) is True:
+        alert = await _quick_alert(job, titles)
+    if alert is None:
+        alert = web_push.build_alert(job, titles, event_key)
     if alert is None:
         return
     subject = web_push.vapid_subject(config.dashboard_base_url or "")
     await asyncio.gather(*(_deliver(d, alert, keys, subject) for d in devices))
+
+
+async def _quick_alert(job, titles) -> Alert | None:
+    """The quick-approve alert, when one tap could add this disc now; else None (the usual alert)."""
+    from app.core.discord_notifier import review_awaits_rip
+    from app.services import quick_approve_service
+
+    if review_awaits_rip(job, titles):
+        return None
+    try:
+        evaluation = await quick_approve_service.evaluate(job.id)
+    except Exception as exc:  # noqa: BLE001 - the usual alert still goes out
+        logger.warning(f"Job {job.id}: quick approve check failed: {type(exc).__name__}")
+        return None
+    if evaluation is None or not evaluation.decision.ready:
+        return None
+    decision = evaluation.decision
+    return web_push.quick_alert(job, len(decision.adding), len(decision.skipping))
 
 
 async def send_job_event(job_id: int, event_key: str) -> None:

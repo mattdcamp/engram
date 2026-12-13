@@ -212,12 +212,17 @@ class Alert:
     url: str
     tag: str
     urgency: str = "normal"
+    # Quick approve: the job the "Add to library" action approves. Only set when
+    # push_quick_approve is on and the disc could be approved in one tap when
+    # the alert was sent; the service worker shows the action only where the
+    # browser supports actions, and the server decides again on the tap.
+    approve_job: int | None = None
 
     def payload(self) -> bytes:
-        return json.dumps(
-            {"title": self.title, "body": self.body, "url": self.url, "tag": self.tag},
-            ensure_ascii=False,
-        ).encode("utf-8")
+        data: dict = {"title": self.title, "body": self.body, "url": self.url, "tag": self.tag}
+        if self.approve_job is not None:
+            data["approve"] = self.approve_job
+        return json.dumps(data, ensure_ascii=False).encode("utf-8")
 
 
 PUSH_EVENT_KEYS = ("review", "completed", "failed")
@@ -248,6 +253,22 @@ def _first_sentence(text: str) -> str:
     text = (text or "").strip()
     match = re.match(r"(.+?[.!?])(\s|$)", text)
     return match.group(1) if match else text
+
+
+def quick_alert(job: DiscJob, adding: int, skipping: int) -> Alert:
+    """The review alert for a disc that one tap can add: it opens the quick screen."""
+    body = f"{adding} track{'s' if adding != 1 else ''} ready to add"
+    if skipping:
+        body += f", {skipping} skipped"
+    body += ". Tap to check."
+    return Alert(
+        f"{disc_name(job)} needs you",
+        _clip(body, _MAX_BODY),
+        f"/review/{job.id}/quick",
+        f"engram-job-{job.id}",
+        "high",
+        approve_job=job.id,
+    )
 
 
 def build_alert(job: DiscJob, titles: list[DiscTitle], event_key: str) -> Alert | None:

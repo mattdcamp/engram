@@ -8,11 +8,14 @@
 import './queries';
 import {
     getPushStateApiPushGetOptions,
+    getQuickApproveApiJobsJobIdQuickApproveGetOptions,
+    getQuickApproveApiJobsJobIdQuickApproveGetQueryKey,
     getPushStateApiPushGetQueryKey,
     listPushDevicesApiPushDevicesGetOptions,
     listPushDevicesApiPushDevicesGetQueryKey,
 } from './generated/@tanstack/react-query.gen';
 import {
+    postQuickApproveApiJobsJobIdQuickApprovePost,
     removePushDeviceApiPushDevicesDeviceIdDelete,
     renamePushDeviceApiPushDevicesDeviceIdPatch,
     startPushApiPushStartPost,
@@ -25,6 +28,9 @@ export type {
     PushDeviceResponse as PushDevice,
     PushStateResponse as PushState,
     PushTestResponse as PushTest,
+    QuickApproveResponse as QuickApprove,
+    QuickApproveResult,
+    QuickItemResponse as QuickItem,
 } from './generated/types.gen';
 
 export const pushStateQuery = () => getPushStateApiPushGetOptions();
@@ -44,3 +50,19 @@ export const removeDevice = async (id: number) => {
 };
 export const testDevice = async (id: number) =>
     (await testPushDeviceApiPushDevicesDeviceIdTestPost({ path: { device_id: id }, throwOnError: true })).data;
+
+/**
+ * Quick approve from the review alert: what one tap would add and skip, or why
+ * it can't. Always asked fresh: the disc may have moved on since the alert.
+ */
+export const quickApproveQuery = (jobId: number) => ({
+    ...getQuickApproveApiJobsJobIdQuickApproveGetOptions({ path: { job_id: jobId } }),
+    staleTime: 0,
+    meta: { localCopy: false },
+});
+export const quickApproveKey = (jobId: number) =>
+    getQuickApproveApiJobsJobIdQuickApproveGetQueryKey({ path: { job_id: jobId } });
+/** Add the disc as shown (`expect`: the digest shown). The server decides again; 409 says why not. */
+export const quickApprove = async (jobId: number, expect: string) =>
+    (await postQuickApproveApiJobsJobIdQuickApprovePost({ path: { job_id: jobId }, body: { expect }, throwOnError: true }))
+        .data;

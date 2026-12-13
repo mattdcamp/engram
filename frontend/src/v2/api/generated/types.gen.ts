@@ -1490,6 +1490,10 @@ export type ConfigResponse = {
      */
     push_notify_review?: boolean;
     /**
+     * Push Quick Approve
+     */
+    push_quick_approve?: boolean;
+    /**
      * Rip Only Missing
      */
     rip_only_missing: boolean;
@@ -1909,6 +1913,10 @@ export type ConfigUpdate = {
      * Push Notify Review
      */
     push_notify_review?: boolean | null;
+    /**
+     * Push Quick Approve
+     */
+    push_quick_approve?: boolean | null;
     /**
      * Rip Only Missing
      */
@@ -4313,6 +4321,130 @@ export type PushTestResponse = {
      * Sent
      */
     sent: boolean;
+};
+
+/**
+ * QuickApproveBody
+ */
+export type QuickApproveBody = {
+    /**
+     * Expect
+     *
+     * The digest the screen showed. If the disc changed since, nothing is added.
+     */
+    expect?: string | null;
+};
+
+/**
+ * QuickApproveResponse
+ *
+ * What one tap would do for a disc, or why it can't.
+ */
+export type QuickApproveResponse = {
+    /**
+     * Adding
+     */
+    adding: Array<QuickItemResponse>;
+    /**
+     * Deletes Rips
+     *
+     * A film: other rips the add deletes from staging.
+     */
+    deletes_rips: number;
+    /**
+     * Digest
+     *
+     * Changes when what the tap sends changes; pass it back as `expect`.
+     */
+    digest: string;
+    /**
+     * Enabled
+     *
+     * The push_quick_approve setting.
+     */
+    enabled: boolean;
+    /**
+     * Job Id
+     */
+    job_id: number;
+    /**
+     * Kind
+     */
+    kind: 'movie' | 'tv' | null;
+    /**
+     * Name
+     *
+     * The disc as the alert names it ("Show S1 disc 2").
+     */
+    name: string;
+    /**
+     * Ready
+     *
+     * One tap can add it now.
+     */
+    ready: boolean;
+    /**
+     * Reason
+     *
+     * Why not, in a short sentence; null when ready.
+     */
+    reason: string | null;
+    /**
+     * Skipping
+     */
+    skipping: Array<QuickItemResponse>;
+};
+
+/**
+ * QuickApproveResult
+ */
+export type QuickApproveResult = {
+    /**
+     * Added
+     */
+    added: number;
+    /**
+     * Job Id
+     */
+    job_id: number;
+    /**
+     * Message
+     */
+    message: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Skipped
+     */
+    skipped: number;
+};
+
+/**
+ * QuickItemResponse
+ */
+export type QuickItemResponse = {
+    /**
+     * Label
+     *
+     * "S01E03", "Extra", "The film", "Discarded", "Not added".
+     */
+    label: string;
+    /**
+     * Title Id
+     */
+    title_id: number;
+    /**
+     * Title Index
+     */
+    title_index: number;
+    /**
+     * Why
+     *
+     * Why it is skipped; empty for one that is added.
+     */
+    why: string;
 };
 
 /**
@@ -8563,6 +8695,73 @@ export type ProcessMatchedTitlesApiJobsJobIdProcessMatchedPostResponses = {
 };
 
 export type ProcessMatchedTitlesApiJobsJobIdProcessMatchedPostResponse = ProcessMatchedTitlesApiJobsJobIdProcessMatchedPostResponses[keyof ProcessMatchedTitlesApiJobsJobIdProcessMatchedPostResponses];
+
+export type GetQuickApproveApiJobsJobIdQuickApproveGetData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/quick-approve';
+};
+
+export type GetQuickApproveApiJobsJobIdQuickApproveGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetQuickApproveApiJobsJobIdQuickApproveGetError = GetQuickApproveApiJobsJobIdQuickApproveGetErrors[keyof GetQuickApproveApiJobsJobIdQuickApproveGetErrors];
+
+export type GetQuickApproveApiJobsJobIdQuickApproveGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: QuickApproveResponse;
+};
+
+export type GetQuickApproveApiJobsJobIdQuickApproveGetResponse = GetQuickApproveApiJobsJobIdQuickApproveGetResponses[keyof GetQuickApproveApiJobsJobIdQuickApproveGetResponses];
+
+export type PostQuickApproveApiJobsJobIdQuickApprovePostData = {
+    /**
+     * Body
+     */
+    body?: QuickApproveBody | null;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/quick-approve';
+};
+
+export type PostQuickApproveApiJobsJobIdQuickApprovePostErrors = {
+    /**
+     * Not added: the reason is in `detail`.
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostQuickApproveApiJobsJobIdQuickApprovePostError = PostQuickApproveApiJobsJobIdQuickApprovePostErrors[keyof PostQuickApproveApiJobsJobIdQuickApprovePostErrors];
+
+export type PostQuickApproveApiJobsJobIdQuickApprovePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: QuickApproveResult;
+};
+
+export type PostQuickApproveApiJobsJobIdQuickApprovePostResponse = PostQuickApproveApiJobsJobIdQuickApprovePostResponses[keyof PostQuickApproveApiJobsJobIdQuickApprovePostResponses];
 
 export type ReIdentifyJobApiJobsJobIdReIdentifyPostData = {
     body: ReIdentifyRequest;

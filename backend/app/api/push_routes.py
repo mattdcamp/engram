@@ -9,6 +9,10 @@
 - ``PATCH /api/push/devices/{id}``: rename a device.
 - ``DELETE /api/push/devices/{id}``: stop alerts to a device.
 - ``POST /api/push/devices/{id}/test``: send it a test alert now.
+- ``GET /api/jobs/{id}/quick-approve``: whether one tap can add the disc to
+  the library, and what it would add and skip (``app.core.quick_approve``).
+- ``POST /api/jobs/{id}/quick-approve``: decide again and add it. 409 with a
+  short reason when it can't (or ``push_quick_approve`` is off).
 
 The private key never leaves the server, and neither does a device's endpoint
 or keys: the list carries a fingerprint (``endpoint_tag``) so a browser can
@@ -18,7 +22,9 @@ find its own row. State-changing requests are covered by the app-wide
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from datetime import datetime
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
@@ -26,7 +32,7 @@ from pydantic import BaseModel, Field
 from app.core import web_push
 from app.core.web_push import EndpointRefused
 from app.models.push import PushDevice
-from app.services import push_service
+from app.services import push_service, quick_approve_service
 
 router = APIRouter(prefix="/api", tags=["v2"])
 
@@ -157,3 +163,118 @@ async def test_push_device(device_id: int) -> PushTestResponse:
     if result is None:
         raise HTTPException(status_code=404, detail="No such device.")
     return PushTestResponse(sent=result.sent, removed=result.removed, message=result.message)
+
+
+# --- Quick approve from the review alert ----------------------------------------
+
+QUICK_OFF = "Quick approve is off. Turn it on in Settings, Notifications."
+
+
+class QuickItemResponse(BaseModel):
+    title_id: int
+    title_index: int
+    label: str = Field(description='"S01E03", "Extra", "The film", "Discarded", "Not added".')
+    why: str = Field(description="Why it is skipped; empty for one that is added.")
+
+
+class QuickApproveResponse(BaseModel):
+    """What one tap would do for a disc, or why it can't."""
+
+    job_id: int
+    name: str = Field(description='The disc as the alert names it ("Show S1 disc 2").')
+    enabled: bool = Field(description="The push_quick_approve setting.")
+    ready: bool = Field(description="One tap can add it now.")
+    reason: str | None = Field(description="Why not, in a short sentence; null when ready.")
+    kind: Literal["movie", "tv"] | None
+    adding: list[QuickItemResponse]
+    skipping: list[QuickItemResponse]
+    deletes_rips: int = Field(description="A film: other rips the add deletes from staging.")
+    digest: str = Field(
+        description="Changes when what the tap sends changes; pass it back as `expect`."
+    )
+
+
+class QuickApproveBody(BaseModel):
+    expect: str | None = Field(
+        default=None,
+        max_length=64,
+        description="The digest the screen showed. If the disc changed since, nothing is added.",
+    )
+
+
+class QuickApproveResult(BaseModel):
+    job_id: int
+    name: str
+    added: int
+    skipped: int
+    message: str
+
+
+def _items(rows) -> list[QuickItemResponse]:
+    return [QuickItemResponse(**asdict(row)) for row in rows]
+
+
+def _quick_response(evaluation, enabled: bool) -> QuickApproveResponse:
+    decision = evaluation.decision
+    ready = enabled and decision.ready
+    return QuickApproveResponse(
+        job_id=evaluation.job.id,
+        name=web_push.disc_name(evaluation.job),
+        enabled=enabled,
+        ready=ready,
+        reason=None if ready else (decision.reason if enabled else QUICK_OFF),
+        kind=decision.kind,
+        adding=_items(decision.adding),
+        skipping=_items(decision.skipping),
+        deletes_rips=decision.deletes_rips,
+        digest=decision.digest,
+    )
+
+
+async def _quick_enabled() -> bool:
+    from app.services.config_service import get_config
+
+    return getattr(await get_config(), "push_quick_approve", False) is True
+
+
+@router.get("/jobs/{job_id}/quick-approve", response_model=QuickApproveResponse)
+async def get_quick_approve(job_id: int) -> QuickApproveResponse:
+    """Whether one tap can add this disc to the library, and what it adds and skips. Read-only."""
+    evaluation = await quick_approve_service.evaluate(job_id)
+    if evaluation is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+    return _quick_response(evaluation, await _quick_enabled())
+
+
+@router.post(
+    "/jobs/{job_id}/quick-approve",
+    response_model=QuickApproveResult,
+    responses={409: {"description": "Not added: the reason is in `detail`."}},
+)
+async def post_quick_approve(
+    job_id: int, body: QuickApproveBody | None = None
+) -> QuickApproveResult:
+    """Add the disc to the library exactly as the review page's approve-all would.
+
+    Decides again first. Episodes already in the library are skipped, never
+    replaced; anything that wants a look is refused with 409.
+    """
+    if not await _quick_enabled():
+        raise HTTPException(status_code=409, detail=QUICK_OFF)
+    try:
+        evaluation = await quick_approve_service.approve(job_id, body.expect if body else None)
+    except quick_approve_service.QuickRefused as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if evaluation is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+    decision = evaluation.decision
+    added, skipped = len(decision.adding), len(decision.skipping)
+    message = f"Added {added} track{'s' if added != 1 else ''} to the library"
+    message += f", skipped {skipped}." if skipped else "."
+    return QuickApproveResult(
+        job_id=job_id,
+        name=web_push.disc_name(evaluation.job),
+        added=added,
+        skipped=skipped,
+        message=message,
+    )
