@@ -5,6 +5,7 @@ import { AppearanceSection } from '../settings/Appearance';
 import {
     AiSection,
     FoldersSection,
+    JellyfinSection,
     MatchingSection,
     MetadataSection,
     NamingSection,
@@ -24,6 +25,7 @@ const SECTIONS: { id: string; label: string; Body: ComponentType }[] = [
     { id: 'metadata', label: 'Metadata', Body: MetadataSection },
     { id: 'tools', label: 'Tools', Body: ToolsSection },
     { id: 'notifications', label: 'Notifications', Body: NotificationsSection },
+    { id: 'jellyfin', label: 'Jellyfin', Body: JellyfinSection },
     { id: 'appearance', label: 'Appearance', Body: AppearanceSection },
 ];
 

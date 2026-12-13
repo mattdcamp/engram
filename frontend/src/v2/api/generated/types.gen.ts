@@ -560,6 +560,26 @@ export type ConfigResponse = {
      */
     import_watch_path?: string | null;
     /**
+     * Jellyfin Api Key
+     */
+    jellyfin_api_key?: string;
+    /**
+     * Jellyfin Configured
+     */
+    jellyfin_configured?: boolean;
+    /**
+     * Jellyfin Public Url
+     */
+    jellyfin_public_url?: string;
+    /**
+     * Jellyfin Scan After Add
+     */
+    jellyfin_scan_after_add?: boolean;
+    /**
+     * Jellyfin Url
+     */
+    jellyfin_url?: string;
+    /**
      * Library Movies Path
      */
     library_movies_path: string;
@@ -931,6 +951,22 @@ export type ConfigUpdate = {
      * Import Watch Path
      */
     import_watch_path?: string | null;
+    /**
+     * Jellyfin Api Key
+     */
+    jellyfin_api_key?: string | null;
+    /**
+     * Jellyfin Public Url
+     */
+    jellyfin_public_url?: string | null;
+    /**
+     * Jellyfin Scan After Add
+     */
+    jellyfin_scan_after_add?: boolean | null;
+    /**
+     * Jellyfin Url
+     */
+    jellyfin_url?: string | null;
     /**
      * Library Movies Path
      */
@@ -2162,6 +2198,48 @@ export type ImportStartResponse = {
      * Job Ids
      */
     job_ids: Array<number>;
+};
+
+/**
+ * JellyfinLinkResponse
+ *
+ * Where a finished disc's movie or show is in Jellyfin.
+ *
+ * ``configured`` false: no Jellyfin address and key are saved, show nothing.
+ * ``found`` false: Jellyfin has not scanned it in yet (or could not be asked).
+ */
+export type JellyfinLinkResponse = {
+    /**
+     * Configured
+     */
+    configured: boolean;
+    /**
+     * Found
+     */
+    found: boolean;
+    /**
+     * Url
+     */
+    url?: string | null;
+};
+
+/**
+ * JellyfinValidationRequest
+ *
+ * Request model for the Jellyfin connection test.
+ *
+ * Both optional; blank means the saved value. The saved key is only ever sent
+ * to the saved address (see ``_may_use_stored_jellyfin_key``).
+ */
+export type JellyfinValidationRequest = {
+    /**
+     * Api Key
+     */
+    api_key?: string | null;
+    /**
+     * Url
+     */
+    url?: string | null;
 };
 
 /**
@@ -6030,6 +6108,36 @@ export type FlagDiscdbApiJobsJobIdFlagDiscdbPostResponses = {
     200: unknown;
 };
 
+export type GetJobJellyfinLinkApiJobsJobIdJellyfinGetData = {
+    body?: never;
+    path: {
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/jellyfin';
+};
+
+export type GetJobJellyfinLinkApiJobsJobIdJellyfinGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetJobJellyfinLinkApiJobsJobIdJellyfinGetError = GetJobJellyfinLinkApiJobsJobIdJellyfinGetErrors[keyof GetJobJellyfinLinkApiJobsJobIdJellyfinGetErrors];
+
+export type GetJobJellyfinLinkApiJobsJobIdJellyfinGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: JellyfinLinkResponse;
+};
+
+export type GetJobJellyfinLinkApiJobsJobIdJellyfinGetResponse = GetJobJellyfinLinkApiJobsJobIdJellyfinGetResponses[keyof GetJobJellyfinLinkApiJobsJobIdJellyfinGetResponses];
+
 export type SetJobNoteApiJobsJobIdNotePutData = {
     body: NoteRequest;
     path: {
@@ -8360,6 +8468,31 @@ export type ValidateFpcalcApiValidateFpcalcPostResponses = {
 };
 
 export type ValidateFpcalcApiValidateFpcalcPostResponse = ValidateFpcalcApiValidateFpcalcPostResponses[keyof ValidateFpcalcApiValidateFpcalcPostResponses];
+
+export type ValidateJellyfinApiValidateJellyfinPostData = {
+    body: JellyfinValidationRequest;
+    path?: never;
+    query?: never;
+    url: '/api/validate/jellyfin';
+};
+
+export type ValidateJellyfinApiValidateJellyfinPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ValidateJellyfinApiValidateJellyfinPostError = ValidateJellyfinApiValidateJellyfinPostErrors[keyof ValidateJellyfinApiValidateJellyfinPostErrors];
+
+export type ValidateJellyfinApiValidateJellyfinPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ValidationResponse;
+};
+
+export type ValidateJellyfinApiValidateJellyfinPostResponse = ValidateJellyfinApiValidateJellyfinPostResponses[keyof ValidateJellyfinApiValidateJellyfinPostResponses];
 
 export type ValidateMakemkvApiValidateMakemkvPostData = {
     body: ValidationRequest;
