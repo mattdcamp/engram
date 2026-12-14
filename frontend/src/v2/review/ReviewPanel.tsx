@@ -22,6 +22,7 @@ import {
     type ReviewPlan,
     type ReviewTrack,
 } from '../api/queries';
+import { acceptAiSuggestion, askAiAboutTrack } from '../api/ai';
 import { cancelMutation } from '../api/dashboard';
 import { configQuery } from '../api/settings';
 import { CommandButton } from '../commands/CommandButton';
@@ -57,9 +58,14 @@ import { IdentityStep } from './IdentityStep';
 import { MovieConfirm } from './MovieConfirm';
 import { fillInOrder } from './fillInOrder';
 import { contestedEpisode, otherSource, startRematch, type Rematch } from './rematch';
+import { activityOf, aiSuggestionOf } from './aiFacts';
+import { TrackAi } from './TrackAi';
 import { progressText, seasonProgress } from './seasonProgress';
 import { SourceBadges } from './SourceBadges';
 import { TrackRow, type TrackControl } from './TrackRow';
+
+/** AI providers that run on the user's own machine and need no key (as v1's `isLocalProvider`). */
+const LOCAL_AI_PROVIDERS = ['ollama', 'lmstudio'];
 
 /** Track states that have a file on disk to look at. */
 const RIPPED = new Set(['review', 'matched', 'matching', 'completed']);
@@ -185,7 +191,53 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
         },
         onError: () => setAskingRematch(false),
     });
-    const all = [reviewTitle, reviewBatch, startRip, rerip, fileAsExtras, askAi, discard, rematch];
+    // Asking the AI about one track: which tracks are waiting on it, and why an ask made no suggestion.
+    const [aiAsking, setAiAsking] = useState<ReadonlySet<number>>(new Set());
+    const [aiFeedback, setAiFeedback] = useState<ReadonlyMap<number, string>>(new Map());
+    // As v1: offered when AI episode matching is on and a provider can be called.
+    const aiReady =
+        !!config?.ai_episode_matching_enabled &&
+        (LOCAL_AI_PROVIDERS.includes(config.ai_provider) || config.ai_api_key === '***');
+    const askAiOne = async (track: ReviewTrack, force: boolean) => {
+        const id = track.title_id;
+        const say = (text: string | null) =>
+            setAiFeedback((prev) => {
+                const next = new Map(prev);
+                if (text) next.set(id, text);
+                else next.delete(id);
+                return next;
+            });
+        // The AI matches within one season: a disc with none needs the season picked above (saved on the disc).
+        const pickedSeason = job.detected_season == null ? season : null;
+        if (job.detected_season == null && pickedSeason == null) {
+            say('Choose the season first, then try again.');
+            return;
+        }
+        say(null);
+        setAiAsking((prev) => new Set(prev).add(id));
+        const outcome = await askAiAboutTrack(jobId, id, { force, ...(pickedSeason != null ? { season: pickedSeason } : {}) });
+        setAiAsking((prev) => {
+            const next = new Set(prev);
+            next.delete(id);
+            return next;
+        });
+        say(outcome);
+        void queryClient.invalidateQueries({ queryKey: titlesKey(jobId) });
+        void queryClient.invalidateQueries({ queryKey: reviewPlanKey(jobId) });
+    };
+    const acceptAi = useMutation({
+        mutationFn: async ({ track, code }: { track: ReviewTrack; code: string }) => {
+            await acceptAiSuggestion(jobId, track.title_id, code);
+            // The track now carries the AI's episode as its match.
+            setChoices((prev) => new Map([...prev].filter(([id]) => id !== track.title_id)));
+            forget([track.title_id]);
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: reviewPlanKey(jobId) }),
+                queryClient.invalidateQueries({ queryKey: titlesKey(jobId) }),
+            ]);
+        },
+    });
+    const all = [reviewTitle, reviewBatch, startRip, rerip, fileAsExtras, askAi, discard, rematch, acceptAi];
     const busy = all.some((m) => m.isPending);
     const failure = all.find((m) => m.error)?.error;
 
@@ -533,6 +585,18 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                     perform: () => rematch.mutate({ kind: 'conflict', episode: contested, tracks: decidable }),
                 });
             }
+            if (aiReady) {
+                const asked = !!aiSuggestionOf(titleOf.get(track.title_id));
+                const working = aiAsking.has(track.title_id) || activityOf(titleOf.get(track.title_id))?.source === 'ai_check';
+                commands.push({
+                    id: `review.ask-ai.${track.title_id}`,
+                    // Again: with the current AI settings, replacing the saved suggestion if it finds one.
+                    name: asked ? 'Try AI again' : 'Try AI match',
+                    enabled: !busy && !working,
+                    busy: working,
+                    perform: () => void askAiOne(track, asked),
+                });
+            }
             commands.push({
                 id: `review.rematch.${track.title_id}`,
                 name: 'Re-match',
@@ -715,6 +779,25 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                                     actions={trackActions(track)}
                                     destination={destinationOf.get(track.title_id)}
                                     comparison={comparisonOf(track)}
+                                    ai={
+                                        isTv ? (
+                                            <TrackAi
+                                                title={titleOf.get(track.title_id)}
+                                                trackLabel={`Track #${track.title_index}`}
+                                                season={activeSeason}
+                                                code={codeFor(track, choices)}
+                                                feedback={aiFeedback.get(track.title_id)}
+                                                canAccept={
+                                                    reviewing &&
+                                                    decidableIds.has(track.title_id) &&
+                                                    !busy &&
+                                                    !aiAsking.has(track.title_id) &&
+                                                    activityOf(titleOf.get(track.title_id))?.source !== 'ai_check'
+                                                }
+                                                onAccept={(code) => acceptAi.mutate({ track, code })}
+                                            />
+                                        ) : undefined
+                                    }
                                     previewJobId={RIPPED.has(track.state) ? jobId : undefined}
                                     selection={
                                         decidableIds.has(track.title_id)

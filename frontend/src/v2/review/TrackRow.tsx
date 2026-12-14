@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Comparison, Destination, ReviewTrack } from '../api/queries';
 import { CommandButton } from '../commands/CommandButton';
 import type { Command } from '../commands/types';
@@ -67,6 +67,7 @@ export function TrackRow({
     previewJobId,
     destination,
     comparison,
+    ai,
 }: {
     track: ReviewTrack;
     /** "S01E03 · The Train Job" for a track already matched, when it isn't being decided here. */
@@ -82,6 +83,8 @@ export function TrackRow({
     destination?: Destination;
     /** The library copy this track would replace, beside it: given only for a track already there. */
     comparison?: Comparison | null;
+    /** What the AI is doing with this track and what it suggested (see `TrackAi`). */
+    ai?: ReactNode;
 }) {
     const [previewing, setPreviewing] = useState(false);
     return (
@@ -132,6 +135,7 @@ export function TrackRow({
                         {destination.problem}
                     </p>
                 )}
+                {ai}
             </div>
             <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-80 sm:shrink-0">
                 {control.kind === 'episode' && (
