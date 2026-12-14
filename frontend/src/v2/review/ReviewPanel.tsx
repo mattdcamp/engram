@@ -61,6 +61,8 @@ import { contestedEpisode, otherSource, startRematch, type Rematch } from './rem
 import { activityOf, aiSuggestionOf } from './aiFacts';
 import { TrackAi } from './TrackAi';
 import { progressText, seasonProgress } from './seasonProgress';
+import { episodeHolders, heldByOthers } from './episodeCoverage';
+import { SeasonEpisodes } from './SeasonEpisodes';
 import { SourceBadges } from './SourceBadges';
 import { TrackRow, type TrackControl } from './TrackRow';
 
@@ -329,6 +331,8 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
     };
 
     const tv = isTv ? tvAction(plan, choices, resolutions, inLibrary) : null;
+    // Which tracks are set to each episode, for the pickers' "also #N" marks.
+    const holders = episodeHolders(decidable, choices);
     // How far along the season is, with the choices as they stand.
     const progress =
         isTv && reviewing
@@ -538,7 +542,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
             return {
                 kind: 'episode',
                 code,
-                options: episodeOptions(episodes, activeSeason, [code, track.matched_episode]),
+                options: episodeOptions(episodes, activeSeason, [code, track.matched_episode], heldByOthers(holders, track)),
                 conflict: !!tv?.conflicts.has(track.title_id),
                 onChange: (next: Code) => {
                     setChoices((prev) => new Map(prev).set(track.title_id, next));
@@ -715,6 +719,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                     ))}
                 </div>
             )}
+            {progress && episodes && <SeasonEpisodes episodes={episodes} tracks={plan.tracks} choices={choices} />}
             {isTv && reviewing && roster && !roster.available && (
                 <p className="border-t border-line px-3 py-2 text-sm break-words text-muted">
                     Episode names aren&apos;t available{roster.reason ? ` (${roster.reason})` : ''}. Numbered episodes are
