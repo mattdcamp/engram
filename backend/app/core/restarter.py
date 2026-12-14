@@ -2,8 +2,9 @@
 
 Distinct from the updater's swap-and-relaunch: nothing is replaced, the same
 executable is simply started again once this process has released its port.
-Only packaged (frozen) builds can do that for themselves. A source run has no
-supervisor to bring it back, and Docker relies on the container's restart
+Only packaged (frozen) builds can do that for themselves. In a Kubernetes pod
+the process exits cleanly and the kubelet starts the container again. A source
+run has no supervisor to bring it back, and plain Docker may have no restart
 policy, so both get instructions instead of a button.
 
 ``RESTART_REQUIRED_FIELDS`` is the one place that says which settings are read
@@ -13,7 +14,9 @@ carries no list of its own that could drift from the backend.
 
 import logging
 import os
+import signal
 import sys
+import threading
 from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
 
@@ -55,9 +58,18 @@ class RestartSupport:
     hint: str
 
 
+def in_kubernetes() -> bool:
+    """True inside a Kubernetes pod: the kubelet sets this variable in every container."""
+    return bool(os.environ.get("KUBERNETES_SERVICE_HOST"))
+
+
 def restart_support() -> RestartSupport:
     if is_frozen():
         return RestartSupport("packaged", True, "")
+    if in_kubernetes():
+        # The pod's restart policy brings the container back after a clean exit.
+        # Plain Docker can't be told apart from "no restart policy", so it isn't.
+        return RestartSupport("kubernetes", True, "")
     if os.path.exists("/.dockerenv"):
         return RestartSupport(
             "docker",
@@ -97,6 +109,37 @@ def render_restart_bat(*, exe: str, args: list[str], pid: int, log_path: str) ->
             "",
         ]
     )
+
+
+# How long a graceful shutdown may take before the process exits anyway. An
+# open stream (a track preview, say) would otherwise hold uvicorn up for good,
+# and nothing else is going to stop this pod.
+KUBERNETES_EXIT_GRACE_SECONDS = 60.0
+
+
+def _force_exit() -> None:
+    logger.warning(
+        "Restart: shutdown still running after %ss; exiting anyway",
+        KUBERNETES_EXIT_GRACE_SECONDS,
+    )
+    os._exit(1)
+
+
+def exit_for_kubernetes_restart() -> None:
+    """Shut down as a pod stop would, so the kubelet starts the container again.
+
+    In the image, the entrypoint ``exec``s uvicorn (through gosu), so uvicorn is
+    PID 1 and has its own SIGTERM handler: sending SIGTERM to ourselves runs its
+    graceful shutdown (open requests finish, then the app's shutdown stops the
+    drive sentinel and background tasks) and the process exits. Call it only
+    after the HTTP response has gone out. A timer forces the exit if the
+    shutdown hangs.
+    """
+    timer = threading.Timer(KUBERNETES_EXIT_GRACE_SECONDS, _force_exit)
+    timer.daemon = True
+    timer.start()
+    logger.info("Restarting: shutting down for Kubernetes to start the container again")
+    os.kill(os.getpid(), signal.SIGTERM)
 
 
 def restart_now() -> None:

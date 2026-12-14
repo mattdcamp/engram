@@ -1,9 +1,10 @@
 /**
  * Restart Engram, so settings read only at startup take effect.
  *
- * The server decides everything: only the packaged desktop build can restart
- * itself (a container or a source run can't, so the button stays off with the
- * reason), and it refuses while a disc is busy. While sign-in is on, the button
+ * The server decides everything: the packaged desktop build relaunches itself
+ * and in Kubernetes the pod's container is started again; plain Docker and a
+ * source run can't restart themselves, so the button stays off with the
+ * reason. It refuses while a disc is busy. While sign-in is on, the button
  * is offered to admins only.
  */
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -13,6 +14,14 @@ import { errorText } from '../api/queries';
 import { restartEngram, restartStatusQuery, serverAnswers, waitForRestart } from '../api/settings';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { buttonClass, CheckResult } from './fields';
+
+/**
+ * How long to wait for Engram to answer again. A pod starts a new container
+ * and loads its models before it answers, which can take a minute or two.
+ */
+function restartWaitSeconds(mode: string | undefined): number {
+    return mode === 'kubernetes' ? 300 : 60;
+}
 
 /** Why the button is off, or null when it can be pressed. */
 function restartBlocker({
@@ -27,7 +36,7 @@ function restartBlocker({
     if (statusError) return `Couldn’t check whether Engram can restart: ${errorText(statusError)}`;
     if (!status) return 'Checking…';
     if (!status.can_restart) {
-        return 'Engram can restart itself only as the desktop app. Here, restart it where it runs: its container, pod or service.';
+        return 'Engram can restart itself only as the desktop app or in Kubernetes. Here, restart it where it runs: its container or service.';
     }
     if (!canChange) return 'Only an admin can restart Engram.';
     if (status.active_jobs) {
@@ -37,10 +46,10 @@ function restartBlocker({
 }
 
 export function RestartSection({
-    wait = () => waitForRestart(serverAnswers),
+    wait = (mode) => waitForRestart(serverAnswers, { tries: restartWaitSeconds(mode) }),
     reload = () => window.location.reload(),
 }: {
-    wait?: () => Promise<boolean>;
+    wait?: (mode: string | undefined) => Promise<boolean>;
     reload?: () => void;
 }) {
     const status = useQuery(restartStatusQuery());
@@ -58,7 +67,7 @@ export function RestartSection({
         onSuccess: async () => {
             setConfirming(false);
             setPhase('restarting');
-            if (await wait()) reload();
+            if (await wait(status.data?.mode)) reload();
             else setPhase('lost');
         },
         onError: () => {
@@ -76,7 +85,8 @@ export function RestartSection({
             </div>
             <div className="flex flex-col gap-1.5 rounded-lg border border-line bg-surface px-3 py-2.5">
                 <p className="text-sm text-muted text-pretty">
-                    Some settings take effect only after Engram restarts. A restart takes about a minute.
+                    Some settings take effect only after Engram restarts. A restart takes{' '}
+                    {status.data?.mode === 'kubernetes' ? 'a minute or two' : 'about a minute'}.
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
                     <button
