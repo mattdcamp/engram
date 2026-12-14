@@ -28,14 +28,24 @@ describe('disc cards, one per phase', () => {
         expect(item).toHaveTextContent(text);
     });
 
-    it('a disc waiting on a name links to its review page', async () => {
+    it('a ripping disc waiting on a name asks for it on the card', async () => {
         stubServer();
         await renderHome({
             jobs: [job({ id: 9, state: 'ripping', volume_label: 'DVD_VIDEO', identity_prompt_json: JSON.stringify({ kind: 'name', reason: 'x' }) })],
         });
         const item = await card('DVD_VIDEO');
         expect(item).toHaveTextContent('Needs a name (still ripping)');
+        expect(within(item).getByTestId('identity-question')).toHaveTextContent('Engram keeps ripping while it waits.');
+        expect(within(item).getByRole('button', { name: 'Needs a name: DVD_VIDEO' })).toHaveTextContent('Name it');
+        expect(within(item).queryByRole('button', { name: /Wrong title/ })).not.toBeInTheDocument();
+    });
+
+    it('a disc in review waiting on a name links to its review page', async () => {
+        stubServer();
+        await renderHome({ jobs: [job({ id: 9, state: 'review_needed', volume_label: 'DVD_VIDEO', review_reason: 'Disc label unreadable' })] });
+        const item = await card('DVD_VIDEO');
         expect(within(item).getByRole('link', { name: 'Needs a name' })).toHaveAttribute('href', '/review/9');
+        expect(within(item).queryByTestId('identity-question')).not.toBeInTheDocument();
     });
 
     it('a review card links to review and says whether the disc has been read', async () => {
