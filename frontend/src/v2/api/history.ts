@@ -10,8 +10,10 @@ import {
     applyHistoryEditApiHistoryJobIdEditApplyPostMutation,
     getHistoryDetailApiHistoryJobIdGetOptions,
     getHistoryDetailApiHistoryJobIdGetQueryKey,
+    getJobDetailApiJobsJobIdDetailGetOptions,
     getJobHistoryApiJobsHistoryGetInfiniteOptions,
     getJobHistoryApiJobsHistoryGetOptions,
+    getJobStatsApiJobsStatsGetOptions,
     getLibraryDriftApiHistoryDriftGetOptions,
     getSpotChecksApiHistorySpotChecksGetOptions,
     previewHistoryEditApiHistoryJobIdEditPreviewPostMutation,
@@ -37,7 +39,8 @@ export type {
 /** How many discs one page of the list holds. A shorter page is the last. */
 export const HISTORY_PAGE_SIZE = 30;
 
-export type HistoryOutcomeFilter = 'filed' | 'failed' | 'cancelled';
+/** `review` is not an outcome on the server: it lists discs still waiting in review (`state=review_needed`). */
+export type HistoryOutcomeFilter = 'filed' | 'failed' | 'cancelled' | 'review';
 export type HistoryTypeFilter = 'movie' | 'tv';
 
 /** The list's search and filters, as kept in the page address. */
@@ -58,7 +61,7 @@ export function parseHistoryFilters(search: Record<string, unknown>): HistoryFil
     const q = text(search.q);
     if (q) filters.q = q.slice(0, 200);
     if (search.type === 'movie' || search.type === 'tv') filters.type = search.type;
-    if (search.outcome === 'filed' || search.outcome === 'failed' || search.outcome === 'cancelled') {
+    if (search.outcome === 'filed' || search.outcome === 'failed' || search.outcome === 'cancelled' || search.outcome === 'review') {
         filters.outcome = search.outcome;
     }
     const from = text(search.from);
@@ -73,7 +76,7 @@ function historyQueryParams(filters: HistoryFilters): NonNullable<GetJobHistoryA
         per_page: HISTORY_PAGE_SIZE,
         ...(filters.q ? { q: filters.q } : {}),
         ...(filters.type ? { content_type: filters.type } : {}),
-        ...(filters.outcome ? { outcome: filters.outcome } : {}),
+        ...(filters.outcome === 'review' ? { state: 'review_needed' as const } : filters.outcome ? { outcome: filters.outcome } : {}),
         ...(filters.from ? { date_from: filters.from } : {}),
         ...(filters.to ? { date_to: filters.to } : {}),
     };
@@ -155,4 +158,26 @@ export const tmdbSearchQuery = (query: string) => ({
         const results = (data as { results?: unknown } | null)?.results;
         return Array.isArray(results) ? (results as TmdbResult[]) : [];
     },
+});
+
+/** Whether the CSV export can hold what the list shows (it can't filter to discs waiting in review). */
+export const canExportHistory = (filters: HistoryFilters): boolean => filters.outcome !== 'review';
+
+/**
+ * Totals for the discs the list shows (same search and filters), and the discs
+ * added per day over the last 14 days, oldest first.
+ */
+export const historyStatsQuery = (filters: HistoryFilters) => {
+    const { per_page: _page, ...query } = historyQueryParams(filters);
+    return { ...getJobStatsApiJobsStatsGetOptions({ query }), staleTime: 60_000, meta: { localCopy: false } };
+};
+
+/**
+ * The job's own record behind a History page: staging and library folders,
+ * subtitle download counts, the disc's content hash and TheDiscDB match. A
+ * finished disc's record rarely changes, so it is asked for once a minute at most.
+ */
+export const jobRecordQuery = (jobId: number) => ({
+    ...getJobDetailApiJobsJobIdDetailGetOptions({ path: { job_id: jobId } }),
+    staleTime: 60_000,
 });

@@ -20,6 +20,7 @@ export const OUTCOME_LABELS: Record<string, string> = {
     failed: 'Failed',
     cancelled: 'Cancelled',
     in_progress: 'In progress',
+    review: 'Needs review',
 };
 
 export const OUTCOME_TONES: Record<string, string> = {
@@ -27,6 +28,7 @@ export const OUTCOME_TONES: Record<string, string> = {
     failed: 'border-bad/40 text-bad',
     cancelled: 'border-line text-muted',
     in_progress: 'border-accent/40 text-accent',
+    review: 'border-warn/40 text-warn',
 };
 
 const WHEN = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });

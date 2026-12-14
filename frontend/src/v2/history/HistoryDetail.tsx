@@ -16,6 +16,7 @@ import { DiscNote } from '../ui/DiscNote';
 import { RipGraph } from '../ui/RipGraph';
 import { useCommands } from '../commands/useCommands';
 import { clock, plural } from '../format';
+import { DiscRecord } from './DiscRecord';
 import { IdentityEdit, TrackEdit } from './EditForms';
 import { HistoryPoster } from './HistoryPoster';
 import { JellyfinLink } from './JellyfinLink';
@@ -348,6 +349,8 @@ export function HistoryDetail() {
             <Section title="Rip speeds">
                 <RipGraph jobId={detail.id} finished />
             </Section>
+
+            <DiscRecord jobId={detail.id} />
 
             {detail.edits.length > 0 && (
                 <Section title="Changed since it was added">
