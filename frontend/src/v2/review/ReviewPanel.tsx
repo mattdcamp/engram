@@ -52,6 +52,7 @@ import {
     type Resolutions,
 } from './decisions';
 import { episodeLabel, episodeOptions } from './episodeOptions';
+import { EpisodeOrdering } from './EpisodeOrdering';
 import { IdentityStep } from './IdentityStep';
 import { MovieConfirm } from './MovieConfirm';
 import { fillInOrder } from './fillInOrder';
@@ -655,6 +656,18 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                     Episode names aren&apos;t available{roster.reason ? ` (${roster.reason})` : ''}. Numbered episodes are
                     offered instead.
                 </p>
+            )}
+            {isTv && reviewing && roster?.available && (
+                <EpisodeOrdering
+                    jobId={jobId}
+                    roster={roster}
+                    onRematching={() => {
+                        setChoices(new Map());
+                        setResolutions(new Map());
+                        setSelected(new Set());
+                        setNote('Matching every track again.');
+                    }}
+                />
             )}
 
             {bulk.length > 0 && (
