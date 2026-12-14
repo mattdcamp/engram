@@ -65,6 +65,13 @@ function Frame() {
         },
         { id: 'go.settings', name: 'Go to settings', section: 'Go to', perform: () => void navigate({ to: '/settings' }) },
         {
+            id: 'system.restart',
+            name: 'Restart Engram',
+            section: 'System',
+            keywords: 'reboot reload apply settings',
+            perform: () => void navigate({ to: '/settings', hash: 'restart' }),
+        },
+        {
             id: 'go.old-interface',
             name: 'Open the old interface',
             section: 'Go to',

@@ -15,6 +15,7 @@ import {
     rosterQuery,
     startRipMutation,
     titlesKey,
+    titlesQuery,
     type DestinationDecision,
     type Job,
     type ReviewGroup,
@@ -54,6 +55,7 @@ import { episodeLabel, episodeOptions } from './episodeOptions';
 import { IdentityStep } from './IdentityStep';
 import { MovieConfirm } from './MovieConfirm';
 import { fillInOrder } from './fillInOrder';
+import { contestedEpisode, otherSource, startRematch, type Rematch } from './rematch';
 import { progressText, seasonProgress } from './seasonProgress';
 import { SourceBadges } from './SourceBadges';
 import { TrackRow, type TrackControl } from './TrackRow';
@@ -147,7 +149,42 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
     const discard = useMutation(cancelMutation());
     const [discarding, setDiscarding] = useState(false);
     const { data: config } = useQuery(configQuery());
-    const all = [reviewTitle, reviewBatch, startRip, rerip, fileAsExtras, askAi, discard];
+    // The tracks' match records (which source each match came from), for switching a track's source.
+    const { data: titleList } = useQuery({ ...titlesQuery(jobId), enabled: isTv });
+    const titleOf = new Map((Array.isArray(titleList) ? titleList : []).map((t) => [t.id, t]));
+    const [askingRematch, setAskingRematch] = useState(false);
+    /**
+     * Start a re-match, then wait for the plan to show the tracks working
+     * before the card can be used again, so a disc mid re-match can't be
+     * approved on the old answers. The new answers arrive live.
+     */
+    const rematch = useMutation({
+        mutationFn: async (request: Rematch) => {
+            const started = await startRematch(jobId, request);
+            // Choices made for these tracks were about their old match.
+            if (started.titleIds === 'all') {
+                setChoices(new Map());
+                setResolutions(new Map());
+                setSelected(new Set());
+            } else {
+                const ids = new Set(started.titleIds);
+                setChoices((prev) => new Map([...prev].filter(([id]) => !ids.has(id))));
+                forget(started.titleIds);
+            }
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: reviewPlanKey(jobId) }),
+                queryClient.invalidateQueries({ queryKey: titlesKey(jobId) }),
+                started.titleIds === 'all' ? queryClient.invalidateQueries({ queryKey: jobsKey() }) : null,
+            ]);
+            return started.note;
+        },
+        onSuccess: (started) => {
+            setAskingRematch(false);
+            setNote(started);
+        },
+        onError: () => setAskingRematch(false),
+    });
+    const all = [reviewTitle, reviewBatch, startRip, rerip, fileAsExtras, askAi, discard, rematch];
     const busy = all.some((m) => m.isPending);
     const failure = all.find((m) => m.error)?.error;
 
@@ -262,7 +299,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
         if (action.code === 'start_rip') {
             return [make(action.label, () => startRip.mutate({ path }, then('The rip has started.')))];
         }
-        if (!reviewing) return [make(action.label, () => {}, false)];
+        if (!reviewing) return [make(isTv && job.state === 'matching' ? 'Matching again…' : action.label, () => {}, false)];
         if (action.code === 'identify') return [make(action.label, () => setIdentifying(true))];
         if (action.code === 'file_movie') {
             return [make(feature ? movieLabel(plan, feature) : action.label, () => setConfirming(true), action.enabled && !!feature)];
@@ -282,9 +319,11 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
             return [make(action.label, () => fileAsExtras.mutate({ path }, then('Added as extras.')), action.enabled)];
         }
         if (tv) {
+            // A track still matching (after a re-match, say) holds the whole disc: say that, not what it would add.
+            const working = plan.blockers.find((b) => b.code === 'in_progress');
             return [
                 make(
-                    checking && tv.enabled ? 'Checking the library…' : tv.label,
+                    working ? `Wait: ${working.text}` : checking && tv.enabled ? 'Checking the library…' : tv.label,
                     () =>
                         reviewBatch.mutate(
                             { path, body: { decisions: tv.decisions } },
@@ -398,7 +437,26 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                           );
                       },
                   },
+                  {
+                      id: 'review.rematch-selected',
+                      name: 'Re-match',
+                      section: 'Review',
+                      keywords: 'match again redo',
+                      enabled: !busy,
+                      busy: rematch.isPending,
+                      perform: () => rematch.mutate({ kind: 'tracks', tracks: picked }),
+                  },
               ];
+    /** Every track matched again, as a new disc would be: the disc leaves review while it runs. */
+    const rematchAll: Command = {
+        id: 'review.rematch-all',
+        name: 'Re-match all tracks',
+        section: 'Review',
+        keywords: 'match again redo every',
+        enabled: isTv && reviewing && !busy,
+        busy: rematch.isPending,
+        perform: () => setAskingRematch(true),
+    };
     const identify: Command = {
         id: 'review.identify',
         name: 'Change what this disc is',
@@ -415,7 +473,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
         busy: discard.isPending,
         perform: () => setDiscarding(true),
     };
-    useCommands([...primary, ...bulk, ...onPicked, identify, discardDisc]);
+    useCommands([...primary, ...bulk, ...onPicked, identify, rematchAll, discardDisc]);
 
     const control = (track: ReviewTrack): TrackControl => {
         if (!reviewing) return { kind: 'none' };
@@ -463,6 +521,33 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
             });
             commands.push(choose('skip', 'Skip'), choose('rename', 'Keep both'), choose('overwrite', 'Replace'));
         }
+        // Match a TV track again: closely, from the other source, or with every track on its contested episode.
+        if (isTv && decidableIds.has(track.title_id) && track.suggested_action !== 'rerip') {
+            const contested = tv?.conflicts.has(track.title_id) ? contestedEpisode(track, decidable, choices) : null;
+            if (contested) {
+                commands.push({
+                    id: `review.rematch-conflict.${track.title_id}`,
+                    name: `Re-match the tracks on ${contested}`,
+                    enabled: !busy,
+                    perform: () => rematch.mutate({ kind: 'conflict', episode: contested, tracks: decidable }),
+                });
+            }
+            commands.push({
+                id: `review.rematch.${track.title_id}`,
+                name: 'Re-match',
+                enabled: !busy,
+                perform: () => rematch.mutate({ kind: 'track', track, source: 'engram', deep: true }),
+            });
+            const source = otherSource(titleOf.get(track.title_id));
+            if (source) {
+                commands.push({
+                    id: `review.use-${source}.${track.title_id}`,
+                    name: source === 'discdb' ? "Use TheDiscDB's match" : "Use Engram's match",
+                    enabled: !busy,
+                    perform: () => rematch.mutate({ kind: 'track', track, source, deep: false }),
+                });
+            }
+        }
         return commands;
     };
 
@@ -480,7 +565,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                     <SourceBadges sources={plan.identity_sources} label="Where the disc's identity came from" />
                 </div>
             )}
-            {(plan.review_reason || plan.blockers.length > 0 || identify.enabled || dialogue) && (
+            {(plan.review_reason || plan.blockers.length > 0 || identify.enabled || (isTv && reviewing) || dialogue) && (
                 <div className="flex flex-col gap-2 border-t border-line px-3 py-2">
                     {plan.review_reason && plan.review_reason !== dialogue?.sentence && (
                         <p className="text-sm break-words text-muted">{plan.review_reason}</p>
@@ -508,12 +593,19 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                             ))}
                         </ul>
                     )}
-                    {identify.enabled && (
-                        <div>
-                            <CommandButton command={identify} look="plain" className="-ml-3" />
+                    {(identify.enabled || (isTv && reviewing)) && (
+                        <div className="-ml-3 flex flex-wrap">
+                            {identify.enabled && <CommandButton command={identify} look="plain" />}
+                            {isTv && reviewing && <CommandButton command={rematchAll} look="plain" />}
                         </div>
                     )}
                 </div>
+            )}
+            {isTv && (job.state === 'matching' || plan.job_state === 'matching') && (
+                <p role="status" className="border-t border-line px-3 py-2 text-sm break-words text-muted" data-rematching>
+                    Engram is matching this disc&apos;s tracks again. The tracks update here as answers come in; the
+                    disc can be approved once it is back in review.
+                </p>
             )}
 
             {(identifying || (reviewing && action.code === 'identify')) && (
@@ -680,6 +772,26 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                         kept in History as cancelled.
                     </p>
                     <p className="mt-2">{stagingAfterDiscard(config)}</p>
+                </ConfirmDialog>
+            )}
+
+            {askingRematch && (
+                <ConfirmDialog
+                    title="Re-match every track?"
+                    confirmLabel="Re-match all"
+                    busyLabel="Starting…"
+                    busy={rematch.isPending}
+                    onCancel={() => setAskingRematch(false)}
+                    onConfirm={() => rematch.mutate({ kind: 'disc' })}
+                >
+                    <p>
+                        {jobName(job)}: Engram matches every track again, as it would a new disc. The choices on this
+                        page are dropped.
+                    </p>
+                    <p className="mt-2">
+                        The disc leaves review while it runs. If Engram is then sure of every track, it may be added to
+                        the library without coming back here, as a new disc would.
+                    </p>
                 </ConfirmDialog>
             )}
 

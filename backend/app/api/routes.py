@@ -40,7 +40,8 @@ from app.api.guards import (
     require_debug,
     require_localhost,
     require_localhost_or_lan,
-    require_trusted_host,
+    require_restart_access,
+    require_restart_status_access,
 )
 from app.config import settings
 from app.core.analyst import find_alternate_versions
@@ -59,6 +60,7 @@ from app.core.media_formats import (
 from app.core.restarter import (
     RESTART_REQUIRED_FIELDS,
     changed_restart_fields,
+    exit_for_kubernetes_restart,
     restart_now,
     restart_support,
 )
@@ -6472,7 +6474,7 @@ async def skip_update_version(body: SkipVersionRequest):
     return {"ok": True}
 
 
-@router.get("/restart/status", dependencies=[Depends(require_localhost_or_lan)])
+@router.get("/restart/status", dependencies=[Depends(require_restart_status_access)])
 async def restart_status() -> dict:
     """Whether Engram can restart itself, and whether a job is in the way (#722)."""
     support = restart_support()
@@ -6492,16 +6494,18 @@ async def restart_status() -> dict:
 @router.post(
     "/restart",
     dependencies=[
-        Depends(require_localhost_or_lan),
+        # Sign-in on: loopback or a signed-in admin. Off: loopback/LAN and a
+        # trusted Host, as before.
+        Depends(require_restart_access),
         Depends(require_custom_header),
-        Depends(require_trusted_host),
     ],
 )
 async def restart_backend(background_tasks: BackgroundTasks):
-    """Relaunch a packaged build so startup-only settings apply (#722).
+    """Restart so startup-only settings apply (#722).
 
-    Same guards as ``/updates/restart``: packaged builds only, and never while a
-    disc operation is running. The relaunch runs after the response is sent.
+    A packaged build relaunches itself; in Kubernetes the process shuts down and
+    the kubelet starts the container again. Never while a disc operation is
+    running. The restart runs after the response is sent.
     """
     support = restart_support()
     if not support.can_restart:
@@ -6516,6 +6520,11 @@ async def restart_backend(background_tasks: BackgroundTasks):
             # Re-check: a disc inserted since the guard above would start makemkvcon,
             # which the exec/exit below would orphan.
             await update_checker._check_no_active_jobs()
+            if support.mode == "kubernetes":
+                # uvicorn's graceful shutdown runs the app's own shutdown
+                # (job_manager.stop() included), so nothing is stopped here.
+                exit_for_kubernetes_restart()
+                return
             from app.services.job_manager import job_manager
 
             # Stop the drive sentinel and background tasks first, as shutdown does.
