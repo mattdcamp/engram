@@ -15,6 +15,7 @@ import {
     getJobHistoryApiJobsHistoryGetOptions,
     getLibraryDriftApiHistoryDriftGetOptions,
     getSpotChecksApiHistorySpotChecksGetOptions,
+    openJobStagingApiJobsJobIdOpenStagingPostMutation,
     previewHistoryEditApiHistoryJobIdEditPreviewPostMutation,
     removeFromHistoryApiHistoryJobIdDeleteMutation,
     removeManyFromHistoryApiHistoryRemovePostMutation,
@@ -163,3 +164,9 @@ export const tmdbSearchQuery = (query: string) => ({
         return Array.isArray(results) ? (results as TmdbResult[]) : [];
     },
 });
+
+/**
+ * Open a failed job's staging folder in the file manager of the machine running
+ * Engram. Host-only, so offered only when the recovery answer says `can_open`.
+ */
+export const openStagingMutation = () => openJobStagingApiJobsJobIdOpenStagingPostMutation();
