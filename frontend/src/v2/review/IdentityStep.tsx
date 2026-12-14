@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type ReactNode } from 'react';
 import { useDebounced } from '../ui/useDebounced';
+import { useMissingSeasons } from './seasonCheck';
+import { SeasonNote } from './SeasonNote';
 import {
     reIdentifyMutation,
     setNameMutation,
@@ -282,6 +284,8 @@ function WhichTitle({ job, byName, reason, onDone }: { job: Job; byName: boolean
             posterPath: r.poster_path,
         }),
     );
+    // Shows TMDB lists without the disc's season, flagged on each result and twin.
+    const missingSeason = useMissingSeasons([...twins, ...results], season);
 
     const choice: Choice | null = typing
         ? typedTitle.trim()
@@ -352,6 +356,7 @@ function WhichTitle({ job, byName, reason, onDone }: { job: Job; byName: boolean
                             onChoose={() => choose(twin)}
                         >
                             <span className="mt-1 block text-sm text-faint">TMDB #{twin.tmdbId}</span>
+                            <SeasonNote note={twin.tmdbId != null ? missingSeason.get(twin.tmdbId) : undefined} />
                         </Option>
                     ))}
                 </div>
@@ -432,7 +437,9 @@ function WhichTitle({ job, byName, reason, onDone }: { job: Job; byName: boolean
                                     choice={result}
                                     checked={isPicked(result)}
                                     onChoose={() => choose(result)}
-                                />
+                                >
+                                    <SeasonNote note={result.tmdbId != null ? missingSeason.get(result.tmdbId) : undefined} />
+                                </Option>
                             ))}
                         </div>
                     )}
