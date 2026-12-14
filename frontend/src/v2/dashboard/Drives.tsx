@@ -11,10 +11,12 @@ import {
     type ArmedIdentity,
     type ParkedDisc,
 } from '../api/dashboard';
+import { tmdbSearchQuery } from '../api/identity';
 import { errorText, type Job } from '../api/queries';
 import { CommandButton } from '../commands/CommandButton';
 import { useCommands } from '../commands/useCommands';
 import { jobName } from '../format';
+import { useDebounced } from '../ui/useDebounced';
 import { driveStates, type DriveState } from './driveState';
 import type { Outcome } from './useDiscActions';
 
@@ -28,16 +30,36 @@ function identityText(identity: ArmedIdentity): string {
     return parts.join(' · ');
 }
 
+const SEARCH_DELAY_MS = 300;
+const KIND_LABEL = { tv: 'TV show', movie: 'Movie' } as const;
+
+/** The TMDB entry an armed drive is tied to, so the disc skips the name lookup. */
+interface TmdbPick {
+    tmdbId: number;
+    title: string;
+    year: string;
+    kind: 'tv' | 'movie';
+}
+
 const inputClass =
     'w-full rounded-md border border-line bg-canvas px-3 py-2 text-base text-ink sm:text-sm placeholder:text-faint focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none';
 
-/** Tell Engram what the next disc in a drive is, so it rips without asking. */
+/**
+ * Tell Engram what the next disc in a drive is, so it rips without asking.
+ * Typing a title lists TMDB matches; picking one ties the drive to that exact
+ * show or film. A title with no pick is still accepted and looked up later.
+ */
 function ArmDialog({ driveId, open, onClose, onArmed }: { driveId: string; open: boolean; onClose: () => void; onArmed: (o: Outcome) => void }) {
     const queryClient = useQueryClient();
     const [title, setTitle] = useState('');
     const [contentType, setContentType] = useState<'tv' | 'movie'>('tv');
     const [season, setSeason] = useState('1');
     const [disc, setDisc] = useState('');
+    const [pick, setPick] = useState<TmdbPick | null>(null);
+    const searched = useDebounced(title.trim(), SEARCH_DELAY_MS);
+    const search = useQuery({ ...tmdbSearchQuery(searched), enabled: searched !== '' && !pick });
+    const waiting = !pick && title.trim() !== '' && (title.trim() !== searched || search.isFetching);
+    const results = pick || title.trim() !== searched ? [] : (search.data?.results ?? []).slice(0, 6);
     const arm = useMutation({
         ...armMutation(),
         onSuccess: () => {
@@ -56,7 +78,7 @@ function ArmDialog({ driveId, open, onClose, onArmed }: { driveId: string; open:
                 content_type: contentType,
                 season: contentType === 'tv' && season !== '' ? Number(season) : null,
                 disc_number: disc !== '' ? Number(disc) : null,
-                tmdb_id: null,
+                tmdb_id: pick?.tmdbId ?? null,
             },
         });
     };
@@ -72,14 +94,83 @@ function ArmDialog({ driveId, open, onClose, onArmed }: { driveId: string; open:
                     <form onSubmit={submit} className="mt-3 flex flex-col gap-2">
                         <label className="flex flex-col gap-1 text-sm">
                             Title
-                            <input className={inputClass} value={title} onChange={(e) => setTitle(e.target.value)} required autoComplete="off" />
+                            <input
+                                className={inputClass}
+                                value={title}
+                                onChange={(e) => {
+                                    setTitle(e.target.value);
+                                    setPick(null);
+                                }}
+                                required
+                                autoComplete="off"
+                            />
                         </label>
+                        {pick ? (
+                            <p data-testid="arm.tmdb-pick" className="flex flex-wrap items-center gap-2 text-sm text-muted">
+                                <span className="min-w-0 flex-1 break-words">
+                                    TMDB: <span className="text-ink">{pick.title}</span>
+                                    {pick.year ? ` (${pick.year})` : ''} · {KIND_LABEL[pick.kind]}
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() => setPick(null)}
+                                    className="rounded-md border border-line px-2 py-1 text-sm font-medium text-ink hover:bg-raised focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                                >
+                                    Change
+                                </button>
+                            </p>
+                        ) : (
+                            title.trim() !== '' && (
+                                <div data-testid="arm.tmdb-results" className="flex flex-col gap-1">
+                                    {waiting ? (
+                                        <p className="text-sm text-muted">Searching TMDB…</p>
+                                    ) : search.isError ? (
+                                        <p className="text-sm break-words text-muted">
+                                            TMDB search failed ({errorText(search.error)}). The typed title is still used.
+                                        </p>
+                                    ) : results.length === 0 ? (
+                                        <p className="text-sm text-muted">No TMDB match. The typed title is still used.</p>
+                                    ) : (
+                                        <ul aria-label="TMDB matches" className="flex max-h-48 flex-col gap-1 overflow-y-auto">
+                                            {results.map((r) => (
+                                                <li key={`${r.type}-${r.tmdb_id}`}>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setPick({ tmdbId: r.tmdb_id, title: r.name, year: r.year, kind: r.type });
+                                                            setTitle(r.name);
+                                                            setContentType(r.type);
+                                                        }}
+                                                        className="w-full rounded-md border border-line px-3 py-1.5 text-left text-sm break-words hover:bg-raised focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                                                    >
+                                                        {r.name}{' '}
+                                                        <span className="text-muted">
+                                                            {r.year ? `(${r.year}) · ` : '· '}
+                                                            {KIND_LABEL[r.type]}
+                                                        </span>
+                                                    </button>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                </div>
+                            )
+                        )}
                         <fieldset className="flex flex-wrap gap-3 text-sm">
                             <legend className="mb-1">Type</legend>
                             {(['tv', 'movie'] as const).map((type) => (
                                 <label key={type} className="flex items-center gap-2">
-                                    <input type="radio" name="content_type" checked={contentType === type} onChange={() => setContentType(type)} />
-                                    {type === 'tv' ? 'TV show' : 'Movie'}
+                                    <input
+                                        type="radio"
+                                        name="content_type"
+                                        checked={contentType === type}
+                                        onChange={() => {
+                                            setContentType(type);
+                                            // A TMDB pick is a show or a film, never both.
+                                            if (pick && pick.kind !== type) setPick(null);
+                                        }}
+                                    />
+                                    {KIND_LABEL[type]}
                                 </label>
                             ))}
                         </fieldset>
