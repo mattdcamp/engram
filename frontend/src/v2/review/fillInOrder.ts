@@ -1,4 +1,5 @@
 import type { ReviewTrack, RosterEpisode } from '../api/queries';
+import { episodeParts } from './episodeCodes';
 
 /**
  * Carry on from the last disc: give `targets`, in disc order, the season's
@@ -11,7 +12,8 @@ export function fillInOrder(
     targets: ReviewTrack[],
     taken: (string | null | undefined)[],
 ): Map<number, string> {
-    const held = new Set(taken.filter((code): code is string => !!code));
+    // A track holding several episodes holds each of them.
+    const held = new Set(taken.flatMap((code) => (code ? [code, ...episodeParts(code)] : [])));
     const free = [...(episodes ?? [])]
         .filter((episode) => (episode.filed_by ?? []).length === 0 && !held.has(episode.episode_code))
         .sort((a, b) => a.episode_number - b.episode_number);

@@ -1,14 +1,11 @@
 import type { ReviewTrack, Title } from '../api/queries';
 import { rematchConflict, rematchDisc, rematchTrack, rematchTracks, type MatchSource } from '../api/rematch';
 import { plural } from '../format';
-import { codeFor, isEpisode, type Choices, type Code } from './decisions';
+import { codeFor, isEpisode, type Choices } from './decisions';
+import { episodeParts } from './episodeCodes';
 
-/** The single episodes a code claims: "S01E01E02" claims S01E01 and S01E02. */
-export function episodeParts(code: Code): string[] {
-    const upper = code.toUpperCase();
-    const season = upper.match(/^S\d+/)?.[0] ?? '';
-    return (upper.match(/E\d+/g) ?? []).map((part) => `${season}${part}`);
-}
+/** The single episodes a code claims: "S01E01E02" claims S01E01 and S01E02, "S01E01-E03" all three. */
+export { episodeParts };
 
 /**
  * The episode a track shares with another track, when the server has the

@@ -1,5 +1,6 @@
 import type { ReviewPlan, ReviewTrack } from '../api/queries';
 import { plural } from '../format';
+import { episodeParts } from './episodeCodes';
 
 /** A review decision for one track: an episode code, `extra`, or `skip` (discard the rip). */
 export type Code = string;
@@ -149,10 +150,9 @@ export function tvAction(
             continue;
         }
         if (isEpisode(code)) {
-            episodes += 1;
-            // "S01E01E02" claims both episodes.
-            for (const part of code.toUpperCase().match(/E\d+/g) ?? []) {
-                const key = `${code.toUpperCase().match(/^S\d+/)?.[0]}${part}`;
+            episodes += Math.max(1, episodeParts(code).length);
+            // "S01E01E02" claims both episodes, "S01E01-E03" all three.
+            for (const key of episodeParts(code)) {
                 claims.set(key, [...(claims.get(key) ?? []), track.title_id]);
             }
             if (resolution) decision.conflict_resolution = resolution;
