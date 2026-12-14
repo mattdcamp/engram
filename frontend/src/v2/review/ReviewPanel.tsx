@@ -52,7 +52,9 @@ import {
     type Resolution,
     type Resolutions,
 } from './decisions';
+import { episodeHolders, heldByOthers } from './episodeCoverage';
 import { episodeLabel, episodeOptions } from './episodeOptions';
+import { SeasonEpisodes } from './SeasonEpisodes';
 import { EpisodeOrdering } from './EpisodeOrdering';
 import { IdentityStep } from './IdentityStep';
 import { MovieConfirm } from './MovieConfirm';
@@ -332,6 +334,8 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
     };
 
     const tv = isTv ? tvAction(plan, choices, resolutions, inLibrary) : null;
+    // Which tracks are set to each episode, for the pickers' "also #N" marks.
+    const holders = episodeHolders(decidable, choices);
     // How far along the season is, with the choices as they stand.
     const progress =
         isTv && reviewing
@@ -555,7 +559,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
             return {
                 kind: 'episode',
                 code,
-                options: episodeOptions(episodes, activeSeason, [code, track.matched_episode]),
+                options: episodeOptions(episodes, activeSeason, [code, track.matched_episode], heldByOthers(holders, track)),
                 conflict: !!tv?.conflicts.has(track.title_id),
                 onChange: (next: Code) => {
                     setChoices((prev) => new Map(prev).set(track.title_id, next));
@@ -732,6 +736,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                     ))}
                 </div>
             )}
+            {progress && episodes && <SeasonEpisodes episodes={episodes} tracks={plan.tracks} choices={choices} />}
             {isTv && reviewing && roster && !roster.available && (
                 <p className="border-t border-line px-3 py-2 text-sm break-words text-muted">
                     Episode names aren&apos;t available{roster.reason ? ` (${roster.reason})` : ''}. Numbered episodes are
