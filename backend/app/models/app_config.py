@@ -372,6 +372,9 @@ class AppConfig(SQLModel, table=True):
     auth_trusted_networks: str = ""
     # Signs the session cookies. Generated on first use; never sent anywhere.
     auth_session_secret: str = ""
+    # Media player links: signed 12-hour links to one track's stream and
+    # playlist that work without a session (app.auth.media_links). Off by default.
+    auth_media_links: bool = Field(default=False, sa_column_kwargs={"server_default": text("0")})
 
     # Alerts on a phone (Web Push, app.services.push_service). Off by default:
     # with push_enabled off nothing is sent and no key pair is made. The

@@ -10,6 +10,8 @@
  * While it is on, only admins (the admin groups, or everyone allowed in when
  * none are set) can change anything (`can_change`).
  */
+import { Field } from '@base-ui/react/field';
+import { Switch } from '@base-ui/react/switch';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type ReactNode } from 'react';
 import {
@@ -30,7 +32,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { CheckResult, buttonClass, inputClass } from './fields';
 
 type TextKey = 'issuer' | 'client_id' | 'allowed_groups' | 'admin_groups' | 'groups_claim' | 'scopes' | 'public_url' | 'trusted_networks';
-type Draft = Partial<Record<TextKey | 'client_secret' | 'session_hours', string>>;
+type Draft = Partial<Record<TextKey | 'client_secret' | 'session_hours' | 'media_links', string>>;
 
 /** Settings that pick the provider; the server refuses changing them while sign-in is on. */
 const PROVIDER_KEYS = new Set(['issuer', 'client_id', 'client_secret', 'scopes', 'public_url', 'groups_claim']);
@@ -117,6 +119,7 @@ function SignInForm({ settings, returned }: { settings: AuthSettings; returned: 
         const body: AuthSettingsUpdate = {};
         for (const [key, raw] of Object.entries(draft)) {
             if (key === 'session_hours') body.session_hours = Math.round(Number(raw));
+            else if (key === 'media_links') body.media_links = raw === 'true';
             else (body as Record<string, string>)[key] = raw;
         }
         if (settings.setup_code_needed) body.setup_code = code;
@@ -324,6 +327,14 @@ function SignInForm({ settings, returned }: { settings: AuthSettings; returned: 
                     disabled={frozen('trusted_networks')}
                     note={note('trusted_networks')}
                 />
+                <OnOff
+                    label="Media player links"
+                    help="Open in player and Copy stream URL give links that play one track without signing in, for 12 hours. Anyone who has a link can play that track until it runs out."
+                    checked={value('media_links') === 'true'}
+                    onChange={(on) => edit('media_links', String(on))}
+                    disabled={frozen('media_links')}
+                    note={note('media_links')}
+                />
                 <RedirectUri uri={settings.redirect_uri} />
                 <div className="flex flex-wrap items-center gap-2 px-3 py-2.5">
                     <button type="submit" className={buttonClass} disabled={readOnly || !changed || needsCode || save.isPending}>
@@ -490,6 +501,44 @@ function Text({
             </div>
             {note && <p className="text-xs text-faint">{note}</p>}
         </div>
+    );
+}
+
+/** An on/off field of the form: saved with the rest, by Save. */
+function OnOff({
+    label,
+    help,
+    note,
+    checked,
+    onChange,
+    disabled,
+}: {
+    label: string;
+    help: ReactNode;
+    note?: ReactNode;
+    checked: boolean;
+    onChange: (on: boolean) => void;
+    disabled?: boolean;
+}) {
+    return (
+        <Field.Root className={rowClass} data-setting="media_links" disabled={disabled}>
+            <div className="flex items-start gap-3">
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <Field.Label className={labelClass}>{label}</Field.Label>
+                    <Field.Description className={helpClass}>{help}</Field.Description>
+                </div>
+                <Switch.Root
+                    checked={checked}
+                    onCheckedChange={(next) => onChange(next)}
+                    disabled={disabled}
+                    data-testid="sign-in-media-links"
+                    className="relative mt-0.5 inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full bg-line p-0.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface data-[checked]:bg-accent data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50"
+                >
+                    <Switch.Thumb className="size-5 rounded-full bg-white shadow transition-transform data-[checked]:translate-x-5" />
+                </Switch.Root>
+            </div>
+            {note && <p className="text-xs text-faint">{note}</p>}
+        </Field.Root>
     );
 }
 
