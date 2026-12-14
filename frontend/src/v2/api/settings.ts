@@ -15,6 +15,8 @@ import {
     disableGpuAccelerationApiAsrGpuDisablePost,
     enableGpuAccelerationApiAsrGpuEnablePost,
     removeTvdbApiKeyApiConfigTvdbApiKeyDelete,
+    restartBackendApiRestartPost,
+    restartStatusApiRestartStatusGet,
     testDiscordWebhookApiValidateDiscordWebhookPost,
     updateConfigApiConfigPut,
     validateAiApiValidateAiPost,
@@ -152,5 +154,59 @@ export const asrStatusQuery = () => ({
     ...getAsrStatusApiAsrStatusGetOptions(),
     select: (data: unknown) => data as AsrStatus,
 });
+/**
+ * Whether Engram can restart itself (`can_restart`: only the packaged desktop
+ * build; a container or a source run cannot) and whether a disc is busy
+ * (`active_jobs`: identifying, backing up, ripping, matching or adding to the
+ * library), in which case the server refuses a restart.
+ */
+export interface RestartStatus {
+    mode: 'packaged' | 'docker' | 'source' | string;
+    can_restart: boolean;
+    hint: string;
+    active_jobs: boolean;
+}
+export const restartStatusKey = () => ['v2', 'restart-status'] as const;
+export const restartStatusQuery = () => ({
+    queryKey: restartStatusKey(),
+    queryFn: async () => (await restartStatusApiRestartStatusGet({ throwOnError: true })).data as unknown as RestartStatus,
+    // A disc starting or finishing flips the button without a reload.
+    refetchInterval: 5000,
+    retry: false,
+    meta: { localCopy: false },
+});
+
+/**
+ * Ask the server to restart itself. The custom header is required: it makes a
+ * cross-site request need a preflight, so another web page can't fire this.
+ */
+export async function restartEngram(): Promise<void> {
+    await restartBackendApiRestartPost({ headers: { 'X-Engram-Request': '1' }, throwOnError: true });
+}
+
+/**
+ * After asking for a restart: wait until the server has gone away and answers
+ * again. `check` resolves true when the server answers. Gives up after `tries`.
+ */
+export async function waitForRestart(
+    check: () => Promise<boolean>,
+    { tries = 60, delayMs = 1000 }: { tries?: number; delayMs?: number } = {},
+): Promise<boolean> {
+    let sawDown = false;
+    for (let i = 0; i < tries; i++) {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        const up = await check().catch(() => false);
+        if (!up) sawDown = true;
+        else if (sawDown) return true;
+    }
+    return false;
+}
+
+/** Whether the server answers its restart status (any error or 5xx counts as down). */
+export async function serverAnswers(): Promise<boolean> {
+    const { response } = await restartStatusApiRestartStatusGet();
+    return Boolean(response?.ok);
+}
+
 export const enableGpu = async () => (await enableGpuAccelerationApiAsrGpuEnablePost({ throwOnError: true })).data;
 export const disableGpu = async () => (await disableGpuAccelerationApiAsrGpuDisablePost({ throwOnError: true })).data;
