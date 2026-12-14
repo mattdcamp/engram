@@ -62,6 +62,14 @@ export function EpisodePicker({
                                     }`}
                                 >
                                     {option.label}
+                                    {option.note && (
+                                        <span
+                                            data-episode-note
+                                            className={`ml-1.5 font-normal ${option.note.startsWith('also') ? 'text-warn' : 'text-muted'}`}
+                                        >
+                                            ({option.note})
+                                        </span>
+                                    )}
                                 </Combobox.Item>
                             )}
                         </Combobox.List>

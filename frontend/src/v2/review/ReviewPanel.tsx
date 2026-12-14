@@ -48,17 +48,19 @@ import {
     type Choices,
     DEFAULT_RESOLUTION,
     type Code,
-    type InLibrary,
     type Resolution,
     type Resolutions,
 } from './decisions';
+import { episodeHolders, heldByOthers } from './episodeCoverage';
 import { episodeLabel, episodeOptions } from './episodeOptions';
+import { SeasonEpisodes } from './SeasonEpisodes';
 import { EpisodeOrdering } from './EpisodeOrdering';
 import { IdentityStep } from './IdentityStep';
 import { MovieConfirm } from './MovieConfirm';
 import { fillInOrder } from './fillInOrder';
 import { contestedEpisode, otherSource, startRematch, type Rematch } from './rematch';
 import { activityOf, aiSuggestionOf } from './aiFacts';
+import { alsoCovers, coveredInLibrary } from './alsoCovers';
 import { TrackAi } from './TrackAi';
 import { progressText, seasonProgress } from './seasonProgress';
 import { seasonChoices, seasonName } from './season';
@@ -314,7 +316,13 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
     // Still asking where the current choices would go: nothing is sent until the answer is in,
     // so an episode already in the library is settled on the page, not bounced back by the server.
     const checking = isTv && deciding.length > 0 && (destinationsPending || destinationsStale);
-    const inLibrary: InLibrary = new Map(destinationsStale ? [] : (destinations ?? []).map((d) => [d.title_id, !!d.exists]));
+    // A track covering several episodes counts as there when any of them is (see `coveredInLibrary`).
+    const { inLibrary, partly } = coveredInLibrary(
+        new Map(destinationsStale ? [] : (destinations ?? []).map((d) => [d.title_id, !!d.exists])),
+        decidable,
+        choices,
+        episodes,
+    );
     /**
      * The library copy beside the rip, for a track that would land on it: a TV
      * track whose episode is already there, or the movie's feature. Informs the
@@ -333,6 +341,8 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
     };
 
     const tv = isTv ? tvAction(plan, choices, resolutions, inLibrary) : null;
+    // Which tracks are set to each episode, for the pickers' "also #N" marks.
+    const holders = episodeHolders(decidable, choices);
     // How far along the season is, with the choices as they stand.
     const progress =
         isTv && reviewing
@@ -556,12 +566,13 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
             return {
                 kind: 'episode',
                 code,
-                options: episodeOptions(episodes, activeSeason, [code, track.matched_episode]),
+                options: episodeOptions(episodes, activeSeason, [code, track.matched_episode], heldByOthers(holders, track)),
                 conflict: !!tv?.conflicts.has(track.title_id),
                 onChange: (next: Code) => {
                     setChoices((prev) => new Map(prev).set(track.title_id, next));
                     forget([track.title_id]);
                 },
+                alsoCovers: alsoCovers(code, episodes),
             };
         }
         return { kind: 'none' };
@@ -590,7 +601,8 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                 name: chosen === resolution ? `${name} (chosen)` : name,
                 perform: () => setResolutions((prev) => new Map(prev).set(track.title_id, resolution)),
             });
-            commands.push(choose('skip', 'Skip'), choose('rename', 'Keep both'), choose('overwrite', 'Replace'));
+            // A double episode with one of its episodes filed alone elsewhere has nothing at its own place to replace.
+            commands.push(choose('skip', 'Skip'), choose('rename', 'Keep both'), ...(partly.has(track.title_id) ? [] : [choose('overwrite', 'Replace')]));
         }
         // Match a TV track again: closely, from the other source, or with every track on its contested episode.
         if (isTv && decidableIds.has(track.title_id) && track.suggested_action !== 'rerip') {
@@ -743,6 +755,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                     ))}
                 </div>
             )}
+            {progress && episodes && <SeasonEpisodes episodes={episodes} tracks={plan.tracks} choices={choices} />}
             {isTv && reviewing && roster && !roster.available && (
                 <p className="border-t border-line px-3 py-2 text-sm break-words text-muted">
                     Episode names aren&apos;t available{roster.reason ? ` (${roster.reason})` : ''}. Numbered episodes are

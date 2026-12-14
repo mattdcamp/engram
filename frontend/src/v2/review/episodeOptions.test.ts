@@ -48,6 +48,26 @@ describe('episode options', () => {
         expect(narrowed('disc')).toEqual(['skip']);
     });
 
+    it('marks an episode another disc added, by its disc', () => {
+        const filed = roster.map((e, i) =>
+            i === 0 ? { ...e, filed_by: [{ job_id: 7, disc_number: 1, volume_label: 'FIREFLY_D1' }] } : i === 1 ? { ...e, filed_by: [{ job_id: 8, volume_label: 'FIREFLY_D2' }] } : e,
+        );
+        const options = episodeOptions(filed, 1);
+        expect(options[0]).toMatchObject({ code: 'S01E01', label: 'S01E01 · Serenity', note: 'in library, Disc 1' });
+        expect(options[1].note).toBe('in library, FIREFLY_D2');
+        expect(options[2].note).toBeUndefined();
+        // The note is not searched: typing "library" finds nothing.
+        expect(options.filter((o) => o.kind === 'episode' && matchesOption(o, 'library'))).toEqual([]);
+    });
+
+    it('says which other track holds an episode, before the library', () => {
+        const filed = roster.map((e, i) => (i === 0 ? { ...e, filed_by: [{ job_id: 7, disc_number: 1 }] } : e));
+        const options = episodeOptions(filed, 1, [], (code) => (code === 'S01E01' ? [3, 5] : []));
+        expect(options[0].note).toBe('also #3, #5');
+        // Without the episode list, the numbered slots are marked too.
+        expect(episodeOptions(null, 1, [], (code) => (code === 'S01E02' ? [4] : []))[1].note).toBe('also #4');
+    });
+
     it('labels a code with its name', () => {
         expect(episodeLabel('s01e02', roster)).toBe('S01E02 · The Train Job');
         expect(episodeLabel('S03E01', roster)).toBe('S03E01');
