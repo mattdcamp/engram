@@ -67,6 +67,7 @@ import { seasonChoices, seasonName } from './season';
 import { SourceBadges } from './SourceBadges';
 import { SubtitleUpload } from './SubtitleUpload';
 import { TrackRow, type TrackControl } from './TrackRow';
+import { AiIdentitySuggestion } from './AiIdentitySuggestion';
 import { useTrackShortcuts } from './useTrackShortcuts';
 
 /** AI providers that run on the user's own machine and need no key (as v1's `isLocalProvider`). */
@@ -657,6 +658,16 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line px-3 py-2" data-identity-sources>
                     <span className="text-sm text-muted">What it is, by</span>
                     <SourceBadges sources={plan.identity_sources} label="Where the disc's identity came from" />
+                </div>
+            )}
+            {/* The identity step shows the AI's pick among its own suggestions. */}
+            {reviewing && !identifying && action.code !== 'identify' && (
+                <div className="border-t border-line px-3 py-2 empty:hidden">
+                    <AiIdentitySuggestion
+                        job={job}
+                        where="review"
+                        onUsed={() => void settle('Saved. Engram is looking at the disc again.')}
+                    />
                 </div>
             )}
             {(plan.review_reason || plan.blockers.length > 0 || identify.enabled || (isTv && reviewing) || dialogue) && (

@@ -26,7 +26,7 @@ export interface Outcome {
 const WORKING = new Set(['identifying', 'backing_up', 'ripping', 'matching', 'organizing']);
 const FINISHED = new Set(['completed', 'failed']);
 /** Where the server takes an identity answer (set-name, re-identify): not while identifying, which would race a second rip. */
-const IDENTITY_STATES = new Set(['ripping', 'review_needed']);
+export const IDENTITY_STATES = new Set(['ripping', 'review_needed']);
 
 /** Which identity dialog is open on a card: the disc's own question, or "Wrong title?". */
 export type IdentityMode = 'prompt' | 'wrong-title';
