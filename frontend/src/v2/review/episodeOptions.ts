@@ -1,3 +1,4 @@
+import type { RosterClaim } from '../api/generated/types.gen';
 import type { RosterEpisode } from '../api/queries';
 import { isEpisode, type Code } from './decisions';
 import { episodeParts, isMultiEpisode } from './episodeCodes';
@@ -8,12 +9,22 @@ export interface EpisodeOption {
     /** "S01E03 · The Train Job", "Extra", "Discard". */
     label: string;
     kind: 'episode' | 'extra' | 'discard';
+    /**
+     * Said beside the label in the list, not in the box once chosen: "also #4"
+     * when another track of this disc has the episode, "in library, Disc 1"
+     * when another disc already added it.
+     */
+    note?: string;
 }
 
 export const EXTRA: EpisodeOption = { code: 'extra', label: 'Extra', kind: 'extra' };
 export const DISCARD: EpisodeOption = { code: 'skip', label: 'Discard (delete this rip)', kind: 'discard' };
 
 const pad = (n: number) => String(n).padStart(2, '0');
+
+/** Which disc added an episode: "Disc 2", else the disc's label. */
+export const discName = (claim: RosterClaim): string =>
+    claim.disc_number != null ? `Disc ${claim.disc_number}` : claim.volume_label || 'another disc';
 
 /** "S01E03 · The Train Job" when the season's episode list has it, else the code. */
 export function episodeLabel(code: Code, roster: RosterEpisode[] | null): string {
@@ -30,18 +41,29 @@ export function episodeLabel(code: Code, roster: RosterEpisode[] | null): string
  * episodes by code and name; without it (no TMDB key, TMDB down), numbered
  * slots for the season so the disc can still be filed. `keep` are codes that
  * must stay choosable even if the list doesn't have them (the current choice,
- * the matcher's guess).
+ * the matcher's guess). `heldBy` gives, for an episode code, the numbers of
+ * the other tracks of this disc set to it; an episode another track holds
+ * says so, and failing that one another disc already added says which disc.
  */
 export function episodeOptions(
     roster: RosterEpisode[] | null,
     season: number | null,
     keep: (Code | null | undefined)[] = [],
+    heldBy: (code: Code) => number[] = () => [],
 ): EpisodeOption[] {
+    const noted = (option: EpisodeOption, filedBy: RosterClaim[] = []): EpisodeOption => {
+        const others = heldBy(option.code);
+        if (others.length > 0) return { ...option, note: `also #${others.join(', #')}` };
+        if (filedBy.length > 0) return { ...option, note: `in library, ${[...new Set(filedBy.map(discName))].join(', ')}` };
+        return option;
+    };
     const episodes: EpisodeOption[] = roster?.length
-        ? roster.map((e) => ({ code: e.episode_code, label: `${e.episode_code} · ${e.name}`, kind: 'episode' }))
+        ? roster.map((e) =>
+              noted({ code: e.episode_code, label: `${e.episode_code} · ${e.name}`, kind: 'episode' }, e.filed_by),
+          )
         : Array.from({ length: 30 }, (_, i) => {
               const code = `S${pad(season ?? 1)}E${pad(i + 1)}`;
-              return { code, label: `${code} · Episode ${i + 1}`, kind: 'episode' as const };
+              return noted({ code, label: `${code} · Episode ${i + 1}`, kind: 'episode' as const });
           });
     const known = new Set(episodes.map((e) => e.code.toUpperCase()));
     const kept: EpisodeOption[] = [];

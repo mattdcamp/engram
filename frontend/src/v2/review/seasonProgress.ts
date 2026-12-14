@@ -1,5 +1,6 @@
 import { parseEpisodeCode } from './episodeCodes';
 import type { RosterEpisode } from '../api/queries';
+import { seasonName } from './season';
 
 /** How much of a season is in the library, and what the disc on the page adds. */
 export interface SeasonProgress {
@@ -61,12 +62,23 @@ export function ranges(numbers: number[]): string {
 /** The progress as sentences, most useful first. */
 export function progressText(progress: SeasonProgress, season: number): string[] {
     const { total, inLibrary, withThisDisc, missing, again } = progress;
+    const name = seasonName(season);
     const lines = [
         withThisDisc === inLibrary
-            ? `Season ${season}: ${inLibrary} of ${total} episodes are in the library.`
-            : `Season ${season}: ${inLibrary} of ${total} episodes are in the library, ${withThisDisc} with this disc.`,
+            ? `${name}: ${inLibrary} of ${total} episodes are in the library.`
+            : `${name}: ${inLibrary} of ${total} episodes are in the library, ${withThisDisc} with this disc.`,
     ];
-    if (missing.length === 0) lines.push(withThisDisc === inLibrary ? 'The season is complete.' : 'This disc completes the season.');
+    const specials = season === 0;
+    if (missing.length === 0)
+        lines.push(
+            withThisDisc === inLibrary
+                ? specials
+                    ? 'Every special is in the library.'
+                    : 'The season is complete.'
+                : specials
+                  ? 'This disc completes the specials.'
+                  : 'This disc completes the season.',
+        );
     else lines.push(`Still to come: ${missing.length === 1 ? 'episode' : 'episodes'} ${ranges(missing)}.`);
     if (again.length > 0)
         lines.push(

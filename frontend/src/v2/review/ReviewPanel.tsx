@@ -51,7 +51,9 @@ import {
     type Resolution,
     type Resolutions,
 } from './decisions';
+import { episodeHolders, heldByOthers } from './episodeCoverage';
 import { episodeLabel, episodeOptions } from './episodeOptions';
+import { SeasonEpisodes } from './SeasonEpisodes';
 import { EpisodeOrdering } from './EpisodeOrdering';
 import { IdentityStep } from './IdentityStep';
 import { MovieConfirm } from './MovieConfirm';
@@ -61,8 +63,11 @@ import { activityOf, aiSuggestionOf } from './aiFacts';
 import { alsoCovers, coveredInLibrary } from './alsoCovers';
 import { TrackAi } from './TrackAi';
 import { progressText, seasonProgress } from './seasonProgress';
+import { seasonChoices, seasonName } from './season';
 import { SourceBadges } from './SourceBadges';
+import { SubtitleUpload } from './SubtitleUpload';
 import { TrackRow, type TrackControl } from './TrackRow';
+import { useTrackShortcuts } from './useTrackShortcuts';
 
 /** AI providers that run on the user's own machine and need no key (as v1's `isLocalProvider`). */
 const LOCAL_AI_PROVIDERS = ['ollama', 'lmstudio'];
@@ -335,6 +340,8 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
     };
 
     const tv = isTv ? tvAction(plan, choices, resolutions, inLibrary) : null;
+    // Which tracks are set to each episode, for the pickers' "also #N" marks.
+    const holders = episodeHolders(decidable, choices);
     // How far along the season is, with the choices as they stand.
     const progress =
         isTv && reviewing
@@ -533,6 +540,20 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
         perform: () => setDiscarding(true),
     };
     useCommands([...primary, ...bulk, ...onPicked, identify, rematchAll, discardDisc]);
+    // Keyboard: the same choices as the track's own controls, and the main button as a click would run it.
+    useTrackShortcuts({
+        jobId,
+        tracks: busy ? [] : decidable,
+        primary,
+        onTick: (track) =>
+            setSelected((prev) => {
+                const next = new Set(prev);
+                if (!next.delete(track.title_id)) next.add(track.title_id);
+                return next;
+            }),
+        onCode: (track, code) => setCodes([track], () => code),
+        onGuess: (track) => setCodes([track], bestGuess),
+    });
 
     const control = (track: ReviewTrack): TrackControl => {
         if (!reviewing) return { kind: 'none' };
@@ -544,7 +565,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
             return {
                 kind: 'episode',
                 code,
-                options: episodeOptions(episodes, activeSeason, [code, track.matched_episode]),
+                options: episodeOptions(episodes, activeSeason, [code, track.matched_episode], heldByOthers(holders, track)),
                 conflict: !!tv?.conflicts.has(track.title_id),
                 onChange: (next: Code) => {
                     setChoices((prev) => new Map(prev).set(track.title_id, next));
@@ -627,7 +648,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
     const dialogue = parseDialogueCheck(job.dialogue_check_json);
     const tracks = new Map(plan.tracks.map((t) => [t.title_id, t]));
     const askSeason = isTv && reviewing && (plan.blockers.some((b) => b.code === 'season_unknown') || job.detected_season == null);
-    const seasons = Array.from({ length: Math.max(roster?.season_count ?? 0, 12) }, (_, i) => i + 1);
+    const seasons = seasonChoices(Math.max(roster?.season_count ?? 0, 12));
 
     return (
         <div className="flex flex-col" data-panel={jobId}>
@@ -704,10 +725,10 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                         onChange={(e) => setSeason(e.target.value ? Number(e.target.value) : null)}
                         className="rounded-md border border-line bg-raised px-2.5 py-1.5 text-base sm:text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                     >
-                        <option value="">{job.detected_season != null ? `Season ${job.detected_season}` : 'Choose…'}</option>
+                        <option value="">{job.detected_season != null ? seasonName(job.detected_season) : 'Choose…'}</option>
                         {seasons.map((n) => (
                             <option key={n} value={n}>
-                                Season {n}
+                                {seasonName(n)}
                             </option>
                         ))}
                     </select>
@@ -723,6 +744,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                     ))}
                 </div>
             )}
+            {progress && episodes && <SeasonEpisodes episodes={episodes} tracks={plan.tracks} choices={choices} />}
             {isTv && reviewing && roster && !roster.available && (
                 <p className="border-t border-line px-3 py-2 text-sm break-words text-muted">
                     Episode names aren&apos;t available{roster.reason ? ` (${roster.reason})` : ''}. Numbered episodes are
@@ -739,6 +761,14 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                         setSelected(new Set());
                         setNote('Matching every track again.');
                     }}
+                />
+            )}
+            {isTv && reviewing && roster?.available && (
+                <SubtitleUpload
+                    jobId={jobId}
+                    roster={roster}
+                    canRematch={!!rematchAll.enabled}
+                    onRematch={() => setAskingRematch(true)}
                 />
             )}
 
