@@ -11,6 +11,7 @@ import { JobStatus } from '../ui/JobStatus';
 import { Poster } from '../ui/Poster';
 import { RipGraph } from '../ui/RipGraph';
 import { DiscSetNote } from '../sets/DiscSetNote';
+import { AiIdentitySuggestion } from '../review/AiIdentitySuggestion';
 import { ConfirmDialog } from './ConfirmDialog';
 import {
     bytes,
@@ -212,6 +213,20 @@ export function DiscCard({ job, summary }: { job: Job; summary?: DiscSummary }) 
                         </Link>
                     </Note>
                 )}
+                <AiIdentitySuggestion
+                    job={job}
+                    where="card"
+                    onUsed={() => {
+                        report({
+                            tone: 'good',
+                            text:
+                                job.state === 'ripping'
+                                    ? 'Saved. Engram is looking at the disc again; the rip carries on.'
+                                    : 'Saved. Engram is looking at the disc again.',
+                        });
+                        refresh();
+                    }}
+                />
                 {phase === 'finished' && job.review_reason === NOTHING_MISSING_MESSAGE && <Note tone="info">{NOTHING_MISSING_MESSAGE}</Note>}
                 {phase === 'held' && <Note tone="info">Nothing ripped yet. Leave the disc in the drive, skip the tracks you don't want, then start the rip.</Note>}
                 {phase === 'review' && job.review_reason && <p className="text-sm break-words text-muted">{job.review_reason}</p>}
