@@ -16,7 +16,7 @@ import { errorText, jobKey, jobsKey, titlesKey, type Job } from '../api/queries'
 import type { Command } from '../commands/types';
 import { jobName } from '../format';
 import type { Confirmation } from './ConfirmDialog';
-import { canSkip, canUnskip, inLibrary, isPhysical, isRipHeld, READING, rerippable } from './discPhase';
+import { canSkip, canUnskip, inLibrary, isPhysical, isRipHeld, promptKind, promptLabel, READING, rerippable } from './discPhase';
 
 export interface Outcome {
     tone: 'good' | 'warn' | 'bad';
@@ -25,6 +25,11 @@ export interface Outcome {
 
 const WORKING = new Set(['identifying', 'backing_up', 'ripping', 'matching', 'organizing']);
 const FINISHED = new Set(['completed', 'failed']);
+/** Where the server takes an identity answer (set-name, re-identify): not while identifying, which would race a second rip. */
+const IDENTITY_STATES = new Set(['ripping', 'review_needed']);
+
+/** Which identity dialog is open on a card: the disc's own question, or "Wrong title?". */
+export type IdentityMode = 'prompt' | 'wrong-title';
 
 /**
  * A disc's actions as commands, each with its confirmation (where it can't be
@@ -35,6 +40,7 @@ export function useDiscActions(job: Job, titles: LiveTitle[] | undefined, recove
     const queryClient = useQueryClient();
     const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
     const [outcome, setOutcome] = useState<Outcome | null>(null);
+    const [identity, setIdentity] = useState<IdentityMode | null>(null);
     const name = jobName(job);
     const path = { job_id: job.id };
 
@@ -101,6 +107,7 @@ export function useDiscActions(job: Job, titles: LiveTitle[] | undefined, recove
     const working = WORKING.has(job.state);
     const pending = titles?.filter((t) => t.state === 'pending').length ?? 0;
     const canRetry = job.state === 'failed' && recovery?.can_retry === true;
+    const prompt = promptKind(job);
 
     const commands = {
         cancel: {
@@ -173,10 +180,34 @@ export function useDiscActions(job: Job, titles: LiveTitle[] | undefined, recove
                     onConfirm: () => retry.mutate({ path }),
                 }),
         },
+        answer: {
+            id: `disc.answer.${job.id}`,
+            name: prompt ? `${promptLabel(prompt)}: ${name}` : `Answer for ${name}`,
+            section: 'Discs',
+            keywords: 'identity name season title',
+            // A disc in review answers on its review page; this is for one that keeps ripping meanwhile.
+            enabled: job.state === 'ripping' && prompt !== null,
+            perform: () => setIdentity('prompt'),
+        },
+        wrongTitle: {
+            id: `disc.wrong-title.${job.id}`,
+            name: `Wrong title? Identify ${name} again`,
+            section: 'Discs',
+            keywords: 're-identify title show movie',
+            enabled: job.state === 'ripping' && prompt === null,
+            perform: () => setIdentity('wrong-title'),
+        },
     } satisfies Record<string, Command>;
 
     return {
         commands,
+        /** The open identity dialog, while the server still takes an answer. */
+        identity: identity && IDENTITY_STATES.has(job.state) ? identity : null,
+        closeIdentity: () => setIdentity(null),
+        identitySaved: () => {
+            setOutcome({ tone: 'good', text: 'Saved. Engram is looking at the disc again; the rip carries on.' });
+            refresh();
+        },
         confirmation,
         closeConfirmation: () => setConfirmation(null),
         outcome,
