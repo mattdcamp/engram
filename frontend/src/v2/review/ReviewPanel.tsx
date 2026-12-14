@@ -545,12 +545,12 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                 kind: 'episode',
                 code,
                 options: episodeOptions(episodes, activeSeason, [code, track.matched_episode]),
-                alsoCovers: alsoCovers(code, episodes),
                 conflict: !!tv?.conflicts.has(track.title_id),
                 onChange: (next: Code) => {
                     setChoices((prev) => new Map(prev).set(track.title_id, next));
                     forget([track.title_id]);
                 },
+                alsoCovers: alsoCovers(code, episodes),
             };
         }
         return { kind: 'none' };

@@ -1,5 +1,5 @@
-import type { RosterEpisode } from '../api/queries';
 import { parseEpisodeCode } from './episodeCodes';
+import type { RosterEpisode } from '../api/queries';
 
 /** How much of a season is in the library, and what the disc on the page adds. */
 export interface SeasonProgress {
