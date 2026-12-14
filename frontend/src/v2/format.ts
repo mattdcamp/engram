@@ -1,9 +1,11 @@
 import type { Job } from './api/queries';
 
-/** "Blade Runner (1982)", "Firefly · Season 1", else the disc label. */
+/** "Blade Runner (1982)", "Firefly · Season 1", "Firefly · Specials" for season 0, else the disc label. */
 export function jobName(job: Job): string {
     const title = job.tmdb_name || job.detected_title || job.volume_label || `Job ${job.id}`;
-    if (job.content_type === 'tv' && job.detected_season != null) return `${title} · Season ${job.detected_season}`;
+    if (job.content_type === 'tv' && job.detected_season != null) {
+        return job.detected_season === 0 ? `${title} · Specials` : `${title} · Season ${job.detected_season}`;
+    }
     return job.tmdb_year ? `${title} (${job.tmdb_year})` : title;
 }
 
