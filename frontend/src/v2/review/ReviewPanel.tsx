@@ -62,6 +62,7 @@ import { activityOf, aiSuggestionOf } from './aiFacts';
 import { TrackAi } from './TrackAi';
 import { progressText, seasonProgress } from './seasonProgress';
 import { SourceBadges } from './SourceBadges';
+import { SubtitleUpload } from './SubtitleUpload';
 import { TrackRow, type TrackControl } from './TrackRow';
 
 /** AI providers that run on the user's own machine and need no key (as v1's `isLocalProvider`). */
@@ -731,6 +732,14 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                         setSelected(new Set());
                         setNote('Matching every track again.');
                     }}
+                />
+            )}
+            {isTv && reviewing && roster?.available && (
+                <SubtitleUpload
+                    jobId={jobId}
+                    roster={roster}
+                    canRematch={!!rematchAll.enabled}
+                    onRematch={() => setAskingRematch(true)}
                 />
             )}
 
