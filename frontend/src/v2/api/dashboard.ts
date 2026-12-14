@@ -30,6 +30,7 @@ import {
     retryJobFromStagingApiJobsJobIdRetryFromStagingPostMutation,
     skipRipTitleApiJobsJobIdTitlesTitleIdSkipRipPostMutation,
     startJobApiJobsJobIdStartPostMutation,
+    stopRipTitleApiJobsJobIdTitlesTitleIdStopRipPostMutation,
     unskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPostMutation,
 } from './generated/@tanstack/react-query.gen';
 import type { HistoryJobResponse } from './generated/types.gen';
@@ -144,6 +145,8 @@ export const retryMutation = () => retryJobFromStagingApiJobsJobIdRetryFromStagi
 export const skipTrackMutation = () => skipRipTitleApiJobsJobIdTitlesTitleIdSkipRipPostMutation();
 export const unskipTrackMutation = () => unskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPostMutation();
 export const reripTrackMutation = () => reripTitleApiJobsJobIdTitlesTitleIdReripPostMutation();
+/** Stop the track being ripped and discard it (refused unless `stop_track_enabled` is on). */
+export const stopTrackMutation = () => stopRipTitleApiJobsJobIdTitlesTitleIdStopRipPostMutation();
 /** Soft-deletes every finished job: off the dashboard, still in History. */
 export const clearFinishedMutation = () => clearCompletedJobsApiJobsCompletedDeleteMutation();
 export const armMutation = () => armManualIdentityApiManualArmPostMutation();
