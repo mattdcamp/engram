@@ -6,6 +6,8 @@ import { clock } from '../format';
 import { ReviewTrackFacts } from '../ui/TrackFacts';
 import { TrackPreview } from '../ui/TrackPreview';
 import type { Code } from './decisions';
+import type { AlsoCovers } from './alsoCovers';
+import { AlsoCoversSelect } from './AlsoCoversSelect';
 import { EpisodePicker } from './EpisodePicker';
 import { LibraryCompare } from './LibraryCompare';
 import { SourceBadges } from './SourceBadges';
@@ -42,6 +44,8 @@ export type TrackControl =
           options: EpisodeOption[];
           conflict: boolean;
           onChange: (code: Code) => void;
+          /** "+ Also covers", for a track set to an episode: the last episode it runs through. */
+          alsoCovers?: AlsoCovers | null;
       };
 
 function Pill({ action }: { action: ReviewTrack['suggested_action'] }) {
@@ -146,6 +150,13 @@ export function TrackRow({
                         options={control.options}
                         code={control.code}
                         conflict={control.conflict}
+                        onChange={control.onChange}
+                    />
+                )}
+                {control.kind === 'episode' && control.alsoCovers && (
+                    <AlsoCoversSelect
+                        trackLabel={`Track #${track.title_index}`}
+                        covers={control.alsoCovers}
                         onChange={control.onChange}
                     />
                 )}

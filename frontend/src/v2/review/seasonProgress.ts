@@ -1,4 +1,6 @@
+import { parseEpisodeCode } from './episodeCodes';
 import type { RosterEpisode } from '../api/queries';
+import { seasonName } from './season';
 
 /** How much of a season is in the library, and what the disc on the page adds. */
 export interface SeasonProgress {
@@ -14,15 +16,10 @@ export interface SeasonProgress {
     again: number[];
 }
 
-const CODE = /^S(\d+)E(\d+)(?:-E?(\d+))?$/i;
-
-/** The episode numbers a code names in `season`: "S01E03" → [3], "S01E01-E02" → [1, 2]. */
+/** The episode numbers a code names in `season`: "S01E03" → [3], "S01E01-E03" → [1, 2, 3], "S01E01E03" → [1, 3]. */
 function numbersIn(code: string, season: number): number[] {
-    const match = CODE.exec(code.trim());
-    if (!match || Number(match[1]) !== season) return [];
-    const first = Number(match[2]);
-    const last = match[3] ? Number(match[3]) : first;
-    return Array.from({ length: Math.max(0, last - first) + 1 }, (_, i) => first + i);
+    const parsed = parseEpisodeCode(code);
+    return parsed && parsed.season === season ? parsed.episodes : [];
 }
 
 /**
@@ -65,12 +62,23 @@ export function ranges(numbers: number[]): string {
 /** The progress as sentences, most useful first. */
 export function progressText(progress: SeasonProgress, season: number): string[] {
     const { total, inLibrary, withThisDisc, missing, again } = progress;
+    const name = seasonName(season);
     const lines = [
         withThisDisc === inLibrary
-            ? `Season ${season}: ${inLibrary} of ${total} episodes are in the library.`
-            : `Season ${season}: ${inLibrary} of ${total} episodes are in the library, ${withThisDisc} with this disc.`,
+            ? `${name}: ${inLibrary} of ${total} episodes are in the library.`
+            : `${name}: ${inLibrary} of ${total} episodes are in the library, ${withThisDisc} with this disc.`,
     ];
-    if (missing.length === 0) lines.push(withThisDisc === inLibrary ? 'The season is complete.' : 'This disc completes the season.');
+    const specials = season === 0;
+    if (missing.length === 0)
+        lines.push(
+            withThisDisc === inLibrary
+                ? specials
+                    ? 'Every special is in the library.'
+                    : 'The season is complete.'
+                : specials
+                  ? 'This disc completes the specials.'
+                  : 'This disc completes the season.',
+        );
     else lines.push(`Still to come: ${missing.length === 1 ? 'episode' : 'episodes'} ${ranges(missing)}.`);
     if (again.length > 0)
         lines.push(

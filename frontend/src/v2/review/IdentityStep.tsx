@@ -25,6 +25,7 @@ import {
     type Kind,
     type Season,
 } from './identity';
+import { seasonName } from './season';
 
 const SEARCH_DELAY_MS = 300;
 /** Seasons offered when TMDB can't list a show's own (as the old interface does). */
@@ -151,7 +152,7 @@ function SeasonSelect({
                 <option value="all">All seasons</option>
                 {numbers.map((n) => (
                     <option key={n} value={n}>
-                        {n === 0 ? 'Specials (season 0)' : `Season ${n}`}
+                        {seasonName(n)}
                     </option>
                 ))}
             </select>

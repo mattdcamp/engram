@@ -42,6 +42,17 @@ describe('seasonProgress', () => {
         expect(progressText(progress, 1)[0]).toBe('Season 1: 1 of 3 episodes are in the library.');
     });
 
+    it('counts season 0 as the specials', () => {
+        const specials = season(2, [1]).map((e) => ({ ...e, episode_code: e.episode_code.replace('S01', 'S00') }));
+        const progress = seasonProgress(specials, 0, ['S00E02'])!;
+        expect(progress).toEqual({ total: 2, inLibrary: 1, withThisDisc: 2, missing: [], again: [] });
+        expect(progressText(progress, 0)).toEqual([
+            'Specials: 1 of 2 episodes are in the library, 2 with this disc.',
+            'This disc completes the specials.',
+        ]);
+        expect(progressText(seasonProgress(specials, 0, [])!, 0)[0]).toBe('Specials: 1 of 2 episodes are in the library.');
+    });
+
     it('is nothing when the episode list is not known', () => {
         expect(seasonProgress(null, 1, ['S01E01'])).toBeNull();
         expect(seasonProgress(season(3, []), null, [])).toBeNull();
