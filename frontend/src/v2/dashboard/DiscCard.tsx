@@ -23,8 +23,10 @@ import {
     rerippable,
     shortDate,
     type Phase,
+    type PromptKind,
 } from './discPhase';
 import { DiscEpisodesDialog } from './DiscEpisodesDialog';
+import { IdentityDialog } from './IdentityDialog';
 import { TrackList } from './TrackList';
 import { useDiscActions, type Outcome } from './useDiscActions';
 import { useDiscEpisodes } from './useDiscEpisodes';
@@ -43,7 +45,15 @@ const PHASE_LABELS: Record<Phase, string> = {
     failed: 'Failed',
 };
 
-const ROLE_NAMES: Record<string, string> = { staging: 'staging', movies: 'the movie library', tv: 'the TV library' };
+/** The open identity question on a disc that is still ripping, and its answer button. */
+const QUESTION_TEXT: Record<PromptKind, string> = {
+    name: 'Engram could not tell what this disc is. Give it a name so it can be added to the library.',
+    season: 'Engram knows the show but not the season.',
+    reidentify: 'More than one show or film has this name. Say which one it is.',
+};
+const ANSWER_LABELS: Record<PromptKind, string> = { name: 'Name it', season: 'Choose the season', reidentify: 'Choose the title' };
+
+const ROLE_NAMES:Record<string, string> = { staging: 'staging', movies: 'the movie library', tv: 'the TV library' };
 const OUTCOME_TONE = { good: 'text-good', warn: 'text-warn', bad: 'text-bad' };
 
 function Note({ tone, children }: { tone: 'warn' | 'bad' | 'info'; children: ReactNode }) {
@@ -100,7 +110,11 @@ export function DiscCard({ job, summary }: { job: Job; summary?: DiscSummary }) 
     });
     const { data: recovery } = useQuery({ ...recoveryQuery(job.id), enabled: job.state === 'failed' });
     const phase = phaseOf(job, titles);
-    const { commands, confirmation, closeConfirmation, outcome, report, refresh } = useDiscActions(job, titles, recovery);
+    const { commands, confirmation, closeConfirmation, outcome, report, refresh, identity, closeIdentity, identitySaved } = useDiscActions(
+        job,
+        titles,
+        recovery,
+    );
     const prompt = promptKind(job);
     const tracksId = useId();
     const discEpisodes = useDiscEpisodes(job);
@@ -110,6 +124,8 @@ export function DiscCard({ job, summary }: { job: Job; summary?: DiscSummary }) 
         commands.eject,
         commands.start,
         commands.retry,
+        commands.answer,
+        commands.wrongTitle,
         { ...commands.force, enabled: commands.force.enabled && !!job.looks_stuck },
     ]);
 
@@ -174,11 +190,19 @@ export function DiscCard({ job, summary }: { job: Job; summary?: DiscSummary }) 
                         Not enough space: the rest of this disc needs {bytes(space.needed_bytes)}, but {ROLE_NAMES[space.role] ?? space.role} has {bytes(space.free_bytes)} free.
                     </Note>
                 )}
-                {phase === 'needs-name' && (
+                {phase === 'needs-name' && commands.answer.enabled && (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-accent/50 bg-accent/5 px-3 py-2" data-testid="identity-question">
+                        <p className="min-w-0 flex-1 basis-56 text-sm break-words">
+                            {QUESTION_TEXT[prompt ?? 'name']} Engram keeps ripping while it waits.
+                        </p>
+                        <CommandButton command={commands.answer} look="primary">
+                            {ANSWER_LABELS[prompt ?? 'name']}
+                        </CommandButton>
+                    </div>
+                )}
+                {phase === 'needs-name' && !commands.answer.enabled && (
                     <Note tone="info">
-                        {job.state === 'ripping'
-                            ? 'Engram keeps ripping while it waits. Give the disc a name so it can be added to the library.'
-                            : 'Engram needs to know what this disc is before it can go on.'}{' '}
+                        Engram needs to know what this disc is before it can go on.{' '}
                         <Link
                             to="/review/$jobId"
                             params={{ jobId: job.id }}
@@ -243,6 +267,11 @@ export function DiscCard({ job, summary }: { job: Job; summary?: DiscSummary }) 
                         Try again
                     </CommandButton>
                 )}
+                {commands.wrongTitle.enabled && (
+                    <CommandButton command={commands.wrongTitle} look="quiet">
+                        Wrong title?
+                    </CommandButton>
+                )}
                 {job.looks_stuck && commands.force.enabled && (
                     <CommandButton command={commands.force} look="quiet">
                         Force next step
@@ -292,6 +321,13 @@ export function DiscCard({ job, summary }: { job: Job; summary?: DiscSummary }) 
                     report({ tone: 'good', text });
                     refresh();
                 }}
+            />
+            <IdentityDialog
+                job={job}
+                title={identity === 'wrong-title' ? 'Wrong title?' : prompt ? promptLabel(prompt) : 'What is this disc?'}
+                open={identity !== null}
+                onOpenChange={(open) => !open && closeIdentity()}
+                onSaved={identitySaved}
             />
         </li>
     );
