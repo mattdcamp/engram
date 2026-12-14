@@ -119,6 +119,8 @@ class AuthSettings(BaseModel):
     session_hours: int
     public_url: str
     trusted_networks: str
+    # Signed 12-hour links to one track's stream and playlist, for media players.
+    media_links: bool
     redirect_uri: str
     # Settings fixed by an environment variable (read-only here), and their names.
     locked: list[str]
@@ -144,6 +146,7 @@ class AuthSettingsUpdate(BaseModel):
     session_hours: int | None = Field(default=None, ge=1, le=MAX_SESSION_HOURS)
     public_url: str | None = None
     trusted_networks: str | None = None
+    media_links: bool | None = None
     # While off (and not from this machine): the code from Engram's log.
     setup_code: str | None = None
     # Confirms that blank allowed groups (while on) mean everyone at the provider.
@@ -250,6 +253,7 @@ def _settings_view(config: AuthConfig, request: Request) -> AuthSettings:
         session_hours=config.session_hours,
         public_url=config.public_url,
         trusted_networks=", ".join(str(n) for n in config.trusted_networks),
+        media_links=config.media_links,
         redirect_uri=redirect_uri(request.scope, config),
         locked=sorted(config.locked - {"session_secret"}),
         env_names={name: env for name, (_, env) in FIELDS.items() if name != "session_secret"},
@@ -625,6 +629,8 @@ async def put_settings(body: AuthSettingsUpdate, request: Request) -> AuthSettin
             ", ".join(str(n) for n in networks),
             ", ".join(str(n) for n in config.trusted_networks),
         )
+    if body.media_links is not None:
+        offer("media_links", body.media_links, config.media_links)
 
     if ("issuer" in changes or "client_id" in changes) and config.client_secret:
         # The stored secret belongs to the old provider and client: never send
