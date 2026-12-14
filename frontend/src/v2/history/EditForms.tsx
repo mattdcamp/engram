@@ -1,8 +1,15 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useState } from 'react';
-import { tmdbSearchQuery, type EditRequest, type HistoryDetail, type TmdbResult } from '../api/history';
+import {
+    amendTrackMutation,
+    tmdbSearchQuery,
+    type EditRequest,
+    type HistoryDetail,
+    type HistoryTrack,
+    type TmdbResult,
+} from '../api/history';
 import { rosterQuery, type RosterEpisode } from '../api/queries';
-import { EditDialog } from './EditDialog';
+import { EditDialog, type DirectEdit } from './EditDialog';
 import { EpisodeCombobox } from './EpisodeCombobox';
 import { FIELD, FOCUS } from './styles';
 import { historyTitle, trackBecame, episodeNames } from './describe';
@@ -142,9 +149,46 @@ export function IdentityEdit({
     );
 }
 
-type TrackKind = 'episode' | 'extra' | 'movie';
+type TrackKind = 'episode' | 'extra' | 'movie' | 'discard';
 
-/** Change one filed track: another episode, the movie (with an edition), or an extra. */
+/**
+ * Discard is offered for a TV episode only. The server's discard moves the file
+ * into the show's Extras folder in the TV library, so on a movie disc it would
+ * land in the wrong library, and an extra is already where discard would put it.
+ */
+function canDiscard(detail: HistoryDetail, track: HistoryTrack | null): boolean {
+    return detail.content_type === 'tv' && track != null && track.outcome === 'filed' && !track.is_extra;
+}
+
+/** The season folder the server puts a discarded track under: the disc's season, else the episode's, else 1. */
+function discardSeason(detail: HistoryDetail, track: HistoryTrack): number {
+    if (detail.detected_season != null) return detail.detected_season;
+    const match = track.matched_episode?.match(/^S(\d{1,2})E/i);
+    return match ? Number(match[1]) : 1;
+}
+
+/** What discarding does, said plainly: nothing is deleted. */
+function DiscardSummary({ detail, track }: { detail: HistoryDetail; track: HistoryTrack }) {
+    const season = discardSeason(detail, track);
+    return (
+        <div className="flex flex-col gap-2 text-sm" data-discard-summary>
+            <p className="font-medium">Nothing is deleted.</p>
+            <p className="text-muted">
+                The file moves out of the season and into the show&apos;s Extras folder for season {season}, named as an extra of disc{' '}
+                {detail.disc_number ?? 1}. History then lists it as an extra. This is the same as marking it an extra.
+            </p>
+            {track.organized_to && (
+                <p className="text-muted">
+                    Now at <span className="font-mono text-xs break-all text-ink">{track.organized_to}</span>
+                </p>
+            )}
+            <p className="text-muted">Any fingerprint Engram shared for it is withdrawn.</p>
+            <p className="text-muted">To get rid of the file, delete it from the Extras folder yourself.</p>
+        </div>
+    );
+}
+
+/** Change one filed track: another episode, the movie (with an edition), an extra, or discard it. */
 export function TrackEdit({
     detail,
     open,
@@ -169,9 +213,25 @@ export function TrackEdit({
     const names = episodeNames(episodes);
     const ids = { track: useId(), kind: useId(), code: useId(), edition: useId() };
 
+    const amend = useMutation(amendTrackMutation());
+
     const chosenCode = episodes.length > 0 ? episode?.episode_code : code.trim();
+    const discarding = kind === 'discard' && track != null && canDiscard(detail, track);
+    const direct: DirectEdit | null =
+        discarding && track
+            ? {
+                  summary: <DiscardSummary detail={detail} track={track} />,
+                  confirmLabel: `Discard track ${track.title_index + 1}`,
+                  doneMessage: `Track ${track.title_index + 1} was moved to the show's Extras folder.`,
+                  run: () =>
+                      amend.mutateAsync({
+                          path: { job_id: detail.id, title_id: track.title_id },
+                          body: { target: { kind: 'discard' } },
+                      }),
+              }
+            : null;
     const request: EditRequest | null =
-        track == null
+        track == null || kind === 'discard'
             ? null
             : kind === 'episode'
               ? chosenCode
@@ -185,6 +245,7 @@ export function TrackEdit({
         ? [
               { value: 'episode', label: 'An episode' },
               { value: 'extra', label: 'An extra' },
+              ...(canDiscard(detail, track) ? [{ value: 'discard' as const, label: 'Discard' }] : []),
           ]
         : [
               { value: 'movie', label: 'The movie' },
@@ -198,6 +259,7 @@ export function TrackEdit({
             onOpenChange={onOpenChange}
             title={track ? `Change track ${track.title_index + 1}` : 'Change a track'}
             request={request}
+            direct={direct}
             chooser={
                 filed.length === 0 ? (
                     <p className="text-sm text-muted">No track of this disc is in the library.</p>
@@ -208,7 +270,13 @@ export function TrackEdit({
                             <select
                                 id={ids.track}
                                 value={titleId ?? ''}
-                                onChange={(e) => setTitleId(Number(e.target.value))}
+                                onChange={(e) => {
+                                    const next = Number(e.target.value);
+                                    setTitleId(next);
+                                    if (kind === 'discard' && !canDiscard(detail, filed.find((t) => t.title_id === next) ?? null)) {
+                                        setKind('episode');
+                                    }
+                                }}
                                 className={`mt-1.5 ${FIELD}`}
                             >
                                 {filed.map((t) => (

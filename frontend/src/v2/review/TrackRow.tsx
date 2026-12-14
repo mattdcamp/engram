@@ -3,6 +3,7 @@ import type { Comparison, Destination, ReviewTrack } from '../api/queries';
 import { CommandButton } from '../commands/CommandButton';
 import type { Command } from '../commands/types';
 import { clock } from '../format';
+import { ReviewTrackFacts } from '../ui/TrackFacts';
 import { TrackPreview } from '../ui/TrackPreview';
 import type { Code } from './decisions';
 import { EpisodePicker } from './EpisodePicker';
@@ -114,6 +115,7 @@ export function TrackRow({
                     {/* A plan kept in the browser from before sources existed has none. */}
                     <SourceBadges sources={track.sources ?? []} label={`Where track #${track.title_index}'s match came from`} />
                 </div>
+                {previewJobId != null && <ReviewTrackFacts jobId={previewJobId} titleId={track.title_id} />}
                 <p className="mt-0.5 text-sm break-words text-muted" data-reason={track.reason.code}>
                     {track.reason.text}
                 </p>
