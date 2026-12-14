@@ -52,7 +52,9 @@ import {
     type Resolution,
     type Resolutions,
 } from './decisions';
+import { episodeHolders, heldByOthers } from './episodeCoverage';
 import { episodeLabel, episodeOptions } from './episodeOptions';
+import { SeasonEpisodes } from './SeasonEpisodes';
 import { EpisodeOrdering } from './EpisodeOrdering';
 import { IdentityStep } from './IdentityStep';
 import { MovieConfirm } from './MovieConfirm';
@@ -61,8 +63,6 @@ import { contestedEpisode, otherSource, startRematch, type Rematch } from './rem
 import { activityOf, aiSuggestionOf } from './aiFacts';
 import { TrackAi } from './TrackAi';
 import { progressText, seasonProgress } from './seasonProgress';
-import { episodeHolders, heldByOthers } from './episodeCoverage';
-import { SeasonEpisodes } from './SeasonEpisodes';
 import { SourceBadges } from './SourceBadges';
 import { TrackRow, type TrackControl } from './TrackRow';
 
