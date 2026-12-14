@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ComponentProps, type KeyboardEvent, t
 import { errorText } from '../api/queries';
 import { previewFrameUrl, previewInfoQuery, previewStreamUrl, type PreviewChapter } from '../api/preview';
 import { clock } from '../format';
+import { PlayerLinks } from './PlayerLinks';
 
 /** Stills are asked for at most this often while dragging. */
 const FRAME_THROTTLE_MS = 150;
@@ -175,12 +176,16 @@ export function TrackPreview({
     }
     const data = info.data;
     if (!data.can_preview) {
+        // The file is there (the info answered), so a media player may still play it.
         return (
-            <div role="status" className="w-full">
-                <Panel tone="text-warn">
-                    <p className="font-medium">Can't preview this track</p>
-                    {data.reason && <p className="mt-1 text-muted">{data.reason}</p>}
-                </Panel>
+            <div className="w-full space-y-2">
+                <div role="status">
+                    <Panel tone="text-warn">
+                        <p className="font-medium">Can't preview this track</p>
+                        {data.reason && <p className="mt-1 text-muted">{data.reason}</p>}
+                    </Panel>
+                </div>
+                <PlayerLinks jobId={jobId} titleId={titleId} />
             </div>
         );
     }
@@ -367,6 +372,7 @@ export function TrackPreview({
                     {playError}
                 </p>
             )}
+            <PlayerLinks jobId={jobId} titleId={titleId} />
         </div>
     );
 }

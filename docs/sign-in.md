@@ -71,6 +71,7 @@ With sign-in on, everything needs a session except:
 | `/signed-out`, `/assets/*`, `/brand/*`, root files of the build (favicon...) | what the signed-out page needs; none of it holds data |
 | direct requests from this machine (loopback), addressed to `localhost`, `*.localhost` or an IP | the backup hook inside the pod (`127.0.0.1`), `kubectl port-forward` (VLC on `localhost:PORT`), the desktop app |
 | direct requests from a **trusted network** (setting, default empty), addressed to an IP or a loopback name | media players and scripts on the LAN |
+| with **Media player links** on (setting, default off): `GET`/`HEAD` of exactly `/api/jobs/{job}/titles/{title}/media` or `.../playlist.m3u` carrying a valid link token for that same job and title | "Open in player" and "Copy stream URL" in a media player such as VLC; see [Media player links](#media-player-links) |
 
 "Direct" means the request has no `X-Forwarded-For`, `X-Real-IP` or
 `Forwarded` header. A request a proxy passed on is never let in by its peer
@@ -118,6 +119,7 @@ that field read-only in the interface.
 | Session length | `ENGRAM_AUTH_SESSION_HOURS` | `168` | 1 to 720 hours (30 days) |
 | Public URL | `ENGRAM_AUTH_PUBLIC_URL` | (from the request) | e.g. `https://rips.example.org`, no path. Must be set to turn sign-in on, and https unless its host is this machine (`localhost`, `127.0.0.1`: a purely local install) |
 | Trusted networks | `ENGRAM_AUTH_TRUSTED_NETWORKS` | (none) | CIDRs, comma-separated, none wider than /8 (IPv4) or /32 (IPv6). A list with a wider one is ignored whole |
+| Media player links | `ENGRAM_AUTH_MEDIA_LINKS` | off | `true`/`false`. An unrecognised value counts as **off**. See [Media player links](#media-player-links) |
 | Cookie secret | `ENGRAM_AUTH_SESSION_SECRET` | generated | Not shown in the interface |
 
 The redirect URI is `<public URL>/api/auth/callback` (Settings shows the exact
@@ -159,6 +161,38 @@ settings export.
   one is sent with the change, so a secret is never sent to a provider it
   wasn't made for. With the secret set by `ENGRAM_AUTH_CLIENT_SECRET`, the
   issuer and client ID can't be changed in Settings.
+
+## Media player links
+
+A media player (VLC, mpv) can't sign in, so with sign-in on the plain stream
+and playlist addresses of a track answer `401` to it. With **Media player
+links** on, "Open in player" and "Copy stream URL" (on a ripped track in the
+new interface) ask `GET /api/jobs/{job}/titles/{title}/play-link`, which
+answers addresses that carry a signed token:
+
+- **One track.** The token names one job id and one title id. It opens only
+  `GET`/`HEAD` of that track's `/media` and `/playlist.m3u`: no other path,
+  no other method, no WebSocket. A player's Range requests (seeking) and
+  reconnects are checked the same way each time and need no cookie.
+- **Read-only.** It plays or downloads the file; it changes nothing.
+- **12 hours.** It stops working 12 hours after it was made. Fetching the
+  playlist again reuses its token, so it never extends a link.
+- **Anyone holding the link** can use it for that time, from anywhere that
+  reaches Engram. Treat a copied link like the file itself.
+- Turning the setting off stops every link at once. Turned back on, links
+  younger than 12 hours work again; changing the cookie secret ends them for
+  good. There is no way to stop just one.
+- The token is signed with the cookie secret (`ENGRAM_AUTH_SESSION_SECRET` or
+  the generated one) under its own salt; an expired, altered, missing or
+  wrong-track token gets the normal `401`.
+- The links use the public URL when you are on it, and otherwise the address
+  you opened Engram at (a LAN IP, `localhost` through a port-forward).
+- The token is a query parameter. Engram replaces it with `***` in the
+  uvicorn access log; a proxy in front logs its own requests and may record it.
+
+With sign-in on and the setting off, `play-link` answers `available: false`
+and the interface says where to turn links on. With sign-in off it answers the
+plain addresses, which never expire. Only an admin can change the setting.
 
 ## Turning it on without locking yourself out
 
@@ -250,9 +284,11 @@ groups that would exclude the person making it is refused.
 
 ## Not covered
 
-- No API tokens or signed media links. Non-browser clients get in only from
-  loopback (including `kubectl port-forward`) or a trusted network. With a
-  trusted network set, anyone on it can use Engram without signing in.
+- No API tokens. Non-browser clients get in only from loopback (including
+  `kubectl port-forward`) or a trusted network, apart from media players
+  holding a [media player link](#media-player-links) (one track, 12 hours,
+  setting off by default). With a trusted network set, anyone on it can use
+  Engram without signing in.
 - No roles beyond the admin groups: everyone allowed in can use all of
   Engram, and (without admin groups) change the sign-in settings too.
 - No refresh tokens and no back-channel logout: a user removed at the provider

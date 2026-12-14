@@ -27,6 +27,7 @@ from app.api.set_routes import router as set_router
 from app.api.stats_routes import router as stats_router
 from app.api.storage_routes import router as storage_router
 from app.api.validation import router as validation_router
+from app.auth.media_links import install_access_log_redaction
 from app.auth.middleware import SignInMiddleware, allow_root_files
 from app.auth.routes import router as auth_router
 from app.config import settings
@@ -218,6 +219,9 @@ _allowed_origins = (
 # CORS answers a preflight before sign-in is asked for. A pass-through while
 # sign-in is off (the default). See app/auth/middleware.py for the rules.
 app.add_middleware(SignInMiddleware)
+# Media player links carry a token in the query string: keep it out of the
+# uvicorn access log (app/auth/media_links.py).
+install_access_log_redaction()
 
 app.add_middleware(
     CORSMiddleware,

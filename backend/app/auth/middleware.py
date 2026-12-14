@@ -18,6 +18,9 @@ On: every request needs a session except
   A page on an attacker's domain that rebinds to 127.0.0.1 (say, through a
   ``kubectl port-forward``) arrives with the attacker's host name and gets no
   bypass.
+- with the **Media player links** setting on: a ``GET``/``HEAD`` for exactly
+  one track's ``/media`` or ``/playlist.m3u`` carrying a valid, unexpired
+  token for that same job and title (``app.auth.media_links``).
 
 Without a session, an ``/api/*`` request gets ``401`` JSON (never a redirect),
 a page (``GET``/``HEAD`` outside ``/api``) is sent to ``/api/auth/login`` with
@@ -38,7 +41,7 @@ from starlette.responses import JSONResponse, RedirectResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.auth import config as auth_config
-from app.auth import sessions
+from app.auth import media_links, sessions
 from app.auth.config import SIGNED_OUT_PATH
 from app.core.security import sanitize_log_value
 
@@ -148,6 +151,19 @@ class SignInMiddleware:
             scope[SCOPE_KEY] = {"access": reason}
             await self.app(scope, receive, send)
             return
+
+        if config.media_links and media_links.link_target(path) is not None:
+            # A media player link: one track's stream or playlist, GET/HEAD only.
+            try:
+                secret = await auth_config.ensure_session_secret()
+                allowed = media_links.request_allowed(scope, config, secret)
+            except Exception:  # noqa: BLE001 — a failed check is "no link"
+                logger.exception("Sign-in: media link check failed")
+                allowed = False
+            if allowed:
+                scope[SCOPE_KEY] = {"access": media_links.SCOPE_ACCESS}
+                await self.app(scope, receive, send)
+                return
 
         user = None
         if config.complete:

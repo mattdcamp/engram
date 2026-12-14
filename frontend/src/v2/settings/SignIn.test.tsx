@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthSettings } from '../api/auth';
 import { SignInSection } from './SignIn';
@@ -18,6 +18,7 @@ const base: AuthSettings = {
     session_hours: 168,
     public_url: 'https://rips.example.org',
     trusted_networks: '',
+    media_links: false,
     redirect_uri: 'https://rips.example.org/api/auth/callback',
     locked: [],
     setup_code_needed: false,
@@ -34,6 +35,7 @@ const base: AuthSettings = {
         session_hours: 'ENGRAM_AUTH_SESSION_HOURS',
         public_url: 'ENGRAM_AUTH_PUBLIC_URL',
         trusted_networks: 'ENGRAM_AUTH_TRUSTED_NETWORKS',
+        media_links: 'ENGRAM_AUTH_MEDIA_LINKS',
     },
 };
 
@@ -114,6 +116,35 @@ describe('Settings: Sign-in', () => {
             { method: 'PUT', path: '/api/auth/settings', body: { allowed_groups: 'Engram Admins, family', session_hours: 24 } },
         ]);
         expect(screen.getByRole('button', { name: 'Turn on' })).toBeEnabled();
+    });
+
+    it('Media player links is a switch, off by default, saved with Save', async () => {
+        stubServer({ ...base, enabled: true });
+        renderSection();
+        const links = await screen.findByRole('switch', { name: 'Media player links' });
+        expect(links).toHaveAttribute('aria-checked', 'false');
+        expect(screen.getByText(/play one track without signing in, for 12 hours/)).toBeInTheDocument();
+        fireEvent.click(links);
+        expect(links).toHaveAttribute('aria-checked', 'true');
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+        await screen.findByText('Saved');
+        expect(requests.filter((r) => r.method === 'PUT')).toEqual([
+            { method: 'PUT', path: '/api/auth/settings', body: { media_links: true } },
+        ]);
+        expect(screen.getByRole('switch', { name: 'Media player links' })).toHaveAttribute('aria-checked', 'true');
+    });
+
+    it('Media player links can only be changed by an admin, and not when the server sets it', async () => {
+        stubServer({ ...base, enabled: true, can_change: false });
+        renderSection();
+        expect(await screen.findByTestId('sign-in-media-links')).toHaveAttribute('aria-disabled', 'true');
+        cleanup();
+        stubServer({ ...base, media_links: true, locked: ['media_links'] });
+        renderSection();
+        const links = await screen.findByTestId('sign-in-media-links');
+        expect(links).toHaveAttribute('aria-checked', 'true');
+        expect(links).toHaveAttribute('aria-disabled', 'true');
+        expect(screen.getByText('Set by ENGRAM_AUTH_MEDIA_LINKS.')).toBeInTheDocument();
     });
 
     it('a field set on the server is read-only and says by what', async () => {
