@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { keepLiveFields } from '../api/dashboard';
 import { driveStates } from './driveState';
-import { autoSkipSummary, canUnskip, episodeLabel, inLibrary, needsYou, phaseOf, promptKind, skipNote, trackError, trackName, trackProgress } from './discPhase';
+import { autoSkipSummary, canStop, canUnskip, episodeLabel, inLibrary, needsYou, phaseOf, promptKind, skipNote, trackError, trackName, trackProgress } from './discPhase';
 import { job, title } from './testing';
 
 const HOLD = 'Holding before the rip. Skip the tracks you don\'t want, then start the rip.';
@@ -163,5 +163,15 @@ describe('tracks already in the library', () => {
         expect(canUnskip(job({ state: 'completed' }), skipped)).toBe(false);
         // A skip made during the rip keeps its un-skip while ripping.
         expect(canUnskip(job({ state: 'ripping' }), title({ state: 'skipped', match_details: JSON.stringify({ during_rip: true }) }), false)).toBe(true);
+    });
+});
+
+describe('canStop', () => {
+    it('is only the track being ripped, on a job that has not finished', () => {
+        expect(canStop(job({ state: 'ripping' }), title({ state: 'ripping' }))).toBe(true);
+        // A re-rip runs while the disc waits in review.
+        expect(canStop(job({ state: 'review_needed' }), title({ state: 'ripping' }))).toBe(true);
+        expect(canStop(job({ state: 'ripping' }), title({ state: 'pending' }))).toBe(false);
+        expect(canStop(job({ state: 'failed' }), title({ state: 'ripping' }))).toBe(false);
     });
 });

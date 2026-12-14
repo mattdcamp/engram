@@ -29,7 +29,9 @@ import {
     reripTitleApiJobsJobIdTitlesTitleIdReripPostMutation,
     retryJobFromStagingApiJobsJobIdRetryFromStagingPostMutation,
     skipRipTitleApiJobsJobIdTitlesTitleIdSkipRipPostMutation,
+    setDiscEpisodesApiJobsJobIdDiscEpisodesPutMutation,
     startJobApiJobsJobIdStartPostMutation,
+    stopRipTitleApiJobsJobIdTitlesTitleIdStopRipPostMutation,
     unskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPostMutation,
 } from './generated/@tanstack/react-query.gen';
 import type { HistoryJobResponse } from './generated/types.gen';
@@ -144,6 +146,10 @@ export const retryMutation = () => retryJobFromStagingApiJobsJobIdRetryFromStagi
 export const skipTrackMutation = () => skipRipTitleApiJobsJobIdTitlesTitleIdSkipRipPostMutation();
 export const unskipTrackMutation = () => unskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPostMutation();
 export const reripTrackMutation = () => reripTitleApiJobsJobIdTitlesTitleIdReripPostMutation();
+/** The episodes printed on a TV disc (`{first, last}`, both null clears); matching then considers only those. */
+export const discEpisodesMutation = () => setDiscEpisodesApiJobsJobIdDiscEpisodesPutMutation();
+/** Stop the track being ripped and discard it (refused unless `stop_track_enabled` is on). */
+export const stopTrackMutation = () => stopRipTitleApiJobsJobIdTitlesTitleIdStopRipPostMutation();
 /** Soft-deletes every finished job: off the dashboard, still in History. */
 export const clearFinishedMutation = () => clearCompletedJobsApiJobsCompletedDeleteMutation();
 export const armMutation = () => armManualIdentityApiManualArmPostMutation();
