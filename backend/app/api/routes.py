@@ -36,6 +36,7 @@ from sqlmodel import select
 from app.api.config_models import ConfigUpdate, validate_config_update  # noqa: F401
 from app.api.guards import (
     check_trusted_host,
+    is_loopback,
     require_custom_header,
     require_debug,
     require_localhost,
@@ -1561,11 +1562,19 @@ async def _assess_recovery(job: DiscJob, session: AsyncSession):
 
 @router.get("/jobs/{job_id}/recovery")
 async def get_job_recovery(
+    request: Request,
     job: DiscJob = Depends(get_job_or_404),
     session: AsyncSession = Depends(get_session),
 ) -> dict:
-    """What a failed job can still do: retry from staging, and why not (#713)."""
+    """What a failed job can still do: retry from staging, and why not (#713).
+
+    ``can_open`` says whether ``/open-staging`` would work for this caller: it is
+    host-only, and needs a file manager on the host (a container has none).
+    """
+    from app.services.failed_job_recovery import has_file_manager
+
     recovery = await _assess_recovery(job, session)
+    peer = request.client.host if request.client else None
     return {
         "job_id": job.id,
         "staging_path": recovery.staging_path,
@@ -1573,6 +1582,7 @@ async def get_job_recovery(
         "file_count": len(recovery.files),
         "can_retry": recovery.can_retry,
         "reason": recovery.reason,
+        "can_open": recovery.staging_exists and is_loopback(peer) and has_file_manager(),
     }
 
 
