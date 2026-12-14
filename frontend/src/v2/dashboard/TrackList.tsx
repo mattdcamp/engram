@@ -6,6 +6,7 @@ import { CommandButton } from '../commands/CommandButton';
 import { useCommands } from '../commands/useCommands';
 import { clock } from '../format';
 import { ProgressBar } from '../ui/ProgressBar';
+import { TrackFacts } from '../ui/TrackFacts';
 import {
     activityLabel,
     autoSkipSummary,
@@ -78,6 +79,7 @@ function TrackRow({
                         {name}
                     </p>
                     <p className="text-xs text-muted tabular-nums">{facts.join(' · ')}</p>
+                    <TrackFacts title={title} />
                 </div>
                 <p className={`text-xs font-medium ${STATE_TONE[state] ?? 'text-muted'}`}>
                     {activity ?? (held ? 'Already in the library' : (TRACK_STATE_LABELS[state] ?? state))}
