@@ -22,6 +22,12 @@ import { Poster } from '../ui/Poster';
 import { useRevealMore } from '../ui/useRevealMore';
 
 const waiting = (job: Job | undefined) => job?.state === 'review_needed';
+/**
+ * A disc in this list that is matching was sent back from review to be
+ * re-matched: it is still being worked on here, not done, and it comes back
+ * to review (or goes to the library) when matching ends.
+ */
+const rematching = (job: Job | undefined) => job?.state === 'matching';
 const KINDS: Record<string, string> = { movie: 'Movie', tv: 'TV' };
 
 type Filter = 'all' | 'needs' | 'ready' | 'done';
@@ -130,8 +136,9 @@ export function Queue() {
 
     const rows = order.map((id) => byId.get(id)).filter((job): job is Job => !!job);
     const pending = rows.filter(waiting);
-    const done = rows.length - pending.length;
-    const open = openParam ?? pending[0]?.id ?? null;
+    const inPlay = rows.filter((job) => waiting(job) || rematching(job));
+    const done = rows.length - inPlay.length;
+    const open = openParam ?? inPlay[0]?.id ?? null;
 
     const plans = useQueries({ queries: pending.map((job) => reviewPlanQuery(job.id)) });
     const readyIds = new Set(pending.filter((_, i) => plans[i].data && sureApproval(plans[i].data)).map((job) => job.id));
@@ -141,7 +148,7 @@ export function Queue() {
     const [outcome, setOutcome] = useState<string | null>(null);
     const visible = rows.filter((job) => {
         if (job.id === open || filter === 'all') return true;
-        if (filter === 'done') return !waiting(job);
+        if (filter === 'done') return !waiting(job) && !rematching(job);
         return waiting(job) && (filter === 'ready') === readyIds.has(job.id);
     });
     const openIndex = visible.findIndex((job) => job.id === open);
@@ -328,7 +335,7 @@ export function Queue() {
             </ul>
             {sentinel && <div ref={sentinel} className="h-8" aria-hidden />}
 
-            {pending.length === 0 && (
+            {inPlay.length === 0 && (
                 <p className="rounded-lg bg-surface px-3 py-6 text-center text-sm text-muted border border-line">
                     All done.{' '}
                     <Link to="/" className="font-medium text-accent">
