@@ -210,6 +210,43 @@ class TestRecoveryEndpoint:
     async def test_unknown_job_404(self, client):
         assert (await client.get("/api/jobs/99999/recovery")).status_code == 404
 
+    async def test_can_open_on_the_host_with_a_file_manager(self, client, tmp_path):
+        job_id = await _persist(_job(staging_path=str(tmp_path)))
+        with patch("app.services.failed_job_recovery.has_file_manager", return_value=True):
+            body = (await client.get(f"/api/jobs/{job_id}/recovery")).json()
+        assert body["can_open"] is True
+
+    async def test_cannot_open_without_a_file_manager(self, client, tmp_path):
+        job_id = await _persist(_job(staging_path=str(tmp_path)))
+        with patch("app.services.failed_job_recovery.has_file_manager", return_value=False):
+            body = (await client.get(f"/api/jobs/{job_id}/recovery")).json()
+        assert body["can_open"] is False
+
+    async def test_cannot_open_a_missing_folder(self, client, tmp_path):
+        job_id = await _persist(_job(staging_path=str(tmp_path / "gone")))
+        with patch("app.services.failed_job_recovery.has_file_manager", return_value=True):
+            body = (await client.get(f"/api/jobs/{job_id}/recovery")).json()
+        assert body["can_open"] is False
+
+    async def test_cannot_open_from_another_machine(self, tmp_path):
+        """Behind a gateway or from the LAN the caller isn't the host: open-staging would refuse it."""
+        job_id = await _persist(_job(staging_path=str(tmp_path)))
+
+        async def override_get_session():
+            async with _unit_session_factory() as session:
+                yield session
+
+        app.dependency_overrides[get_session] = override_get_session
+        transport = ASGITransport(app=app, client=("172.18.0.14", 50000))
+        try:
+            async with AsyncClient(transport=transport, base_url="http://test") as ac:
+                with patch("app.services.failed_job_recovery.has_file_manager", return_value=True):
+                    body = (await ac.get(f"/api/jobs/{job_id}/recovery")).json()
+        finally:
+            app.dependency_overrides.clear()
+        assert body["can_open"] is False
+        assert body["staging_path"] == str(tmp_path)
+
 
 class TestRetryFromStaging:
     async def test_refuses_non_failed_job(self, client, tmp_path):

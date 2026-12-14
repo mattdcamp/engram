@@ -22,6 +22,7 @@ import { HistoryPoster } from './HistoryPoster';
 import { JellyfinLink } from './JellyfinLink';
 import { FOCUS } from './styles';
 import { RemoveDialog } from './RemoveDialog';
+import { StagingFolder } from './StagingFolder';
 import {
     OUTCOME_LABELS,
     OUTCOME_TONES,
@@ -277,6 +278,7 @@ export function HistoryDetail() {
                     {detail.error_message}
                 </p>
             )}
+            {detail.state === 'failed' && <StagingFolder jobId={detail.id} />}
 
             {detail.earlier_rips.length > 0 && (
                 <section aria-label="You already have this" className="rounded-lg bg-warn/10 p-3 text-sm border border-warn/40">

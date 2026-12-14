@@ -112,6 +112,15 @@ function ResultView({ result }: { result: EditResult }) {
     );
 }
 
+/** An edit the server can't preview: the page says what will happen, then runs it once confirmed. */
+export interface DirectEdit {
+    /** What will happen, in words, shown in place of a server plan. */
+    summary: ReactNode;
+    confirmLabel: string;
+    doneMessage: string;
+    run: () => Promise<unknown>;
+}
+
 /**
  * An edit after filing, in two steps: choose (the `chooser`), then see the
  * plan (every move, every problem) and confirm once. A move is shown as done
@@ -124,6 +133,7 @@ export function EditDialog({
     title,
     request,
     chooser,
+    direct = null,
 }: {
     jobId: number;
     open: boolean;
@@ -132,12 +142,28 @@ export function EditDialog({
     /** The edit as chosen so far; null while the choice is incomplete. */
     request: EditRequest | null;
     chooser: ReactNode;
+    /** Given instead of `request` for an edit the server can't preview. */
+    direct?: DirectEdit | null;
 }) {
     const queryClient = useQueryClient();
     const [plan, setPlan] = useState<EditPlan | null>(null);
     const [result, setResult] = useState<EditResult | null>(null);
     const [recordOnly, setRecordOnly] = useState(false);
+    const [directShown, setDirectShown] = useState(false);
+    const [directDone, setDirectDone] = useState(false);
     const recordOnlyId = useId();
+    const refresh = async () => {
+        await queryClient.invalidateQueries({ predicate: (q) => jobIdOfKey(q.queryKey) === jobId });
+        void queryClient.invalidateQueries({ predicate: (q) => isHistoryListKey(q.queryKey) });
+        void queryClient.invalidateQueries({ queryKey: jobsKey() });
+    };
+    const runDirect = useMutation({
+        mutationFn: () => (direct ? direct.run() : Promise.resolve()),
+        onSuccess: async () => {
+            setDirectDone(true);
+            await refresh();
+        },
+    });
     const preview = useMutation({
         ...previewEditMutation(),
         onSuccess: (next) => {
@@ -151,9 +177,7 @@ export function EditDialog({
         onSuccess: async (next) => {
             setResult(next);
             if (next.status === 'applied') {
-                await queryClient.invalidateQueries({ predicate: (q) => jobIdOfKey(q.queryKey) === jobId });
-                void queryClient.invalidateQueries({ predicate: (q) => isHistoryListKey(q.queryKey) });
-                void queryClient.invalidateQueries({ queryKey: jobsKey() });
+                await refresh();
             } else {
                 // The server sends the plan as it stands now; show that one.
                 setPlan(next.plan);
@@ -168,23 +192,33 @@ export function EditDialog({
             setPlan(null);
             setResult(null);
             setRecordOnly(false);
+            setDirectShown(false);
+            setDirectDone(false);
             preview.reset();
             apply.reset();
+            runDirect.reset();
         }
     };
 
-    const done = result?.status === 'applied';
+    const done = result?.status === 'applied' || directDone;
+    const showingDirect = directShown && direct != null;
     const canConfirm = !!plan && !!request && (recordOnly ? plan.record_only_possible || plan.can_apply : plan.can_apply);
     const confirmLabel = recordOnly
         ? 'Update the record only'
         : plan && plan.moves.length > 0
           ? `Move ${plural(plan.moves.length, 'file')}`
           : 'Update the record';
-    const error = preview.error ?? apply.error;
+    const error = preview.error ?? apply.error ?? runDirect.error;
 
     return (
         <Modal open={open} onOpenChange={close} title={title}>
-            {!plan && !done && <div className="mt-3">{chooser}</div>}
+            {!plan && !done && !showingDirect && <div className="mt-3">{chooser}</div>}
+            {showingDirect && !done && <div className="mt-3">{direct.summary}</div>}
+            {directDone && direct && (
+                <p role="status" className="mt-3 font-medium text-good">
+                    {direct.doneMessage}
+                </p>
+            )}
             {plan && !done && <PlanView plan={plan} />}
             {plan && !done && plan.record_only_possible && (
                 <label htmlFor={recordOnlyId} className="mt-2 flex items-start gap-2 text-sm">
@@ -235,13 +269,36 @@ export function EditDialog({
                             {apply.isPending ? 'Working…' : confirmLabel}
                         </button>
                     </>
+                ) : showingDirect ? (
+                    <>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setDirectShown(false);
+                                runDirect.reset();
+                            }}
+                            className={BUTTON.plain}
+                        >
+                            Back
+                        </button>
+                        <button
+                            type="button"
+                            disabled={runDirect.isPending}
+                            onClick={() => runDirect.mutate()}
+                            className={BUTTON.danger}
+                        >
+                            {runDirect.isPending ? 'Working…' : direct.confirmLabel}
+                        </button>
+                    </>
                 ) : (
                     <>
                         <CloseButton />
                         <button
                             type="button"
-                            disabled={!request || preview.isPending}
-                            onClick={() => request && preview.mutate({ path: { job_id: jobId }, body: request })}
+                            disabled={direct ? false : !request || preview.isPending}
+                            onClick={() =>
+                                direct ? setDirectShown(true) : request && preview.mutate({ path: { job_id: jobId }, body: request })
+                            }
                             className={BUTTON.primary}
                         >
                             {preview.isPending ? 'Checking…' : 'Show what will change'}

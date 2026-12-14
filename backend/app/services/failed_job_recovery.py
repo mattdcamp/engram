@@ -11,6 +11,7 @@ has since been emptied or loaded with another disc is irrelevant.
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -104,6 +105,17 @@ def assess_staging_recovery(job: DiscJob, titles: Iterable[DiscTitle]) -> Stagin
             "picked_is_season": False,
         }
     return StagingRecovery(staging, exists, files, retry_manifest, None)
+
+
+def has_file_manager() -> bool:
+    """Whether this machine has an opener for `open_in_file_manager` to call.
+
+    Windows and macOS always do. On Linux it takes `xdg-open`, which a headless
+    server or a container image lacks, so "Open folder" is not offered there.
+    """
+    if sys.platform in ("win32", "darwin"):
+        return True
+    return shutil.which("xdg-open") is not None
 
 
 def open_in_file_manager(path: Path) -> None:

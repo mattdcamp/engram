@@ -257,6 +257,9 @@ export const canUnskip = (job: Job, title: LiveTitle, beforeRip = true) => {
 
 const FINISHED_STATES = new Set(['completed', 'failed']);
 
+/** The track MakeMKV is writing right now (a first rip or a re-rip), while the job is still going. */
+export const canStop = (job: Job, title: LiveTitle) => !FINISHED_STATES.has(job.state) && title.state === 'ripping';
+
 /** "S01E03" → "S01E03"; with a roster name, "S01E03 · The Train Job". Multi-episode codes join names. */
 export function episodeLabel(code: string, names: Map<string, string>): string {
     const parts = code.toUpperCase().match(/^S(\d+)((?:-?E\d+)+)$/);

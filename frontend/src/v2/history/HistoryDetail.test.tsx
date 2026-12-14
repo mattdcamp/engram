@@ -66,9 +66,10 @@ const plan = (extra: Partial<EditPlan>): EditPlan => ({
 
 const requests: { method: string; path: string; body: unknown }[] = [];
 
-function stubServer(responses: { preview?: EditPlan[]; apply?: unknown[] } = {}) {
+function stubServer(responses: { preview?: EditPlan[]; apply?: unknown[]; amend?: { status: number; body: unknown }[] } = {}) {
     const previews = [...(responses.preview ?? [])];
     const applies = [...(responses.apply ?? [])];
+    const amends = [...(responses.amend ?? [])];
     vi.stubGlobal('fetch', async (request: Request) => {
         const url = new URL(request.url);
         const body = request.method === 'GET' ? null : await request.text().then((t) => (t ? JSON.parse(t) : null));
@@ -80,6 +81,10 @@ function stubServer(responses: { preview?: EditPlan[]; apply?: unknown[] } = {})
         if (url.pathname === '/api/jobs/7/season-roster') return json(roster);
         if (url.pathname === '/api/history/7/edit/preview') return json(previews.shift());
         if (url.pathname === '/api/history/7/edit/apply') return json(applies.shift());
+        if (url.pathname.endsWith('/amend')) {
+            const answer = amends.shift()!;
+            return json(answer.body, answer.status);
+        }
         if (url.pathname.endsWith('/poster')) return json({ poster_url: null });
         return json([]);
     });
@@ -225,6 +230,43 @@ describe('History detail', () => {
         fireEvent.click(await within(dialog).findByRole('button', { name: 'Update the record' }));
         expect(await within(dialog).findByRole('alert')).toHaveTextContent('The library changed since the preview.');
         expect(within(dialog).getByRole('list', { name: 'Problems' })).toHaveTextContent('Someone put a file there meanwhile.');
+    });
+
+    it('discards a track after saying plainly that the file moves to Extras and is not deleted', async () => {
+        stubServer({ amend: [{ status: 200, body: { status: 'amended', title_id: 71, kind: 'discard' } }] });
+        await renderDetail();
+        fireEvent.click(screen.getByRole('button', { name: 'Change track 1' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Change track 1' });
+        fireEvent.click(within(dialog).getByRole('radio', { name: 'Discard' }));
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Show what will change' }));
+
+        const summary = dialog.querySelector('[data-discard-summary]')!;
+        expect(summary).toHaveTextContent('Nothing is deleted.');
+        expect(summary).toHaveTextContent("into the show's Extras folder for season 1");
+        expect(summary).toHaveTextContent('History then lists it as an extra.');
+        expect(summary).toHaveTextContent(`Now at ${LIB}/Firefly - S01E02.mkv`);
+        expect(requests.some((r) => r.path.endsWith('/amend') || r.path.includes('/edit/'))).toBe(false);
+
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Discard track 1' }));
+        expect(await within(dialog).findByRole('status')).toHaveTextContent("Track 1 was moved to the show's Extras folder.");
+        expect(requests.find((r) => r.path.endsWith('/amend'))).toEqual({
+            method: 'POST',
+            path: '/api/jobs/7/titles/71/amend',
+            body: { target: { kind: 'discard' } },
+        });
+        await waitFor(() => expect(requests.filter((r) => r.path === '/api/history/7' && r.method === 'GET').length).toBeGreaterThan(1));
+    });
+
+    it('shows the server’s reason when a discard fails, and nothing is claimed done', async () => {
+        stubServer({ amend: [{ status: 400, body: { detail: 'Organized file is missing: /x.mkv' } }] });
+        await renderDetail();
+        fireEvent.click(screen.getByRole('button', { name: 'Change track 2' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Change track 2' });
+        fireEvent.click(within(dialog).getByRole('radio', { name: 'Discard' }));
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Show what will change' }));
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Discard track 2' }));
+        expect(await within(dialog).findByRole('alert')).toHaveTextContent('Organized file is missing: /x.mkv');
+        expect(within(dialog).queryByRole('status')).toBeNull();
     });
 
     it('removes the disc from History after confirming that files stay', async () => {

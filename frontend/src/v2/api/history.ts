@@ -7,6 +7,7 @@ import type { InfiniteData } from '@tanstack/react-query';
 // Sets the client's base URL, which is part of every query key.
 import './queries';
 import {
+    amendTitleApiJobsJobIdTitlesTitleIdAmendPostMutation,
     applyHistoryEditApiHistoryJobIdEditApplyPostMutation,
     getHistoryDetailApiHistoryJobIdGetOptions,
     getHistoryDetailApiHistoryJobIdGetQueryKey,
@@ -16,6 +17,7 @@ import {
     getJobStatsApiJobsStatsGetOptions,
     getLibraryDriftApiHistoryDriftGetOptions,
     getSpotChecksApiHistorySpotChecksGetOptions,
+    openJobStagingApiJobsJobIdOpenStagingPostMutation,
     previewHistoryEditApiHistoryJobIdEditPreviewPostMutation,
     removeFromHistoryApiHistoryJobIdDeleteMutation,
     removeManyFromHistoryApiHistoryRemovePostMutation,
@@ -140,6 +142,12 @@ export const removeManyFromHistoryMutation = () => removeManyFromHistoryApiHisto
 export const previewEditMutation = () => previewHistoryEditApiHistoryJobIdEditPreviewPostMutation();
 /** Carry out exactly the previewed edit. */
 export const applyEditMutation = () => applyHistoryEditApiHistoryJobIdEditApplyPostMutation();
+/**
+ * Discard a track already in the library. The server does not delete the file:
+ * it moves it into the show's Extras folder, as for an extra, and withdraws any
+ * fingerprint shared for it (`job_manager.amend_title_assignment`).
+ */
+export const amendTrackMutation = () => amendTitleApiJobsJobIdTitlesTitleIdAmendPostMutation();
 
 export interface TmdbResult {
     tmdb_id: number;
@@ -181,3 +189,9 @@ export const jobRecordQuery = (jobId: number) => ({
     ...getJobDetailApiJobsJobIdDetailGetOptions({ path: { job_id: jobId } }),
     staleTime: 60_000,
 });
+
+/**
+ * Open a failed job's staging folder in the file manager of the machine running
+ * Engram. Host-only, so offered only when the recovery answer says `can_open`.
+ */
+export const openStagingMutation = () => openJobStagingApiJobsJobIdOpenStagingPostMutation();

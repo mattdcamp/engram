@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { LiveTitle } from '../api/dashboard';
 import { rosterQuery, type Job } from '../api/queries';
+import { configQuery } from '../api/settings';
 import { CommandButton } from '../commands/CommandButton';
 import { useCommands } from '../commands/useCommands';
 import { clock } from '../format';
@@ -11,6 +12,7 @@ import {
     activityLabel,
     autoSkipSummary,
     canUnskip,
+    canStop,
     bytes,
     inLibrary,
     nothingRippedYet,
@@ -21,6 +23,7 @@ import {
     trackProgress,
     TRACK_STATE_LABELS,
 } from './discPhase';
+import { StopTrack } from './StopTrack';
 import { useTrackActions, type Outcome } from './useDiscActions';
 
 const STATE_TONE: Record<string, string> = {
@@ -57,6 +60,8 @@ function TrackRow({
     const label = `track ${title.title_index + 1}`;
     const actions = useTrackActions(job, title, report, refresh, name === `Track ${title.title_index + 1}` ? label : `${label} (${name})`, beforeRip);
     useCommands([actions.skip, actions.unskip, actions.rerip]);
+    const { data: config } = useQuery(configQuery());
+    const stoppable = config?.stop_track_enabled === true && canStop(job, title);
     const state = title.state ?? 'pending';
     const progress = trackProgress(title);
     const activity = activityLabel(title);
@@ -97,6 +102,11 @@ function TrackRow({
                             {bytes(title.actual_size_bytes)} of {bytes(title.expected_size_bytes)}
                         </p>
                     ) : null}
+                </div>
+            )}
+            {stoppable && (
+                <div className="mt-2">
+                    <StopTrack job={job} title={title} label={label} report={report} refresh={refresh} />
                 </div>
             )}
             {state === 'review' && !rerippable(title) && (
