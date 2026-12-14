@@ -1,3 +1,4 @@
+import { parseEpisodeCode } from './episodeCodes';
 import type { RosterEpisode } from '../api/queries';
 import { seasonName } from './season';
 
@@ -15,15 +16,10 @@ export interface SeasonProgress {
     again: number[];
 }
 
-const CODE = /^S(\d+)E(\d+)(?:-E?(\d+))?$/i;
-
-/** The episode numbers a code names in `season`: "S01E03" → [3], "S01E01-E02" → [1, 2]. */
+/** The episode numbers a code names in `season`: "S01E03" → [3], "S01E01-E03" → [1, 2, 3], "S01E01E03" → [1, 3]. */
 function numbersIn(code: string, season: number): number[] {
-    const match = CODE.exec(code.trim());
-    if (!match || Number(match[1]) !== season) return [];
-    const first = Number(match[2]);
-    const last = match[3] ? Number(match[3]) : first;
-    return Array.from({ length: Math.max(0, last - first) + 1 }, (_, i) => first + i);
+    const parsed = parseEpisodeCode(code);
+    return parsed && parsed.season === season ? parsed.episodes : [];
 }
 
 /**

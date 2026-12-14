@@ -48,7 +48,6 @@ import {
     type Choices,
     DEFAULT_RESOLUTION,
     type Code,
-    type InLibrary,
     type Resolution,
     type Resolutions,
 } from './decisions';
@@ -61,6 +60,7 @@ import { MovieConfirm } from './MovieConfirm';
 import { fillInOrder } from './fillInOrder';
 import { contestedEpisode, otherSource, startRematch, type Rematch } from './rematch';
 import { activityOf, aiSuggestionOf } from './aiFacts';
+import { alsoCovers, coveredInLibrary } from './alsoCovers';
 import { TrackAi } from './TrackAi';
 import { progressText, seasonProgress } from './seasonProgress';
 import { seasonChoices, seasonName } from './season';
@@ -315,7 +315,13 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
     // Still asking where the current choices would go: nothing is sent until the answer is in,
     // so an episode already in the library is settled on the page, not bounced back by the server.
     const checking = isTv && deciding.length > 0 && (destinationsPending || destinationsStale);
-    const inLibrary: InLibrary = new Map(destinationsStale ? [] : (destinations ?? []).map((d) => [d.title_id, !!d.exists]));
+    // A track covering several episodes counts as there when any of them is (see `coveredInLibrary`).
+    const { inLibrary, partly } = coveredInLibrary(
+        new Map(destinationsStale ? [] : (destinations ?? []).map((d) => [d.title_id, !!d.exists])),
+        decidable,
+        choices,
+        episodes,
+    );
     /**
      * The library copy beside the rip, for a track that would land on it: a TV
      * track whose episode is already there, or the movie's feature. Informs the
@@ -565,6 +571,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                     setChoices((prev) => new Map(prev).set(track.title_id, next));
                     forget([track.title_id]);
                 },
+                alsoCovers: alsoCovers(code, episodes),
             };
         }
         return { kind: 'none' };
@@ -593,7 +600,8 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                 name: chosen === resolution ? `${name} (chosen)` : name,
                 perform: () => setResolutions((prev) => new Map(prev).set(track.title_id, resolution)),
             });
-            commands.push(choose('skip', 'Skip'), choose('rename', 'Keep both'), choose('overwrite', 'Replace'));
+            // A double episode with one of its episodes filed alone elsewhere has nothing at its own place to replace.
+            commands.push(choose('skip', 'Skip'), choose('rename', 'Keep both'), ...(partly.has(track.title_id) ? [] : [choose('overwrite', 'Replace')]));
         }
         // Match a TV track again: closely, from the other source, or with every track on its contested episode.
         if (isTv && decidableIds.has(track.title_id) && track.suggested_action !== 'rerip') {

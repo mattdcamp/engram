@@ -175,6 +175,34 @@ describe('tvAction', () => {
         expect(action).toMatchObject({ label: 'Two tracks have the same episode', enabled: false });
     });
 
+    it('a run of episodes claims every one, the middle ones too', () => {
+        const action = tvAction(plan([keep(1, 'S01E01'), guess(2, 'S01E04')]), new Map([[1, 'S01E01-E03'], [2, 'S01E02']]));
+        expect(action).toMatchObject({ label: 'Two tracks have the same episode', enabled: false });
+        expect([...action.conflicts]).toEqual([1, 2]);
+    });
+
+    it('counts every episode a track covers in the label, and sends its code as is', () => {
+        const action = tvAction(plan([keep(1, 'S01E01'), guess(2, 'S01E03')]), new Map([[1, 'S01E01-E02'], [2, 'S01E03']]));
+        expect(action).toMatchObject({ label: 'Add 3 episodes to the library', enabled: true });
+        expect(action.decisions).toEqual([
+            { title_id: 1, episode_code: 'S01E01-E02' },
+            { title_id: 2, episode_code: 'S01E03' },
+        ]);
+    });
+
+    it('skips a double episode whose episode is in the library, unless told otherwise', () => {
+        const tracks = [keep(1, 'S01E01')];
+        const choices = new Map([[1, 'S01E01-E02']]);
+        const there = new Map([[1, true]]);
+        expect(tvAction(plan(tracks), choices, new Map(), there)).toMatchObject({
+            label: 'Skip 1 already there',
+            decisions: [{ title_id: 1, episode_code: 'S01E01-E02', conflict_resolution: 'skip' }],
+        });
+        expect(tvAction(plan(tracks), choices, new Map([[1, 'rename']]), there).decisions).toEqual([
+            { title_id: 1, episode_code: 'S01E01-E02', conflict_resolution: 'rename' },
+        ]);
+    });
+
     it('stops two tracks being filed as the same episode', () => {
         const action = tvAction(plan([keep(1, 'S01E01'), guess(2, 'S01E02')]), new Map([[2, 's01e01']]));
         expect(action).toMatchObject({ label: 'Two tracks have the same episode', enabled: false });

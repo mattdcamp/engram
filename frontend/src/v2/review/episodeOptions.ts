@@ -1,6 +1,7 @@
 import type { RosterClaim } from '../api/generated/types.gen';
 import type { RosterEpisode } from '../api/queries';
 import { isEpisode, type Code } from './decisions';
+import { episodeParts, isMultiEpisode } from './episodeCodes';
 
 /** One thing a TV track can become: an episode, an extra, or nothing (discard the rip). */
 export interface EpisodeOption {
@@ -27,8 +28,12 @@ export const discName = (claim: RosterClaim): string =>
 
 /** "S01E03 · The Train Job" when the season's episode list has it, else the code. */
 export function episodeLabel(code: Code, roster: RosterEpisode[] | null): string {
-    const name = roster?.find((e) => e.episode_code.toUpperCase() === code.toUpperCase())?.name;
-    return name ? `${code.toUpperCase()} · ${name}` : code.toUpperCase();
+    const nameOf = (part: string) => roster?.find((e) => e.episode_code.toUpperCase() === part.toUpperCase())?.name;
+    const name = nameOf(code);
+    if (name) return `${code.toUpperCase()} · ${name}`;
+    // A track holding several episodes: "S01E01-E02 · Pilot & Second", when the list has them all.
+    const names = isMultiEpisode(code) ? episodeParts(code).map(nameOf) : [];
+    return names.length > 0 && names.every(Boolean) ? `${code.toUpperCase()} · ${names.join(' & ')}` : code.toUpperCase();
 }
 
 /**
@@ -65,7 +70,7 @@ export function episodeOptions(
     for (const code of keep) {
         if (!isEpisode(code) || known.has(code.toUpperCase())) continue;
         known.add(code.toUpperCase());
-        kept.push({ code: code.toUpperCase(), label: code.toUpperCase(), kind: 'episode' });
+        kept.push({ code: code.toUpperCase(), label: episodeLabel(code, roster), kind: 'episode' });
     }
     return [...kept, ...episodes, EXTRA, DISCARD];
 }
