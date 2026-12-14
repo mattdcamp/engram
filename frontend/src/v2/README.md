@@ -146,3 +146,30 @@ v2 installs from the web: Install in Chrome and Edge, Add to Home Screen on Andr
 - `ui/install.ts` keeps the browser's `beforeinstallprompt` (listened for in `main.tsx`, before rendering) and decides the offer: an Install button (the palette's "Install as an app", `app.install`, and a box under Settings' sections) where the browser has a prompt; "Tap Share, then Add to Home Screen" on iPhone and iPad; nothing when already running installed (`display-mode: standalone`) or where the browser can't install.
 - The page runs edge to edge (`viewport-fit=cover`): the top bar, the page and anything fixed to the bottom pad by `env(safe-area-inset-*)`. A new bar or sheet fixed to an edge must do the same.
 - No service worker yet. Nothing needs one to install, and one that caches would risk an old build after a deploy or a cached page in place of the sign-in. Push notifications will add one (no fetch handler, no caching); registering it later needs no reinstall.
+
+## What came over from the old interface
+
+The December 2026 parity pass brought these over. Each is where you would look for it; the tests sit beside the files.
+
+| Feature | Where |
+|---|---|
+| Answer a name, season or same-name question on a disc that is still ripping; "Wrong title?" | `dashboard/IdentityDialog.tsx`, commands in `dashboard/useDiscActions.ts` |
+| Stop the track being ripped (two presses; setting `stop_track_enabled`) | `dashboard/StopTrack.tsx` |
+| Episodes on disc (setting `disc_episode_entry`) | `dashboard/DiscEpisodesDialog.tsx`, `dashboard/useDiscEpisodes.ts` |
+| TMDB search when arming a drive | `dashboard/Drives.tsx` |
+| AI identity suggestion with "Use suggestion", on the disc card and the review page | `review/AiIdentitySuggestion.tsx` |
+| Track facts: audio languages, version marker, chapters, playlist, earlier rips | `ui/TrackFacts.tsx`, `ui/priorRips.ts` |
+| Re-match: one track, a contested episode, ticked tracks, the whole disc, TheDiscDB or Engram's match | `review/rematch.ts`, `api/rematch.ts` |
+| Episode ordering per show and TheTVDB numbering | `review/EpisodeOrdering.tsx`, `api/ordering.ts` |
+| AI on a track: live activity, "Try AI match", the suggestion with its quotes, one-tap accept | `review/TrackAi.tsx`, `review/aiFacts.ts` |
+| Specials (season 0) in the season picker | `review/season.ts` |
+| Library marks in the episode pickers and the "Every episode" list | `review/episodeOptions.ts`, `review/episodeCoverage.ts`, `review/SeasonEpisodes.tsx` |
+| One track covering several episodes ("Also covers") | `review/AlsoCoversSelect.tsx`, `review/episodeCodes.ts` |
+| Same-name season warning on TMDB results | `review/seasonCheck.ts`, `review/SeasonNote.tsx` |
+| Missing reference subtitles warning and upload | `review/SubtitleUpload.tsx`, `api/subtitles.ts` |
+| Review keyboard shortcuts and the `?` list | `review/shortcuts.ts`, `review/useTrackShortcuts.ts`, `review/ShortcutsOverlay.tsx` |
+| History: discard an added track, staging folder of a failed disc, disc record, numbers, "Needs review" filter | `history/EditForms.tsx`, `history/StagingFolder.tsx`, `history/DiscRecord.tsx`, `history/HistoryStats.tsx` |
+| Open in player and Copy stream URL, with signed links while sign-in is on (`docs/sign-in.md`, "Media player links") | `ui/PlayerLinks.tsx`, `api/player.ts` |
+| Restart (packaged app, or Kubernetes for a signed-in admin) | `settings/Restart.tsx` |
+
+Left in the old interface on purpose, as rarely used: updates and what's new, bug reports, settings export and import, first-run setup, phase timeouts, LAN access and its QR code, Discord templates, the fingerprint network (consent prompt, contributing, "forget me", library seeding), TheDiscDB contributions and the Contribute page, and the old dashboard's extras (speech-to-text badge, compact list, All/Active/Done filter, browser notifications). Several of those need a request from Engram's own machine (`require_localhost`), so they cannot work through a gateway in either interface.

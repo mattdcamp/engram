@@ -45,7 +45,7 @@ const SECTIONS: { id: string; label: string; Body: ComponentType }[] = [
 ];
 
 const STILL_IN_V1 = [
-    'Updates, restart and what’s new',
+    'Updates and what’s new',
     'Export and import settings',
     'Fingerprint network: contributing, server, “forget me”, library seeding',
     'TheDiscDB contributions and the Contribute page',
