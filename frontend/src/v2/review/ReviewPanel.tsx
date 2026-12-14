@@ -63,6 +63,7 @@ import { TrackAi } from './TrackAi';
 import { progressText, seasonProgress } from './seasonProgress';
 import { SourceBadges } from './SourceBadges';
 import { TrackRow, type TrackControl } from './TrackRow';
+import { useTrackShortcuts } from './useTrackShortcuts';
 
 /** AI providers that run on the user's own machine and need no key (as v1's `isLocalProvider`). */
 const LOCAL_AI_PROVIDERS = ['ollama', 'lmstudio'];
@@ -527,6 +528,20 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
         perform: () => setDiscarding(true),
     };
     useCommands([...primary, ...bulk, ...onPicked, identify, rematchAll, discardDisc]);
+    // Keyboard: the same choices as the track's own controls, and the main button as a click would run it.
+    useTrackShortcuts({
+        jobId,
+        tracks: busy ? [] : decidable,
+        primary,
+        onTick: (track) =>
+            setSelected((prev) => {
+                const next = new Set(prev);
+                if (!next.delete(track.title_id)) next.add(track.title_id);
+                return next;
+            }),
+        onCode: (track, code) => setCodes([track], () => code),
+        onGuess: (track) => setCodes([track], bestGuess),
+    });
 
     const control = (track: ReviewTrack): TrackControl => {
         if (!reviewing) return { kind: 'none' };
