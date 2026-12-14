@@ -1618,10 +1618,11 @@ export const startPushApiPushStartPost = <ThrowOnError extends boolean = false>(
 /**
  * Restart Backend
  *
- * Relaunch a packaged build so startup-only settings apply (#722).
+ * Restart so startup-only settings apply (#722).
  *
- * Same guards as ``/updates/restart``: packaged builds only, and never while a
- * disc operation is running. The relaunch runs after the response is sent.
+ * A packaged build relaunches itself; in Kubernetes the process shuts down and
+ * the kubelet starts the container again. Never while a disc operation is
+ * running. The restart runs after the response is sent.
  */
 export const restartBackendApiRestartPost = <ThrowOnError extends boolean = false>(options?: Options<RestartBackendApiRestartPostData, ThrowOnError>): RequestResult<RestartBackendApiRestartPostResponses, unknown, ThrowOnError> => (options?.client ?? client).post<RestartBackendApiRestartPostResponses, unknown, ThrowOnError>({ url: '/api/restart', ...options });
 

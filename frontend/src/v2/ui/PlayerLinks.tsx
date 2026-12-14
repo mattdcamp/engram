@@ -58,20 +58,45 @@ export function PlayerLinks({ jobId, titleId }: { jobId: number; titleId: number
         a.remove();
     }
 
-    async function copy() {
+    /** writeText after the fetch; refused (plain http, no permission): show it to copy by hand. */
+    async function writeOrShow(url: string) {
+        try {
+            await navigator.clipboard.writeText(url);
+            setCopied(true);
+        } catch {
+            setManualUrl(url);
+        }
+    }
+
+    // Not async: Safari (iPhone) takes a clipboard write only when it starts
+    // inside the click itself, so the ClipboardItem is handed a promise of the
+    // text and the fetch finishes behind it.
+    function copy() {
         setBusy('copy');
         setCopied(false);
         setManualUrl(null);
-        const link = await freshLink();
-        setBusy(null);
-        if (!link?.stream_url) return;
-        try {
-            await navigator.clipboard.writeText(link.stream_url);
-            setCopied(true);
-        } catch {
-            // Refused (plain http, or no permission): show it to copy by hand.
-            setManualUrl(link.stream_url);
+        const url = freshLink().then((link) => {
+            if (!link?.stream_url) throw new Error('no link');
+            return link.stream_url;
+        });
+        url.catch(() => {}); // the error (or the "off" line) is shown by freshLink
+        const Item = globalThis.ClipboardItem;
+        if (Item && navigator.clipboard?.write) {
+            const blob = url.then((text) => new Blob([text], { type: 'text/plain' }));
+            navigator.clipboard
+                .write([new Item({ 'text/plain': blob })])
+                .then(
+                    () => setCopied(true),
+                    async () => {
+                        // The link failed (already shown), or the write was refused.
+                        const text = await url.catch(() => null);
+                        if (text) await writeOrShow(text);
+                    },
+                )
+                .finally(() => setBusy(null));
+            return;
         }
+        url.then(writeOrShow, () => {}).finally(() => setBusy(null));
     }
 
     if (status.isPending) return null;
@@ -107,7 +132,7 @@ export function PlayerLinks({ jobId, titleId }: { jobId: number; titleId: number
                 <button
                     type="button"
                     className={buttonClass}
-                    onClick={() => void copy()}
+                    onClick={copy}
                     disabled={busy !== null}
                     data-testid="player-copy"
                 >

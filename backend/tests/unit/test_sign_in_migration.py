@@ -58,7 +58,7 @@ def _tables(engine):
         return set(inspect(conn).get_table_names())
 
 
-def test_chains_onto_the_box_sets_head():
+def test_chains_onto_the_box_sets_revision():
     from alembic.config import Config
     from alembic.script import ScriptDirectory
 
@@ -66,7 +66,8 @@ def test_chains_onto_the_box_sets_head():
 
     script = ScriptDirectory.from_config(Config(str(db_mod._ALEMBIC_INI)))
     assert script.get_revision(REV).down_revision == DOWN
-    assert REV in script.get_heads()
+    # Later migrations chain on top; what matters is that the history has one head.
+    assert len(script.get_heads()) == 1
 
 
 def test_downgrade_then_upgrade(alembic_db):

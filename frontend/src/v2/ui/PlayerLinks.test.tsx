@@ -89,6 +89,65 @@ describe('PlayerLinks', () => {
         expect(screen.queryByTestId('player-url')).toBeNull();
     });
 
+    describe('with ClipboardItem (Safari, Chromium)', () => {
+        class FakeItem {
+            constructor(public data: Record<string, Promise<Blob>>) {}
+        }
+        function stubClipboard() {
+            const written: string[] = [];
+            const write = vi.fn(async (items: FakeItem[]) => {
+                const blob = await items[0].data['text/plain'];
+                written.push(await blob.text());
+            });
+            const writeText = vi.fn().mockResolvedValue(undefined);
+            vi.stubGlobal('ClipboardItem', FakeItem);
+            vi.stubGlobal('navigator', { ...navigator, clipboard: { write, writeText } });
+            return { write, writeText, written };
+        }
+
+        it('writes inside the click, with the text arriving after the fetch', async () => {
+            stubServer(signed);
+            const clip = stubClipboard();
+            renderLinks();
+            const button = await screen.findByTestId('player-copy');
+            fireEvent.click(button);
+            // Started in the click itself, before the fresh link has come back.
+            expect(clip.write).toHaveBeenCalledTimes(1);
+            expect(await screen.findByText('Copied')).toBeInTheDocument();
+            expect(clip.written).toEqual([`${BASE}/media?token=tok2`]);
+            expect(clip.writeText).not.toHaveBeenCalled();
+        });
+
+        it('shows the error, not "Copied", when the link request fails', async () => {
+            stubServer((n) =>
+                n === 1
+                    ? signed(1)
+                    : new Response(JSON.stringify({ detail: 'The file for this track is no longer on disk' }), {
+                          status: 404,
+                          headers: { 'Content-Type': 'application/json' },
+                      }),
+            );
+            const clip = stubClipboard();
+            renderLinks();
+            fireEvent.click(await screen.findByTestId('player-copy'));
+            expect(await screen.findByRole('alert')).toHaveTextContent('The file for this track is no longer on disk');
+            expect(screen.queryByText('Copied')).toBeNull();
+            expect(clip.written).toEqual([]);
+            expect(clip.writeText).not.toHaveBeenCalled();
+        });
+
+        it('falls back to copy by hand when the write is refused', async () => {
+            stubServer(signed);
+            const clip = stubClipboard();
+            clip.write.mockRejectedValue(new Error('denied'));
+            clip.writeText.mockRejectedValue(new Error('denied'));
+            renderLinks();
+            fireEvent.click(await screen.findByTestId('player-copy'));
+            expect(await screen.findByTestId('player-url')).toHaveValue(`${BASE}/media?token=tok2`);
+            expect(screen.queryByText('Copied')).toBeNull();
+        });
+    });
+
     it('shows the URL to copy by hand when the clipboard is refused', async () => {
         stubServer(signed);
         const writeText = vi.fn().mockRejectedValue(new Error('denied'));
