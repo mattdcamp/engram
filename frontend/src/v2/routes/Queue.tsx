@@ -17,6 +17,8 @@ import { useCommands } from '../commands/useCommands';
 import { jobName, plural } from '../format';
 import { sureApproval, tvDeciding, type InLibrary } from '../review/decisions';
 import { ReviewPanel } from '../review/ReviewPanel';
+import { useReviewShortcuts } from '../review/shortcuts';
+import { ShortcutsOverlay } from '../review/ShortcutsOverlay';
 import { JobStatus } from '../ui/JobStatus';
 import { Poster } from '../ui/Poster';
 import { useRevealMore } from '../ui/useRevealMore';
@@ -244,7 +246,6 @@ export function Queue() {
             id: 'queue.next',
             name: 'Next disc',
             section: 'Review queue',
-            shortcut: ['j'],
             enabled: neighbour(open, 1) != null,
             perform: () => void go(neighbour(open, 1)),
         },
@@ -252,12 +253,20 @@ export function Queue() {
             id: 'queue.previous',
             name: 'Previous disc',
             section: 'Review queue',
-            shortcut: ['k'],
             enabled: neighbour(open, -1) != null,
             perform: () => void go(neighbour(open, -1)),
         },
     ];
     useCommands(commands);
+    // J and K move between discs, ? lists the shortcuts; none of them while typing or with a dialog open.
+    const [showKeys, setShowKeys] = useState(false);
+    useReviewShortcuts(['disc', 'help'], (shortcut) => {
+        if (shortcut.type === 'help') setShowKeys(true);
+        else if (shortcut.type === 'disc') {
+            const move = commands[shortcut.step === 1 ? 2 : 3];
+            if (move.enabled !== false) move.perform();
+        }
+    });
 
     if (rows.length === 0) {
         return (
@@ -281,6 +290,15 @@ export function Queue() {
                         {readyIds.size > 0 ? ` · ${readyIds.size} ready to approve` : ''}
                     </p>
                     <div className="ml-auto flex flex-wrap gap-2">
+                        <button
+                            type="button"
+                            onClick={() => setShowKeys(true)}
+                            aria-keyshortcuts="Shift+?"
+                            className="rounded-md px-2.5 py-1 text-sm text-muted hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none [@media(hover:none)_and_(pointer:coarse)]:hidden"
+                            data-testid="review-shortcuts-open"
+                        >
+                            Shortcuts
+                        </button>
                         {tickedReady.length > 0 && <CommandButton command={commands[1]} look="quiet" />}
                         {readyIds.size > 0 && <CommandButton command={commands[0]} look="primary" className="!py-1.5" />}
                     </div>
@@ -334,6 +352,7 @@ export function Queue() {
                 ))}
             </ul>
             {sentinel && <div ref={sentinel} className="h-8" aria-hidden />}
+            <ShortcutsOverlay open={showKeys} onOpenChange={setShowKeys} />
 
             {inPlay.length === 0 && (
                 <p className="rounded-lg bg-surface px-3 py-6 text-center text-sm text-muted border border-line">
