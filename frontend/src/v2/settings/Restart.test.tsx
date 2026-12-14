@@ -64,6 +64,35 @@ describe('Settings: Restart', () => {
         expect(post).toEqual({ method: 'POST', path: '/api/restart', header: '1' });
     });
 
+    it('in Kubernetes, an admin can restart and the wait allows for the pod to start again', async () => {
+        stubServer({
+            status: { mode: 'kubernetes', can_restart: true, hint: '', active_jobs: false },
+            auth: { enabled: true, can_change: true },
+        });
+        const reload = vi.fn();
+        const wait = vi.fn(async () => true);
+        renderSection({ wait, reload });
+        const button = await screen.findByTestId('restart-engram');
+        await waitFor(() => expect(button).toBeEnabled());
+        expect(screen.getByText(/A restart takes a minute or two\./)).toBeInTheDocument();
+        fireEvent.click(button);
+        expect(screen.getByText(/A disc being identified, ripped or matched when it stops fails/)).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Restart' }));
+        await waitFor(() => expect(reload).toHaveBeenCalled());
+        expect(wait).toHaveBeenCalledWith('kubernetes');
+        expect(requests.find((r) => r.path === '/api/restart')).toEqual({ method: 'POST', path: '/api/restart', header: '1' });
+    });
+
+    it('in Kubernetes, a non-admin still sees the button off', async () => {
+        stubServer({
+            status: { mode: 'kubernetes', can_restart: true, hint: '', active_jobs: false },
+            auth: { enabled: true, can_change: false },
+        });
+        renderSection();
+        expect(await screen.findByText('Only an admin can restart Engram.')).toBeInTheDocument();
+        expect(screen.getByTestId('restart-engram')).toBeDisabled();
+    });
+
     it('cancel sends nothing', async () => {
         stubServer();
         renderSection();
@@ -146,5 +175,20 @@ describe('waitForRestart', () => {
             return true;
         };
         expect(await waitForRestart(check, { tries: 3, delayMs: 0 })).toBe(true);
+    });
+});
+
+describe('serverAnswers', () => {
+    it('a gateway 5xx is down; a refusal still comes from a running Engram', async () => {
+        const { serverAnswers } = await import('../api/settings');
+        for (const [code, up] of [
+            [200, true],
+            [403, true],
+            [502, false],
+            [503, false],
+        ] as const) {
+            vi.stubGlobal('fetch', async () => new Response('{}', { status: code, headers: { 'Content-Type': 'application/json' } }));
+            expect(await serverAnswers()).toBe(up);
+        }
     });
 });

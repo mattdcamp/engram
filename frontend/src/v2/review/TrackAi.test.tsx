@@ -1,0 +1,244 @@
+import '@testing-library/jest-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Job, ReviewPlan, ReviewTrack, Title } from '../api/queries';
+import { applyLiveMessage } from '../live/applyLiveMessage';
+import { createAppRouter } from '../router';
+import { activityText, aiSuggestionOf } from './aiFacts';
+
+const track = (index: number, extra: Partial<ReviewTrack> = {}): ReviewTrack => ({
+    title_id: 100 + index,
+    title_index: index,
+    duration_seconds: 2640,
+    state: 'review',
+    group: 'episodes',
+    suggested_action: 'assign',
+    reason: { code: 'unmatched', text: 'No match', evidence: {} },
+    matched_episode: null,
+    match_confidence: 0,
+    video_resolution: '1080p',
+    is_extra: false,
+    sources: [],
+    ...extra,
+});
+
+const plan = (tracks: ReviewTrack[]): ReviewPlan => ({
+    job_id: 2,
+    content_type: 'tv',
+    job_state: 'review_needed',
+    review_reason: null,
+    extras_policy: 'keep',
+    groups: [{ key: 'episodes', label: 'Episodes', title_ids: tracks.map((t) => t.title_id), collapsed: false, summary: '' }],
+    tracks,
+    blockers: [],
+    identity_sources: [],
+    primary_action: {
+        code: 'choose', label: 'Choose 1 more', enabled: false, title_id: null,
+        requires_confirmation: false, keeps_extras: 0, deletes_rips: 0,
+    },
+});
+
+const roster = {
+    available: true,
+    season_number: 1,
+    episodes: [1, 2, 3].map((n) => ({ episode_code: `S01E0${n}`, episode_number: n, name: `Episode ${n}`, assigned_title_ids: [], status: 'missing' })),
+};
+
+const suggestion = (extra: Record<string, unknown> = {}) =>
+    JSON.stringify({
+        llm_suggestion: {
+            episode: 3,
+            confidence: 0.82,
+            reasoning: 'The crew boards a derelict ship.',
+            evidence: [
+                { quote: 'Reavers have been here', episode: 3, verified: true },
+                { quote: 'Something made up', episode: 2, verified: false },
+            ],
+            model: 'gemini-flash-lite',
+            ...extra,
+        },
+    });
+
+const requests: { method: string; path: string; body: unknown }[] = [];
+const server = { job: {} as Job, plan: plan([]), titles: [] as Partial<Title>[], config: {} as Record<string, unknown> };
+
+const json = (data: unknown, status = 200) =>
+    new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
+
+function stubServer({
+    tracks = [track(1)],
+    titles = [{ id: 101 }],
+    config = { ai_episode_matching_enabled: true, ai_provider: 'gemini', ai_api_key: '***' },
+    job = {},
+}: { tracks?: ReviewTrack[]; titles?: Partial<Title>[]; config?: Record<string, unknown>; job?: Partial<Job> } = {}) {
+    server.job = {
+        id: 2, state: 'review_needed', content_type: 'tv', tmdb_name: 'Firefly', volume_label: 'FIREFLY', detected_season: 1,
+        progress_percent: 0, current_speed: '', eta_seconds: 0, current_title: 0, total_titles: 1, error_message: null, ...job,
+    } as Job;
+    server.plan = plan(tracks);
+    server.titles = titles;
+    server.config = config;
+    // The generated client sends a Request; the shared client a path and options.
+    vi.stubGlobal('fetch', async (input: Request | string, init?: RequestInit) => {
+        const request = typeof input === 'string' ? new Request(new URL(input, 'http://localhost'), init) : input;
+        const url = new URL(request.url);
+        const path = url.pathname;
+        const body = request.method === 'POST' ? await request.json().catch(() => null) : null;
+        requests.push({ method: request.method, path: path + url.search, body });
+        if (path === '/api/jobs/2/titles/101/llm-match' && request.method === 'POST') return json({ status: 'running' }, 202);
+        if (path === '/api/jobs/2/titles/101/llm-match') return json({ running: true, status_code: null, result: null });
+        if (path === '/api/jobs/2/titles/101/reassign') {
+            const code = (body as { episode_code: string }).episode_code;
+            server.plan = plan([track(1, { state: 'matched', suggested_action: 'keep', matched_episode: code, reason: { code: 'matched', text: 'Your pick', evidence: {} } })]);
+            return json({ status: 'reassigned', title_id: 101 });
+        }
+        if (path.endsWith('/review/destinations')) return json({ destinations: [] });
+        if (path === '/api/jobs') return json([server.job]);
+        if (path.endsWith('/review-plan')) return json(server.plan);
+        if (path.endsWith('/season-roster')) return json(roster);
+        if (path.endsWith('/titles')) return json(server.titles);
+        if (path.endsWith('/poster')) return json({ poster_url: null });
+        if (path === '/api/config') return json(server.config);
+        return json(server.job);
+    });
+}
+
+afterEach(() => {
+    vi.unstubAllGlobals();
+    requests.length = 0;
+});
+
+async function renderReview() {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: ['/review/2'] }));
+    render(
+        <QueryClientProvider client={queryClient}>
+            <RouterProvider router={router} />
+        </QueryClientProvider>,
+    );
+    await screen.findByRole('heading', { level: 1 });
+    return queryClient;
+}
+
+const row = () => document.querySelector<HTMLElement>('[data-card="2"] [data-track="1"]')!;
+const posts = () => requests.filter((r) => r.method === 'POST' && !r.path.endsWith('/review/destinations'));
+
+describe('the AI on review tracks', () => {
+    it('shows what a track is doing, live', async () => {
+        stubServer({ titles: [{ id: 101, activity: { phase: 'transcribing', percent: 37, phase_elapsed_seconds: 102, source: 'ai_check' } }] });
+        const queryClient = await renderReview();
+        expect(await within(row()).findByText('Transcribing 37% · 1:42')).toBeInTheDocument();
+        // The AI is already on it: it can't be asked again until it is done.
+        expect(row().querySelector('[data-command="review.ask-ai.101"]')).toBeDisabled();
+
+        applyLiveMessage(queryClient, {
+            type: 'title_activity', job_id: 2, title_id: 101,
+            activity: { phase: 'asking_ai', percent: null, phase_elapsed_seconds: 8, source: 'ai_check' },
+        } as never);
+        expect(await within(row()).findByText('Asking AI · 0:08')).toBeInTheDocument();
+    });
+
+    it('asks the AI about one track and shows its answer when it arrives', async () => {
+        stubServer();
+        const queryClient = await renderReview();
+        fireEvent.click(await within(row()).findByRole('button', { name: 'Try AI match' }));
+        await waitFor(() => expect(posts()).toEqual([{ method: 'POST', path: '/api/jobs/2/titles/101/llm-match?background=true', body: null }]));
+
+        server.titles = [{ id: 101, match_details: suggestion() }];
+        await waitFor(() => {
+            applyLiveMessage(queryClient, {
+                type: 'llm_match_result', job_id: 2, title_id: 101, status_code: 200,
+                result: { suggestion: { episode: 3, confidence: 0.82 }, reason: null },
+            } as never);
+            expect(row().querySelector('[data-ai-suggestion]')).not.toBeNull();
+        });
+        expect(within(row()).getByText('Suggests S01E03')).toBeInTheDocument();
+        expect(await within(row()).findByRole('button', { name: 'Try AI again' })).toBeEnabled();
+    });
+
+    it('says why the AI made no suggestion', async () => {
+        stubServer();
+        const queryClient = await renderReview();
+        fireEvent.click(await within(row()).findByRole('button', { name: 'Try AI match' }));
+        await waitFor(() => expect(posts()).toHaveLength(1));
+        await waitFor(() => {
+            applyLiveMessage(queryClient, {
+                type: 'llm_match_result', job_id: 2, title_id: 101, status_code: 200,
+                result: { suggestion: null, reason: 'no_match' },
+            } as never);
+            expect(within(row()).getByText('The AI found no confident match.')).toBeInTheDocument();
+        });
+    });
+
+    it('asks for the season first on a disc with none', async () => {
+        stubServer({ job: { detected_season: null } });
+        await renderReview();
+        fireEvent.click(await within(row()).findByRole('button', { name: 'Try AI match' }));
+        expect(await within(row()).findByText('Choose the season first, then try again.')).toBeInTheDocument();
+        expect(posts()).toEqual([]);
+    });
+
+    it('shows the suggestion with its quotes, and accepts it in one tap', async () => {
+        stubServer({ titles: [{ id: 101, match_details: suggestion() }] });
+        await renderReview();
+        const card = await waitFor(() => {
+            const found = row().querySelector<HTMLElement>('[data-ai-suggestion]');
+            expect(found).not.toBeNull();
+            return found!;
+        });
+        expect(card).toHaveTextContent('Suggests S01E03 · 82%');
+        expect(card).toHaveTextContent('The crew boards a derelict ship.');
+        const quotes = within(card).getAllByRole('listitem');
+        expect(quotes.map((q) => q.getAttribute('data-verified'))).toEqual(['true', 'false']);
+        expect(quotes[0]).toHaveTextContent('“Reavers have been here” → E03');
+        expect(card).not.toHaveTextContent('Check it yourself');
+
+        fireEvent.click(within(card).getByRole('button', { name: 'Accept AI suggestion for Track #1' }));
+        await waitFor(() =>
+            expect(posts()).toEqual([
+                { method: 'POST', path: '/api/jobs/2/titles/101/reassign', body: { episode_code: 'S01E03', source: 'ai_llm' } },
+            ]),
+        );
+        // The track now has the AI's episode; nothing is added until the disc is approved.
+        await waitFor(() => expect(within(row()).getByRole('combobox', { name: 'Track #1' })).toHaveValue('S01E03 · Episode 3'));
+        expect(within(row()).getByText('In use')).toBeInTheDocument();
+    });
+
+    it('warns when none of the quotes for its pick are in the dialogue', async () => {
+        stubServer({
+            titles: [{ id: 101, match_details: suggestion({ evidence: [{ quote: 'Not said', episode: 3, verified: false }] }) }],
+        });
+        await renderReview();
+        expect(await within(row()).findByText(/None of the AI's quotes for this episode are in the dialogue/)).toBeInTheDocument();
+    });
+
+    it('is not offered when AI episode matching is off, or no provider is set up', async () => {
+        stubServer({ config: { ai_episode_matching_enabled: false, ai_provider: 'gemini', ai_api_key: '***' } });
+        await renderReview();
+        await within(row()).findByRole('combobox', { name: 'Track #1' });
+        expect(within(row()).queryByRole('button', { name: /Try AI/ })).toBeNull();
+    });
+
+    it('needs no key for a local provider', async () => {
+        stubServer({ config: { ai_episode_matching_enabled: true, ai_provider: 'ollama', ai_api_key: '' } });
+        await renderReview();
+        expect(await within(row()).findByRole('button', { name: 'Try AI match' })).toBeEnabled();
+    });
+});
+
+describe('AI facts', () => {
+    it('words each phase with its clock', () => {
+        expect(activityText({ phase: 'transcribing', percent: 37, phase_elapsed_seconds: 0, source: 'ai_check' }, 102)).toBe('Transcribing 37% · 1:42');
+        expect(activityText({ phase: 'transcribing', percent: null, phase_elapsed_seconds: 0, source: 'matching' }, 5)).toBe('Transcribing · 0:05');
+        expect(activityText({ phase: 'preparing', percent: null, phase_elapsed_seconds: 0, source: 'ai_check' }, 61)).toBe('Preparing audio · 1:01');
+    });
+
+    it('reads the saved suggestion, and nothing from bad data', () => {
+        expect(aiSuggestionOf({ match_details: suggestion() })?.episode).toBe(3);
+        expect(aiSuggestionOf({ match_details: '{"llm_suggestion":{"episode":"3"}}' })).toBeNull();
+        expect(aiSuggestionOf({ match_details: 'not json' })).toBeNull();
+        expect(aiSuggestionOf({ match_details: null })).toBeNull();
+    });
+});
