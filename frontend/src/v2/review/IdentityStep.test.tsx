@@ -123,7 +123,7 @@ describe('IdentityStep', () => {
         await waitFor(() =>
             expect(within(season).getAllByRole('option').map((o) => o.textContent)).toEqual([
                 'All seasons',
-                'Specials (season 0)',
+                'Specials',
                 'Season 1',
             ]),
         );
