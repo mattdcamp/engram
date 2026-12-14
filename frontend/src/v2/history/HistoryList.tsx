@@ -2,6 +2,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQueryClient } from 
 import { Link, getRouteApi } from '@tanstack/react-router';
 import { useEffect, useId, useRef, useState } from 'react';
 import {
+    canExportHistory,
     historyExportUrl,
     historyListQuery,
     isHistoryListKey,
@@ -16,6 +17,7 @@ import { SpotChecks } from './SpotChecks';
 import { useCommands } from '../commands/useCommands';
 import { plural } from '../format';
 import { HistoryPoster } from './HistoryPoster';
+import { HistoryStats } from './HistoryStats';
 import { FIELD, FOCUS } from './styles';
 import { OUTCOME_LABELS, OUTCOME_TONES, historyTitle, kindLabel, when } from './describe';
 import { RemoveDialog } from './RemoveDialog';
@@ -46,7 +48,8 @@ function useSentinel(onVisible: () => void, enabled: boolean) {
 
 function Row({ job, selected, onToggle }: { job: HistoryJob; selected: boolean; onToggle: () => void }) {
     const title = historyTitle(job);
-    const outcome = job.outcome ?? 'in_progress';
+    // A disc still waiting in review reads as that, not as "in progress".
+    const outcome = job.state === 'review_needed' ? 'review' : (job.outcome ?? 'in_progress');
     const year = job.content_type === 'movie' ? job.tmdb_year : null;
     return (
         <li className="flex items-center gap-2 px-2.5 py-2">
@@ -134,6 +137,7 @@ function Filters({ filters }: { filters: HistoryFilters }) {
                         <option value="filed">In library</option>
                         <option value="failed">Failed</option>
                         <option value="cancelled">Cancelled</option>
+                        <option value="review">Needs review</option>
                     </select>
                 </label>
                 <label htmlFor={ids.from} className="text-xs text-muted">
@@ -224,6 +228,7 @@ export function HistoryList() {
         name: filtered ? 'Export these to CSV' : 'Export to CSV',
         section: 'History',
         keywords: 'download spreadsheet excel save',
+        enabled: canExportHistory(filters),
         // The server sends the file as a download, so the page stays where it is.
         perform: () => window.location.assign(historyExportUrl(filters)),
     };
@@ -245,6 +250,7 @@ export function HistoryList() {
                 <CommandButton command={exportCsv} look="quiet" className="ml-auto" />
             </div>
             <Filters filters={filters} />
+            <HistoryStats filters={filters} filtered={filtered} />
             <Drift />
             <SpotChecks />
 

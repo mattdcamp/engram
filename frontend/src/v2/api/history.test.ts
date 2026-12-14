@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { historyExportUrl } from './history';
+import { historyExportUrl, parseHistoryFilters } from './history';
 
 describe('historyExportUrl', () => {
     it('is the plain export with no filters', () => {
@@ -19,5 +19,12 @@ describe('historyExportUrl', () => {
             date_from: '2026-11-01',
             date_to: '2026-11-30',
         });
+    });
+});
+
+describe('parseHistoryFilters', () => {
+    it('keeps the "Needs review" filter and drops an unknown outcome', () => {
+        expect(parseHistoryFilters({ outcome: 'review' })).toEqual({ outcome: 'review' });
+        expect(parseHistoryFilters({ outcome: 'lost' })).toEqual({});
     });
 });
