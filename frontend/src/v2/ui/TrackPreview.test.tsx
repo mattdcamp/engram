@@ -2,6 +2,7 @@ import '@testing-library/jest-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { playLinkQuery, type PlayLink } from '../api/player';
 import { previewInfoQuery, type PreviewInfo } from '../api/preview';
 import { TrackPreview } from './TrackPreview';
 
@@ -22,9 +23,18 @@ const info: PreviewInfo = {
     ],
 };
 
+const link: PlayLink = {
+    available: true,
+    stream_url: `https://rips.example.org/api/jobs/${JOB}/titles/${TITLE}/media?token=t`,
+    playlist_url: `https://rips.example.org/api/jobs/${JOB}/titles/${TITLE}/playlist.m3u?token=t`,
+    expires_at: '2026-12-14T06:00:00Z',
+    detail: null,
+};
+
 function renderPreview(data: PreviewInfo = info) {
     const queryClient = new QueryClient();
     queryClient.setQueryData(previewInfoQuery(JOB, TITLE).queryKey, data);
+    queryClient.setQueryData(playLinkQuery(JOB, TITLE).queryKey, link);
     return render(
         <QueryClientProvider client={queryClient}>
             <TrackPreview jobId={JOB} titleId={TITLE} durationSeconds={2640} />
@@ -198,6 +208,15 @@ describe('TrackPreview', () => {
         expect(screen.getByText('FFmpeg is not installed or could not be found.')).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
         expect(pendingFrame(container)).toBeNull();
+        // The file is there, so a media player can still have it.
+        expect(screen.getByTestId('player-open')).toBeInTheDocument();
+    });
+
+    it('offers Open in player and Copy stream URL under the controls', () => {
+        renderPreview();
+        expect(screen.getByRole('button', { name: /Open in player/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Copy stream URL' })).toBeInTheDocument();
+        expect(screen.getByText(/A link works for 12 hours\./)).toBeInTheDocument();
     });
 
     it('shows a playback failure and returns to stills', () => {

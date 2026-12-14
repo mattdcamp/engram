@@ -430,6 +430,10 @@ export type AuthSettings = {
      */
     locked: Array<string>;
     /**
+     * Media Links
+     */
+    media_links: boolean;
+    /**
      * Public Url
      */
     public_url: string;
@@ -493,6 +497,10 @@ export type AuthSettingsUpdate = {
      * Issuer
      */
     issuer?: string | null;
+    /**
+     * Media Links
+     */
+    media_links?: boolean | null;
     /**
      * Public Url
      */
@@ -4070,6 +4078,38 @@ export type PathCheckResponse = {
      * Writable
      */
     writable: boolean;
+};
+
+/**
+ * PlayLinkResponse
+ *
+ * Addresses a media player can open for one track.
+ *
+ * With sign-in off they are the plain addresses and never expire. With
+ * sign-in on they carry a token for this track alone that lasts 12 hours,
+ * or ``available`` is false when the Media player links setting is off.
+ */
+export type PlayLinkResponse = {
+    /**
+     * Available
+     */
+    available: boolean;
+    /**
+     * Detail
+     */
+    detail?: string | null;
+    /**
+     * Expires At
+     */
+    expires_at?: string | null;
+    /**
+     * Playlist Url
+     */
+    playlist_url?: string | null;
+    /**
+     * Stream Url
+     */
+    stream_url?: string | null;
 };
 
 /**
@@ -9490,6 +9530,40 @@ export type StreamTitleMediaApiJobsJobIdTitlesTitleIdMediaGetResponses = {
      */
     200: unknown;
 };
+
+export type TitlePlayLinkApiJobsJobIdTitlesTitleIdPlayLinkGetData = {
+    body?: never;
+    path: {
+        /**
+         * Title Id
+         */
+        title_id: number;
+        /**
+         * Job Id
+         */
+        job_id: number;
+    };
+    query?: never;
+    url: '/api/jobs/{job_id}/titles/{title_id}/play-link';
+};
+
+export type TitlePlayLinkApiJobsJobIdTitlesTitleIdPlayLinkGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type TitlePlayLinkApiJobsJobIdTitlesTitleIdPlayLinkGetError = TitlePlayLinkApiJobsJobIdTitlesTitleIdPlayLinkGetErrors[keyof TitlePlayLinkApiJobsJobIdTitlesTitleIdPlayLinkGetErrors];
+
+export type TitlePlayLinkApiJobsJobIdTitlesTitleIdPlayLinkGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlayLinkResponse;
+};
+
+export type TitlePlayLinkApiJobsJobIdTitlesTitleIdPlayLinkGetResponse = TitlePlayLinkApiJobsJobIdTitlesTitleIdPlayLinkGetResponses[keyof TitlePlayLinkApiJobsJobIdTitlesTitleIdPlayLinkGetResponses];
 
 export type TitlePlaylistApiJobsJobIdTitlesTitleIdPlaylistM3uGetData = {
     body?: never;

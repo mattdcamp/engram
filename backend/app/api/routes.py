@@ -5261,7 +5261,13 @@ async def title_playlist(
     The media URL is built from the *request* URL, so it carries the host the
     dashboard was actually reached on. Deriving it from settings.host instead
     would emit ``localhost`` for every remote user: correct on the backend
-    machine, broken everywhere else, and invisible in local testing.
+    machine, broken everywhere else, and invisible in local testing. On the
+    configured public host the public URL's origin is used instead (behind a
+    TLS-terminating gateway the request itself arrives as http).
+
+    With sign-in and Media player links on, the media URL carries a token for
+    this track (``app.auth.media_links``): the one this playlist was fetched
+    with, or a new one when it was fetched with a session.
 
     Dev-mode note: Vite's dev proxy sets ``changeOrigin: true``
     (``frontend/vite.config.ts``), which rewrites the ``Host`` header seen
@@ -5276,17 +5282,108 @@ async def title_playlist(
     await _resolve_title_media_path(job, title_id, session)
 
     title = await session.get(DiscTitle, title_id)
-    media_url = str(request.url_for("stream_title_media", job_id=job.id, title_id=title_id))
+    token = await _playlist_token(request, job.id, title_id)
+    media_url = _player_url(request, "stream_title_media", job.id, title_id, token)
     label = sanitize_playlist_field(
         f"{job.detected_title or job.volume_label} - Title {title.title_index}"
     )
     body = f"#EXTM3U\n#EXTINF:-1,{label}\n{media_url}\n"
     filename = f"engram-job-{job.id}-title-{title.title_index}.m3u"
 
-    return Response(
-        content=body,
-        media_type="audio/x-mpegurl",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    headers = {"Content-Disposition": f'attachment; filename="{filename}"'}
+    if token:
+        headers["Cache-Control"] = "no-store"
+    return Response(content=body, media_type="audio/x-mpegurl", headers=headers)
+
+
+MEDIA_LINKS_OFF = "Media player links are off. An admin can turn them on in Settings, Sign-in."
+
+
+class PlayLinkResponse(BaseModel):
+    """Addresses a media player can open for one track.
+
+    With sign-in off they are the plain addresses and never expire. With
+    sign-in on they carry a token for this track alone that lasts 12 hours,
+    or ``available`` is false when the Media player links setting is off.
+    """
+
+    available: bool
+    stream_url: str | None = None
+    playlist_url: str | None = None
+    expires_at: datetime | None = None
+    detail: str | None = None
+
+
+def _player_url(request: Request, route: str, job_id: int, title_id: int, token: str | None) -> str:
+    """An absolute URL for a media route, on the origin a player should use."""
+    from app.auth import config as auth_config
+    from app.auth import media_links
+
+    path = request.url_for(route, job_id=job_id, title_id=title_id).path
+    origin = media_links.link_origin(request.scope, auth_config.current())
+    return media_links.with_token(origin + path, token)
+
+
+async def _playlist_token(request: Request, job_id: int, title_id: int) -> str | None:
+    """The token the playlist's media URL carries, or None for a plain URL.
+
+    A playlist fetched with a link reuses that link's token (so fetching it
+    again never extends a link). One fetched with a session, or let in by
+    address, gets a new token while sign-in and Media player links are on.
+    """
+    from app.auth import config as auth_config
+    from app.auth import media_links
+    from app.auth.middleware import SCOPE_KEY
+
+    if not auth_config.is_enabled() or not auth_config.current().media_links:
+        return None
+    info = request.scope.get(SCOPE_KEY) or {}
+    if info.get("access") == media_links.SCOPE_ACCESS:
+        return media_links.token_from_query(request.scope.get("query_string", b""))
+    secret = await auth_config.ensure_session_secret()
+    return media_links.make_token(secret, job_id, title_id)
+
+
+@router.get(
+    "/jobs/{job_id}/titles/{title_id}/play-link",
+    response_model=PlayLinkResponse,
+    dependencies=[Depends(require_localhost_or_lan)],
+)
+async def title_play_link(
+    request: Request,
+    response: Response,
+    title_id: int,
+    job: DiscJob = Depends(get_job_or_404),
+    session: AsyncSession = Depends(get_session),
+) -> PlayLinkResponse:
+    """Stream and playlist URLs for one ripped track, for a media player.
+
+    Sign-in off: the plain URLs (they need nothing else). Sign-in on, with
+    Media player links on: URLs carrying a signed token for exactly this job and
+    title, good for 12 hours, which the sign-in middleware lets through for
+    ``GET``/``HEAD`` of those two paths alone. Sign-in on, links off:
+    ``available`` is false, rather than URLs that would answer 401 in a player.
+    """
+    from app.auth import config as auth_config
+    from app.auth import media_links
+
+    await _resolve_title_media_path(job, title_id, session)
+
+    token = None
+    expires = None
+    if auth_config.is_enabled():
+        if not auth_config.current().media_links:
+            return PlayLinkResponse(available=False, detail=MEDIA_LINKS_OFF)
+        secret = await auth_config.ensure_session_secret()
+        token = media_links.make_token(secret, job.id, title_id)
+        expires = media_links.expires_at()
+    # The URLs may carry a token: no cache keeps a copy.
+    response.headers["Cache-Control"] = "no-store"
+    return PlayLinkResponse(
+        available=True,
+        stream_url=_player_url(request, "stream_title_media", job.id, title_id, token),
+        playlist_url=_player_url(request, "title_playlist", job.id, title_id, token),
+        expires_at=expires,
     )
 
 

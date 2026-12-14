@@ -55,6 +55,7 @@ FIELDS: dict[str, tuple[str, str]] = {
     "public_url": ("auth_public_base_url", "ENGRAM_AUTH_PUBLIC_URL"),
     "trusted_networks": ("auth_trusted_networks", "ENGRAM_AUTH_TRUSTED_NETWORKS"),
     "session_secret": ("auth_session_secret", "ENGRAM_AUTH_SESSION_SECRET"),
+    "media_links": ("auth_media_links", "ENGRAM_AUTH_MEDIA_LINKS"),
 }
 
 _TRUE = {"1", "true", "yes", "on"}
@@ -116,6 +117,16 @@ def parse_bool(value: str) -> bool:
     return True
 
 
+def parse_off_switch(value: str, name: str) -> bool:
+    """An environment switch that opens something. Anything unrecognised reads as off."""
+    text = value.strip().lower()
+    if text in _TRUE:
+        return True
+    if text not in _FALSE:
+        logger.error("%s=%r is not true or false; treating it as false", name, value[:20])
+    return False
+
+
 def check_url(value: str, *, what: str) -> str | None:
     """Why ``value`` is not an acceptable http(s) URL for ``what``, or None."""
     if not value:
@@ -151,6 +162,9 @@ class AuthConfig:
     public_url: str = ""
     trusted_networks: tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...] = ()
     session_secret: str = ""
+    # Media player links: signed, time-limited URLs for one track's stream and
+    # playlist that work without a session (app.auth.media_links).
+    media_links: bool = False
     # Settings whose value came from an environment variable.
     locked: frozenset[str] = field(default_factory=frozenset)
 
@@ -224,6 +238,12 @@ def resolve(row: Mapping[str, Any] | Any, environ: Mapping[str, str] | None = No
 
     enabled_raw = values["enabled"]
     enabled = parse_bool(enabled_raw) if "enabled" in locked else bool(enabled_raw)
+    links_raw = values["media_links"]
+    media_links = (
+        parse_off_switch(links_raw, FIELDS["media_links"][1])
+        if "media_links" in locked
+        else bool(links_raw)
+    )
 
     try:
         hours = int(values["session_hours"] or DEFAULT_SESSION_HOURS)
@@ -255,6 +275,7 @@ def resolve(row: Mapping[str, Any] | Any, environ: Mapping[str, str] | None = No
         public_url=(values["public_url"] or "").strip().rstrip("/"),
         trusted_networks=networks,
         session_secret=values["session_secret"] or "",
+        media_links=media_links,
         locked=frozenset(locked),
     )
 
