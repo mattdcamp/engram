@@ -155,13 +155,14 @@ export const asrStatusQuery = () => ({
     select: (data: unknown) => data as AsrStatus,
 });
 /**
- * Whether Engram can restart itself (`can_restart`: only the packaged desktop
- * build; a container or a source run cannot) and whether a disc is busy
+ * Whether Engram can restart itself (`can_restart`: the packaged desktop build,
+ * or in Kubernetes, where the pod starts the container again; plain Docker and
+ * a source run cannot) and whether a disc is busy
  * (`active_jobs`: identifying, backing up, ripping, matching or adding to the
  * library), in which case the server refuses a restart.
  */
 export interface RestartStatus {
-    mode: 'packaged' | 'docker' | 'source' | string;
+    mode: 'packaged' | 'kubernetes' | 'docker' | 'source' | string;
     can_restart: boolean;
     hint: string;
     active_jobs: boolean;
@@ -202,10 +203,13 @@ export async function waitForRestart(
     return false;
 }
 
-/** Whether the server answers its restart status (any error or 5xx counts as down). */
+/**
+ * Whether Engram itself answers. A 5xx is the gateway saying it is down; a 4xx
+ * (a refusal) still comes from a running Engram.
+ */
 export async function serverAnswers(): Promise<boolean> {
     const { response } = await restartStatusApiRestartStatusGet();
-    return Boolean(response?.ok);
+    return response !== undefined && response.status < 500;
 }
 
 export const enableGpu = async () => (await enableGpuAccelerationApiAsrGpuEnablePost({ throwOnError: true })).data;

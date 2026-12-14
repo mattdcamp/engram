@@ -131,6 +131,53 @@ def require_custom_header(request: Request) -> None:
         raise HTTPException(status_code=403, detail="Missing X-Engram-Request header")
 
 
+RESTART_NOT_ADMIN = (
+    "Only an admin can restart Engram while sign-in is on: someone in the admin groups "
+    "(or, with none set, anyone allowed in), or a request from Engram's own machine."
+)
+
+
+def _restart_allowed_by_sign_in(request: Request) -> bool:
+    """While sign-in is on: True for loopback or a signed-in admin, else 403. Off: False.
+
+    Only the restart endpoints use this. Behind a gateway the peer is never
+    loopback and the Host is a name, so the origin gates below can't be met;
+    a signed-in admin is the owner's own say-so instead. A session cookie is
+    tied to the real host name, so a DNS-rebinding page has none. While sign-in
+    is on, anyone else is refused, even from the LAN or a trusted network.
+    """
+    from app.auth import config as auth_config
+    from app.auth.middleware import SCOPE_KEY, bypass_reason
+
+    if not auth_config.is_enabled():
+        return False
+    config = auth_config.current()
+    if bypass_reason(request.scope, config) == "loopback":
+        return True
+    user = (request.scope.get(SCOPE_KEY) or {}).get("user")
+    if user is not None and config.is_admin(user.groups):
+        return True
+    raise HTTPException(status_code=403, detail=RESTART_NOT_ADMIN)
+
+
+async def require_restart_status_access(request: Request) -> None:
+    """``/restart/status``: sign-in on, loopback or an admin; off, ``require_localhost_or_lan``."""
+    if _restart_allowed_by_sign_in(request):
+        return
+    await require_localhost_or_lan(request)
+
+
+async def require_restart_access(request: Request) -> None:
+    """``/restart``: sign-in on, loopback or an admin; off, LAN gate plus trusted Host as before.
+
+    The ``X-Engram-Request`` check (``require_custom_header``) applies either way.
+    """
+    if _restart_allowed_by_sign_in(request):
+        return
+    await require_localhost_or_lan(request)
+    check_trusted_host(request)
+
+
 async def require_localhost_or_lan(request: Request) -> None:
     """FastAPI dependency: allow loopback always, LAN peers only when opted in.
 
