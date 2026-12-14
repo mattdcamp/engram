@@ -24,8 +24,10 @@ import {
     shortDate,
     type Phase,
 } from './discPhase';
+import { DiscEpisodesDialog } from './DiscEpisodesDialog';
 import { TrackList } from './TrackList';
 import { useDiscActions, type Outcome } from './useDiscActions';
+import { useDiscEpisodes } from './useDiscEpisodes';
 
 const PHASE_LABELS: Record<Phase, string> = {
     identifying: 'Identifying',
@@ -101,7 +103,9 @@ export function DiscCard({ job, summary }: { job: Job; summary?: DiscSummary }) 
     const { commands, confirmation, closeConfirmation, outcome, report, refresh } = useDiscActions(job, titles, recovery);
     const prompt = promptKind(job);
     const tracksId = useId();
+    const discEpisodes = useDiscEpisodes(job);
     useCommands([
+        discEpisodes.command,
         commands.cancel,
         commands.eject,
         commands.start,
@@ -229,6 +233,11 @@ export function DiscCard({ job, summary }: { job: Job; summary?: DiscSummary }) 
                         {commands.start.enabled || commands.start.busy ? (commands.start.busy ? 'Starting…' : 'Start the rip') : 'Nothing to rip: un-skip a track'}
                     </CommandButton>
                 )}
+                {discEpisodes.command.enabled && (
+                    <CommandButton command={discEpisodes.command} look="quiet">
+                        Episodes on disc: <span className="tabular-nums">{discEpisodes.value ?? 'not set'}</span>
+                    </CommandButton>
+                )}
                 {commands.retry.enabled && (
                     <CommandButton command={commands.retry} look="quiet">
                         Try again
@@ -275,6 +284,15 @@ export function DiscCard({ job, summary }: { job: Job; summary?: DiscSummary }) 
             )}
 
             <ConfirmDialog confirmation={confirmation} onClose={closeConfirmation} />
+            <DiscEpisodesDialog
+                job={job}
+                open={discEpisodes.open}
+                onOpenChange={discEpisodes.setOpen}
+                onSaved={(text) => {
+                    report({ tone: 'good', text });
+                    refresh();
+                }}
+            />
         </li>
     );
 }

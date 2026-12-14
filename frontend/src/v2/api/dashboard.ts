@@ -29,6 +29,7 @@ import {
     reripTitleApiJobsJobIdTitlesTitleIdReripPostMutation,
     retryJobFromStagingApiJobsJobIdRetryFromStagingPostMutation,
     skipRipTitleApiJobsJobIdTitlesTitleIdSkipRipPostMutation,
+    setDiscEpisodesApiJobsJobIdDiscEpisodesPutMutation,
     startJobApiJobsJobIdStartPostMutation,
     unskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPostMutation,
 } from './generated/@tanstack/react-query.gen';
@@ -144,6 +145,8 @@ export const retryMutation = () => retryJobFromStagingApiJobsJobIdRetryFromStagi
 export const skipTrackMutation = () => skipRipTitleApiJobsJobIdTitlesTitleIdSkipRipPostMutation();
 export const unskipTrackMutation = () => unskipRipTitleApiJobsJobIdTitlesTitleIdUnskipRipPostMutation();
 export const reripTrackMutation = () => reripTitleApiJobsJobIdTitlesTitleIdReripPostMutation();
+/** The episodes printed on a TV disc (`{first, last}`, both null clears); matching then considers only those. */
+export const discEpisodesMutation = () => setDiscEpisodesApiJobsJobIdDiscEpisodesPutMutation();
 /** Soft-deletes every finished job: off the dashboard, still in History. */
 export const clearFinishedMutation = () => clearCompletedJobsApiJobsCompletedDeleteMutation();
 export const armMutation = () => armManualIdentityApiManualArmPostMutation();
