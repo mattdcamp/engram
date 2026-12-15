@@ -18,6 +18,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity as sklearn_cosine_similarity
 
 from app.core.episode_codes import episode_parts
+from app.core.job_work import WorkStopped, run_ffmpeg
 from app.core.match_language import ENGLISH, UNSPACED_LANGUAGES, current_match_language
 from app.matcher import transcript_store
 from app.matcher.asr_models import (
@@ -84,6 +85,18 @@ def _stderr_tail(stderr: str | None, lines: int = _FFMPEG_STDERR_TAIL_LINES) -> 
     """
     tail = [line.strip() for line in (stderr or "").splitlines() if line.strip()]
     return " | ".join(tail[-lines:])
+
+
+def _remove_partial_chunk(chunk_path: Path) -> None:
+    """Delete the wav an FFmpeg run that did not finish left behind.
+
+    Nothing else would: a chunk is only tracked for cleanup once extraction
+    returns, and a whole-file wav is hundreds of megabytes.
+    """
+    try:
+        chunk_path.unlink(missing_ok=True)
+    except OSError as cleanup_error:
+        logger.warning(f"Failed to clean up partial file {chunk_path}: {cleanup_error}")
 
 
 def _file_identity(path: str) -> tuple:
@@ -1578,7 +1591,9 @@ class EpisodeMatcher:
                 logger.debug(
                     f"Extracting audio segment from {mkv_file} at {start_time}s (duration: {duration}s) using FFmpeg"
                 )
-                result = subprocess.run(cmd, capture_output=True, text=True, timeout=duration + 30)
+                # Not subprocess.run: a job that ends (a discarded rip) must be able
+                # to stop this, or FFmpeg keeps the staging file open behind it.
+                result = run_ffmpeg(cmd, source=mkv_file, timeout=duration + 30)
 
                 if result.returncode != 0:
                     # A file with no audio fails every chunk the same way; say so
@@ -1617,7 +1632,13 @@ class EpisodeMatcher:
             except subprocess.TimeoutExpired as e:
                 error_msg = f"FFmpeg timed out while extracting audio from {mkv_file}"
                 logger.error(error_msg)
+                _remove_partial_chunk(chunk_path)
                 raise RuntimeError(error_msg) from e
+
+            except WorkStopped:
+                logger.info(f"Stopped extracting audio from {mkv_file}: its job ended")
+                _remove_partial_chunk(chunk_path)
+                raise
 
             except NoAudioStreamError:
                 raise
@@ -1625,14 +1646,7 @@ class EpisodeMatcher:
             except Exception as e:
                 error_msg = f"Failed to extract audio from {mkv_file}: {str(e)}"
                 logger.error(error_msg)
-                # Clean up partial file if it exists
-                if chunk_path.exists():
-                    try:
-                        chunk_path.unlink()
-                    except Exception as cleanup_error:
-                        logger.warning(
-                            f"Failed to clean up partial file {chunk_path}: {cleanup_error}"
-                        )
+                _remove_partial_chunk(chunk_path)
                 raise RuntimeError(error_msg) from e
 
         chunk_path_str = str(chunk_path)
@@ -1956,6 +1970,10 @@ class EpisodeMatcher:
                 full = self.transcribe_chunk_cached(
                     video_file, 0, duration, model, temp_files=temp_files
                 )
+        except WorkStopped:
+            # The job ended (a discarded rip). Nothing failed and nothing is cached.
+            logger.info(f"transcribe_full: stopped for {video_file}: its job ended")
+            return None
         except Exception as e:
             logger.warning(
                 f"transcribe_full: transcription failed for {video_file}: {e}",

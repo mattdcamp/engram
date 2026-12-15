@@ -18,6 +18,7 @@ import psutil
 from loguru import logger
 from rapidfuzz import fuzz
 
+from app.core.job_work import WorkStopped
 from app.matcher.srt_utils import clean_text
 
 # Cache for loaded models to avoid reloading. Guarded by _model_cache_lock so that
@@ -477,6 +478,10 @@ class FasterWhisperModel(ASRModel):
                 "language": info.language if hasattr(info, "language") else "en",
             }
 
+        except WorkStopped:
+            # The job ended mid-transcription. Not a failure, and it must not come
+            # back as empty text: the caller would cache "" for this file.
+            raise
         except Exception as e:
             # opt(exception=) puts the traceback in the job-tagged log; print_exc()
             # only reached stderr, which the diagnostics bundle never sees.

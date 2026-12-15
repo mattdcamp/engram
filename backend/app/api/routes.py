@@ -49,6 +49,7 @@ from app.core.analyst import find_alternate_versions
 from app.core.discdb_exporter import get_makemkv_log_dir
 from app.core.episode_codes import parse_episode_code
 from app.core.errors import AIProviderError
+from app.core.job_work import on_job_stop
 from app.core.media_formats import (
     IMPORTABLE_VIDEO_EXTENSIONS,
     glob_media,
@@ -5863,6 +5864,24 @@ _llm_match_tasks: dict[tuple[int, int], asyncio.Task[dict | JSONResponse]] = {}
 _llm_match_waiters: dict[tuple[int, int], asyncio.Task[None]] = {}
 _llm_match_outcomes: dict[tuple[int, int], tuple[int, dict]] = {}
 
+
+def _cancel_llm_matches_for_job(job_id: int) -> int:
+    """Cancel the job's running AI checks; returns how many.
+
+    Called when the job ends (``app.core.job_work``): a discarded or finished
+    rip has no use for the answer, and the check must not keep its staging file
+    open. Callers waiting on a check get ``job_ended`` (see ``_shared_llm_match``).
+    """
+    tasks = [
+        task for (owner, _), task in _llm_match_tasks.items() if owner == job_id and not task.done()
+    ]
+    for task in tasks:
+        task.cancel()
+    return len(tasks)
+
+
+on_job_stop(_cancel_llm_matches_for_job)
+
 _LLM_JOB_CONTEXT_FIELDS = (
     "detected_title",
     "detected_season",
@@ -6032,7 +6051,15 @@ async def _shared_llm_match(
             _llm_match_tasks[key] = task
             task.add_done_callback(lambda done: _finish_llm_match_task(key, done))
         # One caller navigating away must not cancel inference for the other callers.
-        result = await asyncio.shield(task)
+        try:
+            result = await asyncio.shield(task)
+        except asyncio.CancelledError:
+            # Either this caller was cancelled, or the job ended and its checks
+            # were (_cancel_llm_matches_for_job). Only the second is answered.
+            current = asyncio.current_task()
+            if task.cancelled() and not (current and current.cancelling()):
+                return {"suggestion": None, "reason": "job_ended"}
+            raise
         if not (force and isinstance(result, dict) and result.get("reason") == "cached"):
             return result
         # A forced retry may have joined a normal request that only read the cache.
