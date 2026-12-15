@@ -158,6 +158,20 @@ async def lifespan(app: FastAPI):
     # back from the DB: the detection above may have just corrected it.
     expose_ffmpeg_dir((await get_config()).ffmpeg_path)
 
+    # Audio chunks a server that stopped mid-extraction left in the temp folder.
+    # Nothing is matching yet, so none of them belongs to anything.
+    try:
+        from app.matcher.audio_chunks import clear_stale_audio_chunks
+
+        chunks, freed = await asyncio.to_thread(clear_stale_audio_chunks)
+        if chunks:
+            logger.info(
+                f"Removed {chunks} stale audio chunk(s) from the temp folder "
+                f"({freed / 1_000_000:.0f} MB)"
+            )
+    except Exception as e:
+        logger.warning(f"Could not clear stale audio chunks: {e}")
+
     await job_manager.start()
     logger.info("Job manager started")
 
