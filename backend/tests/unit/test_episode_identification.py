@@ -648,6 +648,24 @@ _FFMPEG_BANNER = (
 _EINVAL_UNSIGNED = 2**32 - 22
 
 
+@contextlib.contextmanager
+def _patch_processes(run):
+    """Stand ``run`` in for every process the matcher starts.
+
+    ffprobe goes through ``subprocess.run``; FFmpeg goes through ``run_ffmpeg``
+    (stoppable when its job ends), which takes the same command.
+    """
+
+    def ffmpeg(cmd, *, source, timeout):
+        return run(cmd, capture_output=True, text=True, timeout=timeout)
+
+    with (
+        patch("app.matcher.episode_identification.subprocess.run", side_effect=run),
+        patch("app.matcher.episode_identification.run_ffmpeg", side_effect=ffmpeg),
+    ):
+        yield
+
+
 def _fake_run(*, ffmpeg_rc, ffmpeg_stderr, probe_stdout, probe_rc=0, calls=None):
     """subprocess.run stand-in answering ffmpeg and ffprobe differently."""
     import subprocess
@@ -694,7 +712,7 @@ class TestExtractAudioChunkNoAudioStream:
         run = _fake_run(ffmpeg_rc=_EINVAL_UNSIGNED, ffmpeg_stderr=stderr, probe_stdout="")
 
         with (
-            patch("app.matcher.episode_identification.subprocess.run", side_effect=run),
+            _patch_processes(run),
             pytest.raises(NoAudioStreamError, match="no audio track"),
         ):
             matcher.extract_audio_chunk(str(tmp_path / "C1_t06.mkv"), 90, duration=30)
@@ -709,7 +727,7 @@ class TestExtractAudioChunkNoAudioStream:
         )
         source = str(tmp_path / "C1_t06.mkv")
 
-        with patch("app.matcher.episode_identification.subprocess.run", side_effect=run):
+        with _patch_processes(run):
             for start in (90, 383, 676):
                 with pytest.raises(NoAudioStreamError):
                     matcher.extract_audio_chunk(source, start, duration=30)
@@ -726,7 +744,7 @@ class TestExtractAudioChunkNoAudioStream:
         run = _fake_run(ffmpeg_rc=1, ffmpeg_stderr=stderr, probe_stdout="1\n")
 
         with (
-            patch("app.matcher.episode_identification.subprocess.run", side_effect=run),
+            _patch_processes(run),
             pytest.raises(RuntimeError) as excinfo,
         ):
             matcher.extract_audio_chunk(str(tmp_path / "C1_t06.mkv"), 90, duration=30)
@@ -750,7 +768,7 @@ class TestExtractAudioChunkNoAudioStream:
         calls: list = []
         run = _fake_run(ffmpeg_rc=_EINVAL_UNSIGNED, ffmpeg_stderr="x", probe_stdout="", calls=calls)
 
-        with patch("app.matcher.episode_identification.subprocess.run", side_effect=run):
+        with _patch_processes(run):
             with pytest.raises(NoAudioStreamError):
                 matcher.extract_audio_chunk(str(source), 90, duration=30)
             source.write_bytes(b"video and audio, a different size")
@@ -770,7 +788,7 @@ class TestExtractAudioChunkNoAudioStream:
         calls: list = []
         run = _fake_run(ffmpeg_rc=_EINVAL_UNSIGNED, ffmpeg_stderr="x", probe_stdout="", calls=calls)
 
-        with patch("app.matcher.episode_identification.subprocess.run", side_effect=run):
+        with _patch_processes(run):
             with pytest.raises(NoAudioStreamError):
                 matcher.extract_audio_chunk(str(source), 90, duration=30)
             st = source.stat()
@@ -786,7 +804,7 @@ class TestExtractAudioChunkNoAudioStream:
         run = _fake_run(ffmpeg_rc=1, ffmpeg_stderr="x", probe_stdout="1\n", calls=calls)
 
         with (
-            patch("app.matcher.episode_identification.subprocess.run", side_effect=run),
+            _patch_processes(run),
             pytest.raises(RuntimeError),
         ):
             matcher.extract_audio_chunk(str(tmp_path / "C1_t06.mkv"), 90, duration=30)
@@ -801,7 +819,7 @@ class TestExtractAudioChunkNoAudioStream:
         run = _fake_run(ffmpeg_rc=1, ffmpeg_stderr="x", probe_stdout="", probe_rc=1)
 
         with (
-            patch("app.matcher.episode_identification.subprocess.run", side_effect=run),
+            _patch_processes(run),
             pytest.raises(RuntimeError) as excinfo,
         ):
             matcher.extract_audio_chunk(str(tmp_path / "C1_t06.mkv"), 90, duration=30)
@@ -1603,7 +1621,7 @@ class TestPlannedAudioStream:
     def test_extract_audio_chunk_maps_planned_stream(self, tmp_path):
         matcher = self._matcher(tmp_path, 2)
         calls, fake_run = self._capture_ffmpeg(tmp_path)
-        with patch("app.matcher.episode_identification.subprocess.run", side_effect=fake_run):
+        with _patch_processes(fake_run):
             matcher.extract_audio_chunk(tmp_path / "x.mkv", 300, 30)
         argv = calls[0]
         i = argv.index("-map")
@@ -1613,7 +1631,7 @@ class TestPlannedAudioStream:
     def test_extract_audio_chunk_no_map_when_unprobed(self, tmp_path):
         matcher = self._matcher(tmp_path, None, verdict="unprobed")
         calls, fake_run = self._capture_ffmpeg(tmp_path)
-        with patch("app.matcher.episode_identification.subprocess.run", side_effect=fake_run):
+        with _patch_processes(fake_run):
             matcher.extract_audio_chunk(tmp_path / "x.mkv", 300, 30)
         assert "-map" not in calls[0]
 

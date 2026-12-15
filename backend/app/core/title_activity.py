@@ -16,12 +16,17 @@ is bound, as in tests and chunk matching.
 Reports may come from a worker thread; they are handed to the event loop the
 target was bound on, which owns the state. Only one server process is assumed,
 as with the AI match task registry in ``app.api.routes``.
+
+When a job ends, :func:`stop_job` marks its titles' bindings stopped, and the
+next segment a whole-file transcription reports raises ``WorkStopped`` instead:
+that is the only place a worker thread deep in Whisper can be made to give up.
 """
 
 from __future__ import annotations
 
 import asyncio
 import time
+import weakref
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -29,6 +34,8 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from loguru import logger
+
+from app.core.job_work import WorkStopped
 
 Phase = Literal["preparing", "transcribing", "asking_ai"]
 Source = Literal["ai_check", "matching"]
@@ -47,6 +54,9 @@ class _Target:
     # timeout abandons the thread), and its late reports must not bring a
     # finished title's step back.
     closed: bool = False
+    # Set by stop_job when the job ended: a whole-file transcription still
+    # running for this binding gives up at its next segment.
+    stopped: bool = False
 
 
 @dataclass
@@ -71,6 +81,9 @@ _target: ContextVar[_Target | None] = ContextVar("title_activity_target", defaul
 _full_file: ContextVar[bool] = ContextVar("title_activity_full_file", default=False)
 
 _activities: dict[tuple[int, int], _Activity] = {}
+# Every binding some code still holds: the context that bound it, or a worker
+# thread that outlived that context (its copied context keeps the target alive).
+_targets: weakref.WeakSet[_Target] = weakref.WeakSet()
 # Broadcast tasks are kept until done so they are not garbage-collected mid-send.
 _pending_sends: set[asyncio.Task] = set()
 
@@ -89,12 +102,24 @@ def title_activity_target(job_id: int, title_id: int, source: Source) -> Iterato
     a later binding for the same title has taken it over since.
     """
     target = _Target(job_id, title_id, source, asyncio.get_running_loop())
+    _targets.add(target)
     token = _target.set(target)
     try:
         yield
     finally:
         _target.reset(token)
         _clear(target)
+
+
+def stop_job(job_id: int) -> None:
+    """Make the job's whole-file transcriptions give up at their next segment.
+
+    Covers a worker thread whose binding has already ended (a cancelled AI check,
+    a cancelled matching task), which is exactly the thread nothing else reaches.
+    """
+    for target in list(_targets):
+        if target.job_id == job_id:
+            target.stopped = True
 
 
 @contextmanager
@@ -132,7 +157,8 @@ def transcription_progress_reporter() -> Callable[[float, float | None], None] |
     Call it with the end time of each finished segment and the audio's length in
     seconds (None when Whisper did not say). The first call starts the
     "transcribing" step; later calls send a new percentage when it reaches the
-    next whole number.
+    next whole number. Once the title's job has ended (:func:`stop_job`) a call
+    raises ``WorkStopped``, which ends the transcription.
     """
     target = _target.get()
     if target is None or not _full_file.get():
@@ -141,6 +167,10 @@ def transcription_progress_reporter() -> Callable[[float, float | None], None] |
 
     def report(position: float, duration: float | None) -> None:
         nonlocal started
+        if target.stopped:
+            raise WorkStopped(
+                f"Transcription for title {target.title_id} was stopped: its job ended"
+            )
         percent: int | None = None
         if duration and duration > 0:
             percent = max(0, min(100, int(position / duration * 100)))

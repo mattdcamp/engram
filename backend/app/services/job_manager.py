@@ -426,7 +426,9 @@ class JobManager:
             route_unfinished_after_eject=self._route_unfinished_titles_after_eject,
         )
 
-        # Register terminal job state callbacks
+        # Register terminal job state callbacks. Stopping the titles' work comes
+        # first: cleanup must not delete staging under a process still reading it.
+        state_machine.on_terminal_state(self._stop_title_work)
         state_machine.on_terminal_state(self._cleanup.on_job_terminal)
         state_machine.on_terminal_state(self._matching.clear_job_caches)
         state_machine.on_terminal_state(self._finalization.on_terminal_clear_conflicts)
@@ -1614,6 +1616,21 @@ class JobManager:
             self._suppress_match_done.difference_update(suppressed)
 
         return len(live)
+
+    async def _stop_title_work(self, job_id: int, _state: JobState) -> None:
+        """A job ended: stop its AI checks, transcriptions and audio extractions.
+
+        Discarding a rip in review used to leave an "Ask AI" check running, with
+        FFmpeg still reading the staging file cleanup was about to delete.
+        """
+        from app.core.job_work import stop_job_work
+
+        async with async_session() as session:
+            job = await session.get(DiscJob, job_id)
+            # An import job's staging_path is the user's source folder, which
+            # another import may be reading; only a rip's own folder is swept.
+            staging_path = job.staging_path if job and job.drive_id != "import" else None
+        await stop_job_work(job_id, staging_path)
 
     async def cancel_job(self, job_id: int) -> None:
         """Cancel a running job."""

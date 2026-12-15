@@ -19,6 +19,7 @@ const REASONS: Record<string, string> = {
     show_not_found: 'The show could not be found on TMDB.',
     no_match: 'The AI found no confident match.',
     context_changed: 'The disc changed while the AI was working. Try again.',
+    job_ended: 'The disc was discarded or finished while the AI was working.',
 };
 const FAILURES: Record<string, string> = {
     matcher_unavailable: 'The episode matcher isn’t ready for this show yet. Try again shortly.',

@@ -786,3 +786,78 @@ async def test_background_request_for_another_jobs_title_is_not_found(client, re
         f"/api/jobs/{job.id}/titles/{title.id + 999}/llm-match?background=true"
     )
     assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_a_job_that_ends_cancels_its_running_checks(review_title, monkeypatch):
+    """Discarding the rip stops "Ask AI": the answer has no use and the check
+    must not go on reading a staging file that cleanup is about to delete."""
+    job, title = review_title
+    started = asyncio.Event()
+    stopped = asyncio.Event()
+
+    async def infer(**kwargs):
+        started.set()
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            stopped.set()
+            raise
+
+    monkeypatch.setattr(routes, "_run_llm_match_for_title", AsyncMock(side_effect=infer))
+    caller = asyncio.create_task(request(job, title))
+    await asyncio.wait_for(started.wait(), timeout=5)
+
+    assert routes._cancel_llm_matches_for_job(job.id + 1) == 0
+    assert not stopped.is_set()
+    assert routes._cancel_llm_matches_for_job(job.id) == 1
+
+    # The waiting request is answered, not torn down with the check.
+    assert await asyncio.wait_for(caller, timeout=5) == {"suggestion": None, "reason": "job_ended"}
+    assert stopped.is_set()
+    assert (job.id, title.id) not in routes._llm_match_tasks
+    assert (await saved_details(title.id))["llm_suggestion"] == PREVIOUS
+
+
+@pytest.mark.asyncio
+async def test_a_background_check_reports_that_its_job_ended(review_title, monkeypatch):
+    job, title = review_title
+    started = asyncio.Event()
+    sent: list[dict] = []
+
+    async def infer(**kwargs):
+        started.set()
+        await asyncio.Event().wait()
+
+    async def broadcast(message):
+        sent.append(message)
+
+    from app.api import websocket
+
+    monkeypatch.setattr(websocket.manager, "broadcast", broadcast)
+    monkeypatch.setattr(routes, "_run_llm_match_for_title", AsyncMock(side_effect=infer))
+    response = await routes.llm_match_title(
+        title.id,
+        force=True,
+        background=True,
+        job=job,
+        session=AsyncMock(get=AsyncMock(return_value=title)),
+    )
+    assert response.status_code == 202
+    waiter = routes._llm_match_waiters[(job.id, title.id)]
+    await asyncio.wait_for(started.wait(), timeout=5)
+
+    assert routes._cancel_llm_matches_for_job(job.id) == 1
+    await asyncio.wait_for(waiter, timeout=5)
+
+    results = [m for m in sent if m["type"] == "llm_match_result"]
+    assert [(m["status_code"], m["result"]) for m in results] == [
+        (200, {"suggestion": None, "reason": "job_ended"})
+    ]
+    assert (job.id, title.id) not in routes._llm_match_waiters
+
+
+def test_the_canceller_is_registered_for_job_end():
+    from app.core import job_work
+
+    assert routes._cancel_llm_matches_for_job in job_work._cancellers
