@@ -511,6 +511,13 @@ class JobManager:
         _asr_runtime = resolve_asr_runtime(asr_device, config.max_concurrent_matches)
         self._matching.init_semaphore(_asr_runtime.workers)
 
+        # Remove the empty folders that deletes interrupted by the last shutdown
+        # (or by a file that was still open) left under the staging root.
+        try:
+            await self._cleanup.sweep_leftovers(config.staging_path)
+        except Exception as e:
+            logger.warning(f"Could not sweep leftover staging folders: {e}")
+
         # Start timed staging cleanup if policy is "after_days"
         if config.staging_cleanup_policy == "after_days":
             self._timed_cleanup_task = asyncio.create_task(
@@ -653,6 +660,9 @@ class JobManager:
 
         # Stop any background transcript prewarming.
         self._prewarmer.cancel_all()
+
+        # Pending staging-delete retries; what they leave is swept at the next start.
+        await self._cleanup.cancel_retries()
 
         # Drain any MakeMKV subprocesses so none survive shutdown as orphans.
         await self._extractor.shutdown()
