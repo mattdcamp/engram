@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any, Literal
 
-from app.core.analyst import find_alternate_versions
+from app.core.analyst import version_verdicts
 from app.core.episode_codes import format_episode_code, parse_episode_code
 from app.core.review_sources import Source, identity_sources, track_sources
 
@@ -43,6 +43,7 @@ ReasonCode = Literal[
     "extra",
     # Movie feature
     "likely_original",
+    "probable_original",
     "longest",
     "selected",
     "feature_candidate",
@@ -286,8 +287,9 @@ def _rip_held(job: Any, titles: list[Any]) -> bool:
     )
 
 
-def _alternates(titles: list[Any]) -> dict[int, int]:
-    return find_alternate_versions(
+def _alternates(titles: list[Any]) -> tuple[dict[int, int], dict[int, int]]:
+    """Localized versions of the film as (verdict, guess): see ``version_verdicts``."""
+    return version_verdicts(
         [
             SimpleNamespace(
                 index=t.title_index,
@@ -453,7 +455,7 @@ def _plan_tracks(
     """Every track's group, reason and suggested action."""
     is_movie = _value(job.content_type) == "movie"
     main: GroupKey = "features" if is_movie else "episodes"
-    alternates = _alternates(titles) if is_movie else {}
+    alternates, guessed = _alternates(titles) if is_movie else ({}, {})
     originals = set(alternates.values())
     plans: list[TrackPlan] = []
     season = getattr(job, "detected_season", None)
@@ -563,7 +565,9 @@ def _plan_tracks(
         plans.append(plan(title, "episodes", "assign", Reason("unmatched", "No episode matched")))
 
     feature_id = (
-        _plan_features(open_features, originals, plans, plan, conflicted) if is_movie else None
+        _plan_features(open_features, originals, set(guessed.values()), plans, plan, conflicted)
+        if is_movie
+        else None
     )
     if not is_movie:
         _plan_episodes(titles, plans)
@@ -573,11 +577,16 @@ def _plan_tracks(
     return plans, ({"feature_id": feature_id} if feature_id is not None else {})
 
 
-def _plan_features(open_features, originals, plans, plan, conflicted) -> int | None:
+def _plan_features(
+    open_features, originals, probable_originals, plans, plan, conflicted
+) -> int | None:
     """Pick the suggested feature among a movie's feature-length tracks.
 
     A cut parked on a library conflict was already chosen for filing (the
     conflict came from filing it), so it is the feature, to be resolved.
+    ``probable_originals`` are a guess (the lowest-numbered of several language
+    versions nothing tells apart): good enough to suggest, and the other
+    versions stay in the same group as cuts the reviewer can pick instead.
     """
     if not open_features:
         return None
@@ -589,11 +598,15 @@ def _plan_features(open_features, originals, plans, plan, conflicted) -> int | N
         return pick.id
     selected = [t for t in open_features if getattr(t, "is_selected", False)]
     originals_open = [t for t in open_features if t.title_index in originals]
+    probable_open = [t for t in open_features if t.title_index in probable_originals]
     if len(open_features) > 1 and len(selected) == 1:
         pick, code, text = selected[0], "selected", "The pipeline's pick"
     elif originals_open:
         pick = max(originals_open, key=lambda t: t.duration_seconds or 0)
         code, text = "likely_original", "Likely the original version"
+    elif probable_open:
+        pick = max(probable_open, key=lambda t: t.duration_seconds or 0)
+        code, text = "probable_original", "Probably the original version (lowest playlist)"
     else:
         pick = max(open_features, key=lambda t: t.duration_seconds or 0)
         code, text = "longest", "Longest feature-length track"

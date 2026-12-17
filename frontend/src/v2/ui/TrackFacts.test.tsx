@@ -43,6 +43,21 @@ describe('track facts', () => {
         expect(before).toHaveAttribute('data-tone', 'library');
     });
 
+    it('marks a guessed original as probable, in the muted tone, and the others as alternates', () => {
+        render(
+            <>
+                <TrackFacts title={title({ id: 5, state: 'pending', version_role: 'probable_original' })} />
+                <TrackFacts title={title({ id: 6, state: 'pending', version_role: 'alternate', alternate_of: 0 })} />
+            </>,
+        );
+        const guess = screen.getByTestId('track-version-5');
+        expect(guess).toHaveTextContent('Probably original');
+        expect(guess).toHaveAttribute('data-role', 'probable_original');
+        expect(guess.getAttribute('title')).toMatch(/guess/i);
+        expect(guess.className).not.toMatch(/text-good/);
+        expect(screen.getByTestId('track-version-6')).toHaveTextContent('Alt version');
+    });
+
     it('once ripped on the dashboard, keeps only languages and version', () => {
         render(
             <TrackFacts

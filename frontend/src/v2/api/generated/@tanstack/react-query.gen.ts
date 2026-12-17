@@ -2107,6 +2107,9 @@ export const getJobRecoveryApiJobsJobIdRecoveryGetQueryKey = (options: Options<G
  * Get Job Recovery
  *
  * What a failed job can still do: retry from staging, and why not (#713).
+ *
+ * ``can_open`` says whether ``/open-staging`` would work for this caller: it is
+ * host-only, and needs a file manager on the host (a container has none).
  */
 export const getJobRecoveryApiJobsJobIdRecoveryGetOptions = (options: Options<GetJobRecoveryApiJobsJobIdRecoveryGetData>) => queryOptions<GetJobRecoveryApiJobsJobIdRecoveryGetResponse, GetJobRecoveryApiJobsJobIdRecoveryGetError, GetJobRecoveryApiJobsJobIdRecoveryGetResponse, ReturnType<typeof getJobRecoveryApiJobsJobIdRecoveryGetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {

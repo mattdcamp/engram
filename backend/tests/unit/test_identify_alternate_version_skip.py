@@ -97,3 +97,48 @@ class TestAlternateVersionSkip:
         titles = {t.title_index: t for t in await _job_titles(job_id)}
         for index in (*_ALTERNATES, _ORIGINAL):
             assert titles[index].state == TitleState.PENDING
+
+
+async def _identify_scan(titles, label):
+    job_id = await _seed_identifying_job(label)
+    analysis = _make_analysis(
+        ContentType.MOVIE,
+        "Star Wars",
+        season=None,
+        tmdb_id=1891,
+        needs_review=True,
+        review_reason=f"Found {len(titles)} feature-length titles.",
+    )
+    analysis.is_ambiguous_movie = True
+    await _bare_coord(analysis, titles, label).identify_disc(job_id)
+    return {t.title_index: t for t in await _job_titles(job_id)}
+
+
+@pytest.mark.unit
+class TestOnlyAVerdictSkips:
+    """A guess (the lowest-numbered playlist) points a reviewer at a track; it
+    must never keep the other versions off the disk."""
+
+    @pytest.mark.parametrize("disc", ["the_empire_strikes_back", "the_last_jedi"])
+    async def test_a_guessed_original_skips_nothing(self, alt_env, disc):
+        from tests.unit.test_version_guess import _titles
+
+        titles = await _identify_scan(_titles(disc), disc.upper())
+
+        assert len(titles) >= 2
+        for title in titles.values():
+            assert title.state == TitleState.PENDING
+            assert title.is_selected is True
+
+    async def test_a_play_order_verdict_skips_the_localized_versions(self, alt_env):
+        from tests.unit.test_version_guess import _original, _titles
+
+        scan = _titles("revenge_of_the_sith")
+        original = _original(scan)
+        titles = await _identify_scan(scan, "REVENGE_OF_THE_SITH")
+
+        assert titles[original].state == TitleState.PENDING
+        for index, title in titles.items():
+            if index != original:
+                assert title.state == TitleState.SKIPPED
+                assert _details(title)["alternate_of"] == original

@@ -170,7 +170,7 @@ export interface DiscTitle {
     /** The same track on earlier jobs of this disc, newest first. */
     ripped_before?: PriorRip[];
     /** Several language versions of the film on the disc: the original, or a localized alternate. */
-    version_role?: 'original' | 'alternate' | null;
+    version_role?: 'original' | 'probable_original' | 'alternate' | null;
     /** With version_role 'alternate': the original's title index. */
     alternate_of?: number | null;
     /** The slow step running on the track right now, or null when idle. */

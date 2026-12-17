@@ -428,8 +428,19 @@ that plays its clips in the order they sit on the disc, because a disc is author
 the film's clips in order and the localized replacements after them. If no version, or
 more than one, plays in order, there is no verdict.
 
+Other discs give every language nothing but its own text clip in front of the one film
+clip, so every version stands alone. For a feature-length film the same play-order rule
+decides, when exactly one of three or more versions plays in disc order.
+
+When the clips cannot decide (only two languages, or every version in disc order),
+Engram guesses the lowest-numbered playlist, which is where studios put the original.
+A guess needs feature-length versions of one length that share the film's clips, each
+with a clip of its own, on a disc that is not a TV disc. It is marked **PROBABLY
+ORIGINAL** and is the suggested track on the movie review page, but it is only a guess:
+nothing is skipped because of it, and the other versions stay there to pick instead.
+
 With **Rip only the original version of a film** on (Settings, under Naming & extras),
-the alternates are skipped **before ripping** and stay on the dashboard card as
+the alternates of a verdict (never of a guess) are skipped **before ripping** and stay on the dashboard card as
 "Alternate version of title N, likely localized", ready to **UN-SKIP**. When TheDiscDB
 names an alternate as the feature, its word wins and every version is left alone.
 With [Track details](#display-preferences) on, the versions are marked **LIKELY
