@@ -28,7 +28,7 @@ export function TrackFacts({ title, full }: { title: Title; full?: boolean }) {
     const source = showAll ? title.source_filename : null;
     // The dashboard already says "Already in the library, added by job N" for a track skipped for that.
     const prior = showAll && !inLibrary(title) ? priorRipNote(title.ripped_before) : null;
-    const line = languages.length > 0 || role === 'original' || role === 'alternate' || chapters || source;
+    const line = languages.length > 0 || role != null || chapters || source;
     if (!line && !prior) return null;
 
     return (
@@ -57,6 +57,16 @@ export function TrackFacts({ title, full }: { title: Title; full?: boolean }) {
                             title="The other versions of this film on the disc swap in their own clips for scenes with on-screen text; this one does not."
                         >
                             Likely original
+                        </span>
+                    )}
+                    {role === 'probable_original' && (
+                        <span
+                            className={`${BOX} text-muted`}
+                            data-testid={`track-version-${title.id}`}
+                            data-role="probable_original"
+                            title="A guess: the versions of this film on the disc differ only in their opening clip, and the original is usually the lowest-numbered playlist. Check the opening text before relying on it."
+                        >
+                            Probably original
                         </span>
                     )}
                     {role === 'alternate' && (

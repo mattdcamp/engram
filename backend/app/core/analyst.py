@@ -385,6 +385,12 @@ def _plays_in_order(clips: tuple[int, ...]) -> bool:
     return all(later > earlier for earlier, later in zip(clips, clips[1:], strict=False))
 
 
+def _playlist_number(title) -> tuple[int, int]:
+    """Sort key: the playlist's number ("00800.mpls" -> 800), then the title index."""
+    number = re.match(r"\d+", title.source_filename or "")
+    return (int(number.group()) if number else 10**9, title.index)
+
+
 def find_alternate_versions(
     titles: list,
     *,
@@ -392,8 +398,23 @@ def find_alternate_versions(
 ) -> dict[int, int]:
     """Blu-ray playlists that are a localized version of another playlist's film.
 
-    Returns ``{alternate_index: original_index}``. Titles need ``index``,
-    ``duration_seconds``, ``source_filename`` and ``segment_map``.
+    The verdict only: see :func:`version_verdicts`, which also returns the weaker
+    guess. This is the one to act on without asking (the rip-only-the-original
+    skip), so it never includes a guess.
+    """
+    return version_verdicts(titles, exclude=exclude)[0]
+
+
+def version_verdicts(
+    titles: list,
+    *,
+    exclude: Collection[int] = (),
+) -> tuple[dict[int, int], dict[int, int]]:
+    """Which playlists are localized versions of a film, as (verdict, guess).
+
+    Both are ``{alternate_index: original_index}``; a title is in at most one.
+    Titles need ``index``, ``duration_seconds``, ``source_filename`` and
+    ``segment_map``.
 
     A film with on-screen text (a title card, an opening crawl) is often on the
     disc several times, one playlist per language, all the same length. They
@@ -409,14 +430,26 @@ def find_alternate_versions(
     original is the only version that plays its clips in the order they are on
     the disc: the film is authored in order and the replacements come after it.
 
+    Other discs give every language nothing but its own text clip in front of
+    the one film clip, so every version stands alone. For a feature-length film
+    the same play-order rule then decides, when exactly one version plays in
+    disc order.
+
     A verdict needs at least three distinct versions of one length that share a
-    core of clips, exactly one of them playing only clips of its own, and every
-    other one sharing a replacement clip with another version (or, when every
-    version shares one, exactly one playing in disc order). Anything else
-    (two versions, episodes that share no clips, an unclear pattern) gives no
-    verdict. Listings with the same clip sequence (the bare-clip duplicates of
-    :func:`find_duplicate_titles`) count as one version and share its role.
-    Only .mpls playlists take part; ``exclude`` titles are left out.
+    core of clips, and one of: exactly one of them playing only clips of its
+    own while every other shares a replacement clip with another version; or
+    every version sharing one, or (feature length) every version standing
+    alone, and exactly one playing in disc order. Listings with the same clip
+    sequence (the bare-clip duplicates of :func:`find_duplicate_titles`) count
+    as one version and share its role. Only .mpls playlists take part;
+    ``exclude`` titles are left out.
+
+    Without a verdict there may still be a guess: two or more feature-length
+    versions of one length that share a core, each with clips of its own, and
+    nothing to tell them apart (two languages only, or every version playing
+    in disc order). The guess is the lowest-numbered playlist, which is where
+    studios put the original. It is for pointing a reviewer at a track, never
+    for skipping one. Episodes are not feature length and get neither.
     """
     candidates = []
     for t in titles:
@@ -442,12 +475,13 @@ def find_alternate_versions(
             groups.append([pair])
 
     alternates: dict[int, int] = {}
+    guesses: dict[int, int] = {}
     for group in groups:
         # One version per distinct clip sequence; its listings share its role
         versions: dict[tuple[int, ...], list] = {}
         for t, clips in group:
             versions.setdefault(clips, []).append(t)
-        if len(versions) < _VERSION_MIN_DISTINCT:
+        if len(versions) < 2:
             continue
 
         core = set.intersection(*(set(clips) for clips in versions))
@@ -457,34 +491,49 @@ def find_alternate_versions(
             continue
 
         own = {clips: set(clips) - core for clips in versions}
+        if not all(own.values()):
+            continue  # a version with nothing of its own at all: no pattern to read
+        feature_length = group[0][0].duration_seconds >= MOVIE_MIN_FEATURE_DURATION
+
+        # Versions whose own clips no other version plays
+        standalone = [
+            clips
+            for clips, variant in own.items()
+            if not variant & set().union(*(v for c, v in own.items() if c != clips))
+        ]
         originals: list[tuple[int, ...]] = []
-        clear = True
-        for clips, variant in own.items():
-            elsewhere = set().union(*(v for c, v in own.items() if c != clips))
-            if variant & elsewhere:
-                continue  # plays a replacement clip another version plays too
-            if variant:
-                originals.append(clips)
-            else:
-                clear = False  # nothing of its own at all: no pattern to read
-        if clear and not originals:
-            # Every version shares a replacement clip with another one, so none
-            # is the odd one out. That happens when each language has its own
-            # text clips and the versions also vary on a second axis (two end-
-            # credit clips, each used by several languages). Fall back to play
-            # order: a disc is authored with the film's clips in order and the
-            # localized replacements after them, so the original is the one
-            # version that never jumps back to an earlier clip.
-            originals = [clips for clips in versions if _plays_in_order(clips)]
-        if not clear or len(originals) != 1:
+        if len(versions) >= _VERSION_MIN_DISTINCT:
+            if len(standalone) == 1:
+                originals = standalone
+            elif not standalone or (feature_length and len(standalone) == len(versions)):
+                # No odd one out. Either every version shares a replacement clip
+                # with another one (each language has its own text clips and the
+                # versions also vary on a second axis: two end-credit clips, each
+                # used by several languages), or every version is just its own
+                # text clip in front of the film. Fall back to play order: a disc
+                # is authored with the film's clips in order and the localized
+                # replacements after them, so the original is the one version
+                # that never jumps back to an earlier clip. The second case is
+                # also what episodes behind a shared intro look like, hence
+                # feature length only.
+                originals = [clips for clips in versions if _plays_in_order(clips)]
+
+        if len(originals) == 1:
+            found, picked = alternates, originals[0]
+        elif feature_length:
+            # Nothing tells them apart (two languages, or all of them in disc
+            # order): guess the lowest-numbered playlist.
+            found = guesses
+            picked = min(versions, key=lambda clips: min(map(_playlist_number, versions[clips])))
+        else:
             continue
 
-        original = min(versions[originals[0]], key=lambda t: t.index)
+        original = min(versions[picked], key=lambda t: t.index)
         for clips, listings in versions.items():
-            if clips != originals[0]:
+            if clips != picked:
                 for t in listings:
-                    alternates[t.index] = original.index
-    return alternates
+                    found[t.index] = original.index
+    return alternates, guesses
 
 
 @dataclass

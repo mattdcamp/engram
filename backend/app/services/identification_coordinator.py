@@ -748,6 +748,8 @@ class IdentificationCoordinator:
         decided = {
             t.title_index for t in db_titles if t.state != TitleState.PENDING or not t.is_selected
         }
+        # The verdict only, never the lowest-playlist guess (version_verdicts):
+        # a guess may point a reviewer at a track, not keep one off the disk.
         alternates = find_alternate_versions(titles, exclude=decided)
         typed = {
             m.index

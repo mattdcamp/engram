@@ -45,7 +45,7 @@ from app.api.guards import (
     require_restart_status_access,
 )
 from app.config import settings
-from app.core.analyst import find_alternate_versions
+from app.core.analyst import version_verdicts
 from app.core.discdb_exporter import get_makemkv_log_dir
 from app.core.episode_codes import parse_episode_code
 from app.core.errors import AIProviderError
@@ -262,9 +262,11 @@ class TitleResponse(BaseModel):
     audio_languages: list[str] = []
     # When the disc holds several language versions of one film: "original" for
     # the one the others are localized from, "alternate" for those, with
-    # alternate_of the original's title index. None when there is no verdict.
-    # Only the titles endpoint fills it in.
-    version_role: Literal["original", "alternate"] | None = None
+    # alternate_of the original's title index. When the clips cannot tell the
+    # versions apart, the lowest-numbered playlist is "probable_original" (a
+    # guess, movie discs only) and the others are still "alternate". None when
+    # the track is not one of several versions. Only the titles endpoint fills it in.
+    version_role: Literal["original", "probable_original", "alternate"] | None = None
     alternate_of: int | None = None
     # The slow step running on the title right now (whole-file transcription or
     # the AI request), from app.core.title_activity; None when idle. Only the
@@ -899,7 +901,7 @@ async def get_job_titles(
     )
     titles = list(result.scalars().all())
     earlier = await prior_rips(session, job, titles)
-    alternates = find_alternate_versions(
+    alternates, guessed = version_verdicts(
         [
             SimpleNamespace(
                 index=t.title_index,
@@ -911,6 +913,10 @@ async def get_job_titles(
         ]
     )
     originals = set(alternates.values())
+    # The guess is about a film's language versions; never offered on a TV disc.
+    if job.content_type == ContentType.TV:
+        guessed = {}
+    probable_originals = set(guessed.values())
     responses = []
     for title in titles:
         response = TitleResponse.model_validate(title)
@@ -920,6 +926,11 @@ async def get_job_titles(
             response.alternate_of = alternates[title.title_index]
         elif title.title_index in originals:
             response.version_role = "original"
+        elif title.title_index in guessed:
+            response.version_role = "alternate"
+            response.alternate_of = guessed[title.title_index]
+        elif title.title_index in probable_originals:
+            response.version_role = "probable_original"
         response.ripped_before = [
             PriorRipResponse(
                 job_id=rip.job_id,

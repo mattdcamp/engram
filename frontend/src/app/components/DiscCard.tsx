@@ -66,7 +66,7 @@ export interface Track {
   audioLanguages?: string[];
   /** When the disc holds several language versions of the film: "original" for
    *  the one the others are localized from, "alternate" for those. */
-  versionRole?: "original" | "alternate";
+  versionRole?: "original" | "probable_original" | "alternate";
   /** With versionRole "alternate": the original's title index. */
   alternateOf?: number;
 

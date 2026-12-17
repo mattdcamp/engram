@@ -1059,6 +1059,9 @@ export const reIdentifyJobApiJobsJobIdReIdentifyPost = <ThrowOnError extends boo
  * Get Job Recovery
  *
  * What a failed job can still do: retry from staging, and why not (#713).
+ *
+ * ``can_open`` says whether ``/open-staging`` would work for this caller: it is
+ * host-only, and needs a file manager on the host (a container has none).
  */
 export const getJobRecoveryApiJobsJobIdRecoveryGet = <ThrowOnError extends boolean = false>(options: Options<GetJobRecoveryApiJobsJobIdRecoveryGetData, ThrowOnError>): RequestResult<GetJobRecoveryApiJobsJobIdRecoveryGetResponses, GetJobRecoveryApiJobsJobIdRecoveryGetErrors, ThrowOnError> => (options.client ?? client).get<GetJobRecoveryApiJobsJobIdRecoveryGetResponses, GetJobRecoveryApiJobsJobIdRecoveryGetErrors, ThrowOnError>({ url: '/api/jobs/{job_id}/recovery', ...options });
 

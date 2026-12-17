@@ -11,7 +11,7 @@ export function VersionBadge({
   alternateOf,
   testid,
 }: {
-  role: "original" | "alternate" | null | undefined;
+  role: "original" | "probable_original" | "alternate" | null | undefined;
   alternateOf?: number | null;
   testid?: string;
 }) {
@@ -24,6 +24,19 @@ export function VersionBadge({
       >
         <SvBadge size="sm" tone={sv.green}>
           LIKELY ORIGINAL
+        </SvBadge>
+      </span>
+    );
+  }
+  if (role === "probable_original") {
+    return (
+      <span
+        data-testid={testid}
+        data-role="probable_original"
+        title="A guess: the versions of this film on the disc differ only in their opening clip, and the original is usually the lowest-numbered playlist."
+      >
+        <SvBadge size="sm" tone={sv.inkDim}>
+          PROBABLY ORIGINAL
         </SvBadge>
       </span>
     );
