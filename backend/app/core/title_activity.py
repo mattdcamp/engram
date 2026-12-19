@@ -7,6 +7,8 @@ includes the same state, so a reloaded page picks it up.
 
 The steps, in the order a track can go through them:
 
+- ``queued``: an AI check waiting its turn behind the ones running (several
+  tracks asked at once take turns; see ``_llm_match_turn`` in ``app.api.routes``).
 - ``fingerprinting``: the audio-fingerprint lookup before matching, when on.
 - ``loading_references``: reading the season's reference subtitles.
 - ``loading_model``: loading the speech model.
@@ -49,6 +51,7 @@ from loguru import logger
 from app.core.job_work import WorkStopped
 
 Phase = Literal[
+    "queued",
     "fingerprinting",
     "loading_references",
     "loading_model",

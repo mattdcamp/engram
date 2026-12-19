@@ -1,7 +1,7 @@
 import type { Title } from '../api/queries';
 import { phaseLabel, type Activity } from '../ui/trackActivity';
 
-export { activityOf, type Activity } from '../ui/trackActivity';
+export { activityOf, isWorking, type Activity } from '../ui/trackActivity';
 
 /** Seconds as m:ss. */
 const clockText = (total: number) => {

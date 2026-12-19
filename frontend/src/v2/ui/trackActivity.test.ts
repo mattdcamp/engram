@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { ACTIVITY_PHASES, activityOf, phaseLabel } from './trackActivity';
+import { ACTIVITY_PHASES, activityOf, isWorking, phaseLabel } from './trackActivity';
 
 describe('track activity', () => {
     it('names every step the server reports', () => {
         const labels = ACTIVITY_PHASES.map((phase) => phaseLabel({ phase, percent: null }));
         expect(labels).toEqual([
+            'Queued',
             'Checking fingerprint',
             'Reading subtitles',
             'Loading speech model',
@@ -35,6 +36,12 @@ describe('track activity', () => {
             phase_elapsed_seconds: 0,
             source: 'ai_check',
         });
+    });
+
+    it('tells a track waiting its turn from one being worked on', () => {
+        expect(isWorking({ phase: 'queued' })).toBe(false);
+        expect(isWorking({ phase: 'transcribing' })).toBe(true);
+        expect(isWorking(null)).toBe(false);
     });
 
     it('shows nothing rather than guess at a step it does not know, or when idle', () => {

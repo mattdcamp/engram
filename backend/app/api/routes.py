@@ -11,6 +11,8 @@ import string
 import sys
 import zipfile
 from collections import Counter
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -5892,6 +5894,56 @@ _llm_match_waiters: dict[tuple[int, int], asyncio.Task[None]] = {}
 _llm_match_outcomes: dict[tuple[int, int], tuple[int, dict]] = {}
 
 
+# AI checks each transcribe a whole track, so several asked at once (every
+# track of a disc, from the review page) take turns: as many run together as the
+# speech model has workers, the figure that also limits matching after a rip.
+# Kept with the loop and size it was made for, so a changed setting (after its
+# restart) or another event loop (tests) gets a new one.
+_llm_match_slots: tuple[asyncio.AbstractEventLoop, int, asyncio.Semaphore] | None = None
+
+
+async def _llm_match_slot_count() -> int:
+    """How many AI checks may run at once: the speech model's worker count."""
+    from app.matcher.asr_models import detect_asr_device, resolve_asr_runtime
+    from app.services.config_service import get_config
+
+    config = await get_config()
+    requested = getattr(config, "max_concurrent_matches", None) if config else None
+    try:
+        return resolve_asr_runtime(detect_asr_device(), requested).workers
+    except Exception:
+        return max(1, int(requested or 1))
+
+
+async def _llm_match_semaphore() -> asyncio.Semaphore:
+    global _llm_match_slots
+    size = await _llm_match_slot_count()
+    loop = asyncio.get_running_loop()
+    current = _llm_match_slots
+    if current is None or current[0] is not loop or current[1] != size:
+        current = (loop, size, asyncio.Semaphore(size))
+        _llm_match_slots = current
+    return current[2]
+
+
+@asynccontextmanager
+async def _llm_match_turn() -> AsyncIterator[None]:
+    """Hold one of the AI-check slots, waiting for it if they are all taken.
+
+    Entered with the title bound (``title_activity_target``): while it waits
+    the track shows "queued", and once it has its turn, "preparing", so every
+    track asked about says where it stands from the start.
+    """
+    from app.core.title_activity import report_phase
+
+    slots = await _llm_match_semaphore()
+    if slots.locked():
+        report_phase("queued")
+    async with slots:
+        report_phase("preparing")
+        yield
+
+
 def _cancel_llm_matches_for_job(job_id: int) -> int:
     """Cancel the job's running AI checks; returns how many.
 
@@ -5990,8 +6042,10 @@ async def _match_and_persist_llm_suggestion(
     # not access lazy-loaded relationships after this session has closed.
     try:
         # The Inspector and track list show the transcription and AI steps live.
+        # Several checks asked at once take turns; a waiting one shows as queued.
         with title_activity_target(job_id, title_id, "ai_check"):
-            outcome = await _run_llm_match_for_title(title=title, job=job)
+            async with _llm_match_turn():
+                outcome = await _run_llm_match_for_title(title=title, job=job)
     except Exception:
         logger.exception("LLM match endpoint failed for title %s", sanitize_log_value(title_id))
         return JSONResponse(

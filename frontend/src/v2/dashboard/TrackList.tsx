@@ -8,7 +8,7 @@ import { useCommands } from '../commands/useCommands';
 import { clock } from '../format';
 import { ProgressBar } from '../ui/ProgressBar';
 import { Spinner } from '../ui/Spinner';
-import { activityOf } from '../ui/trackActivity';
+import { activityOf, isWorking } from '../ui/trackActivity';
 import { TrackFacts } from '../ui/TrackFacts';
 import {
     activityLabel,
@@ -67,7 +67,8 @@ function TrackRow({
     const state = title.state ?? 'pending';
     const progress = trackProgress(title);
     const activity = activityLabel(title);
-    const activityPhase = activityOf(title)?.phase;
+    const activityNow = activityOf(title);
+    const activityPhase = activityNow?.phase;
     const working = state === 'ripping' || state === 'matching';
     const error = trackError(title);
     const skip = skipNote(title);
@@ -90,10 +91,10 @@ function TrackRow({
                     <TrackFacts title={title} />
                 </div>
                 <p
-                    className={`text-xs font-medium ${activity ? 'flex items-center gap-1.5 text-accent' : (STATE_TONE[state] ?? 'text-muted')}`}
+                    className={`text-xs font-medium ${activity ? `flex items-center gap-1.5 ${isWorking(activityNow) ? 'text-accent' : 'text-muted'}` : (STATE_TONE[state] ?? 'text-muted')}`}
                     {...(activity ? { role: 'status', 'data-activity': activityPhase } : {})}
                 >
-                    {activity && <Spinner />}
+                    {isWorking(activityNow) && <Spinner />}
                     {activity ?? (held ? 'Already in the library' : (TRACK_STATE_LABELS[state] ?? state))}
                     {state === 'ripping' && progress !== null && <span className="font-normal tabular-nums"> · {Math.round(progress)}%</span>}
                     {(state === 'matched' || state === 'completed') && confidence !== null && title.match_source !== 'manual' && (

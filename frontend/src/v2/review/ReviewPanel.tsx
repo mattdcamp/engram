@@ -1,7 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import {
-    aiMatchMutation,
     errorText,
     fileAsExtrasMutation,
     jobQuery,
@@ -31,6 +30,7 @@ import { useCommands } from '../commands/useCommands';
 import { jobName, plural } from '../format';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { ProgressBar } from '../ui/ProgressBar';
+import { Spinner } from '../ui/Spinner';
 import { parseDialogueCheck } from './dialogue';
 import { DialogueCheck } from './DialogueCheck';
 import { DiscFacts } from './DiscFacts';
@@ -59,6 +59,7 @@ import { IdentityStep } from './IdentityStep';
 import { MovieConfirm } from './MovieConfirm';
 import { fillInOrder } from './fillInOrder';
 import { contestedEpisode, otherSource, startRematch, type Rematch } from './rematch';
+import { aiBatchLine } from './aiBatch';
 import { activityOf, aiSuggestionOf } from './aiFacts';
 import { alsoCovers, coveredInLibrary } from './alsoCovers';
 import { TrackAi } from './TrackAi';
@@ -158,7 +159,6 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
     const startRip = useMutation(startRipMutation());
     const rerip = useMutation(reripMutation());
     const fileAsExtras = useMutation(fileAsExtrasMutation());
-    const askAi = useMutation(aiMatchMutation());
     const discard = useMutation(cancelMutation());
     const [discarding, setDiscarding] = useState(false);
     const { data: config } = useQuery(configQuery());
@@ -200,6 +200,8 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
     // Asking the AI about one track: which tracks are waiting on it, and why an ask made no suggestion.
     const [aiAsking, setAiAsking] = useState<ReadonlySet<number>>(new Set());
     const [aiFeedback, setAiFeedback] = useState<ReadonlyMap<number, string>>(new Map());
+    // The tracks of the last "Ask the AI" on a selection, for its progress line.
+    const [aiBatch, setAiBatch] = useState<readonly number[] | null>(null);
     // As v1: offered when AI episode matching is on and a provider can be called.
     const aiReady =
         !!config?.ai_episode_matching_enabled &&
@@ -231,6 +233,17 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
         void queryClient.invalidateQueries({ queryKey: titlesKey(jobId) });
         void queryClient.invalidateQueries({ queryKey: reviewPlanKey(jobId) });
     };
+    /** Ask about every ticked track at once. The server runs them in turn; each row says where its own stands. */
+    const askAiMany = (list: ReviewTrack[]) => {
+        if (job.detected_season == null && season == null) {
+            setNote('Choose the season first, then ask the AI.');
+            return;
+        }
+        setNote(null);
+        setAiBatch(list.map((t) => t.title_id));
+        // Not forced: a track that already has a suggestion keeps it and is done at once.
+        for (const track of list) void askAiOne(track, false);
+    };
     const acceptAi = useMutation({
         mutationFn: async ({ track, code }: { track: ReviewTrack; code: string }) => {
             await acceptAiSuggestion(jobId, track.title_id, code);
@@ -243,7 +256,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
             ]);
         },
     });
-    const all = [reviewTitle, reviewBatch, startRip, rerip, fileAsExtras, askAi, discard, rematch, acceptAi];
+    const all = [reviewTitle, reviewBatch, startRip, rerip, fileAsExtras, discard, rematch, acceptAi];
     const busy = all.some((m) => m.isPending);
     const failure = all.find((m) => m.error)?.error;
 
@@ -269,6 +282,9 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
     const decidable = isTv && reviewing ? plan.tracks.filter(isDecidable) : [];
     const decidableIds = new Set(decidable.map((t) => t.title_id));
     const picked = decidable.filter((t) => selected.has(t.title_id));
+    // Several tracks asked about together: how far the AI has got through them.
+    const aiBatchRunning = aiBatch != null && aiBatch.some((id) => aiAsking.has(id));
+    const aiLine = isTv ? aiBatchLine(aiBatch, aiAsking, Array.isArray(titleList) ? titleList : []) : null;
     /** An answer about a copy in the library is for one episode: a new choice for the track drops it. */
     const forget = (ids: number[]) =>
         setResolutions((prev) => {
@@ -490,19 +506,9 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                       id: 'review.ask-ai',
                       name: 'Ask the AI',
                       section: 'Review',
-                      enabled: !busy,
-                      busy: askAi.isPending,
-                      perform: () => {
-                          const count = picked.length;
-                          void Promise.all(
-                              picked.map((t) =>
-                                  askAi.mutateAsync({ path: { job_id: jobId, title_id: t.title_id }, query: { background: true } }),
-                              ),
-                          ).then(
-                              () => setNote(`Asked the AI about ${plural(count, 'track')}. Its answers appear on the tracks as they arrive.`),
-                              () => {},
-                          );
-                      },
+                      enabled: !busy && aiReady && !aiBatchRunning,
+                      busy: aiBatchRunning,
+                      perform: () => askAiMany(picked),
                   },
                   {
                       id: 'review.rematch-selected',
@@ -808,6 +814,17 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                 </div>
             )}
 
+            {aiLine && (
+                <p
+                    role="status"
+                    data-ai-batch={aiLine.running ? 'running' : 'done'}
+                    className="flex items-center gap-1.5 border-t border-line px-3 py-1.5 text-sm text-muted tabular-nums"
+                >
+                    {aiLine.running && <Spinner />}
+                    {aiLine.text}
+                </p>
+            )}
+
             {plan.groups.map((group) => {
                 const members = group.title_ids.map((id) => tracks.get(id)).filter((t): t is ReviewTrack => !!t);
                 if (members.length === 0) return null;
@@ -836,6 +853,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                                                 season={activeSeason}
                                                 code={codeFor(track, choices)}
                                                 feedback={aiFeedback.get(track.title_id)}
+                                                asking={aiAsking.has(track.title_id)}
                                                 canAccept={
                                                     reviewing &&
                                                     decidableIds.has(track.title_id) &&

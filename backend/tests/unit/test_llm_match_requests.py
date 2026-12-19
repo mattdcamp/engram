@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.dml import Update
 
 from app.api import routes
+from app.core import title_activity
 from app.database import get_session
 from app.main import app
 from app.models.disc_job import ContentType, DiscJob, DiscTitle, JobState, TitleState
@@ -25,6 +26,20 @@ SUGGESTION = {
     "model": "current-local-model",
 }
 PREVIOUS = {**SUGGESTION, "episode": 1, "model": "previous-model"}
+
+
+@pytest.fixture(autouse=True)
+def ai_check_slots(monkeypatch):
+    """Two AI checks at a time, whatever this machine's core count; a test sets
+    ``slots.count`` to change it."""
+    slots = SimpleNamespace(count=2)
+
+    async def slot_count():
+        return slots.count
+
+    monkeypatch.setattr(routes, "_llm_match_slot_count", slot_count)
+    monkeypatch.setattr(routes, "_llm_match_slots", None)
+    return slots
 
 
 @pytest.fixture
@@ -861,3 +876,143 @@ def test_the_canceller_is_registered_for_job_end():
     from app.core import job_work
 
     assert routes._cancel_llm_matches_for_job in job_work._cancellers
+
+
+async def _more_titles(job, count):
+    async with _unit_session_factory() as session:
+        titles = [
+            DiscTitle(job_id=job.id, title_index=index + 1, duration_seconds=1200)
+            for index in range(count)
+        ]
+        session.add_all(titles)
+        await session.commit()
+        for title in titles:
+            await session.refresh(title)
+        return titles
+
+
+def _phase(job, title):
+    step = title_activity.snapshot(job.id, title.id)
+    return step["phase"] if step else None
+
+
+@pytest.mark.asyncio
+async def test_checks_asked_together_take_turns_and_each_says_where_it_stands(
+    review_title, monkeypatch, ai_check_slots
+):
+    """Select every track and ask the AI: one runs, the rest show as queued, and
+    each track's step ends when its own check does."""
+    ai_check_slots.count = 1
+    job, first = review_title
+    second, third = await _more_titles(job, 2)
+    titles = [first, second, third]
+    gates = {title.id: asyncio.Event() for title in titles}
+    order = []
+
+    async def infer(*, title, job):
+        order.append(title.id)
+        await gates[title.id].wait()
+        return routes.LLMMatchOutcome.ok(SUGGESTION)
+
+    monkeypatch.setattr(routes, "_run_llm_match_for_title", infer)
+    tasks = [asyncio.create_task(request(job, title)) for title in titles]
+    try:
+        await _until(lambda: [_phase(job, t) for t in titles] == ["preparing", "queued", "queued"])
+        assert order == [first.id]
+
+        gates[first.id].set()
+        await _until(lambda: [_phase(job, t) for t in titles] == [None, "preparing", "queued"])
+        assert order == [first.id, second.id]
+
+        gates[second.id].set()
+        await _until(lambda: [_phase(job, t) for t in titles] == [None, None, "preparing"])
+    finally:
+        for gate in gates.values():
+            gate.set()
+        results = await asyncio.gather(*tasks)
+    assert all(result["suggestion"] == SUGGESTION for result in results)
+    assert order == [first.id, second.id, third.id]
+    assert [_phase(job, t) for t in titles] == [None, None, None]
+
+
+@pytest.mark.asyncio
+async def test_a_check_with_a_free_slot_is_never_shown_as_queued(review_title, monkeypatch):
+    job, title = review_title
+    seen = []
+
+    async def infer(*, title, job):
+        seen.append(_phase(job, title))
+        return routes.LLMMatchOutcome.ok(SUGGESTION)
+
+    monkeypatch.setattr(routes, "_run_llm_match_for_title", infer)
+    from app.api import websocket
+
+    sent = []
+    monkeypatch.setattr(websocket.manager, "broadcast", AsyncMock(side_effect=sent.append))
+
+    await request(job, title)
+    await asyncio.sleep(0)
+
+    assert seen == ["preparing"]
+    steps = [
+        m["activity"] and m["activity"]["phase"] for m in sent if m["type"] == "title_activity"
+    ]
+    assert "queued" not in steps
+
+
+@pytest.mark.asyncio
+async def test_a_saved_suggestion_is_answered_without_waiting_for_a_turn(
+    review_title, monkeypatch, ai_check_slots
+):
+    ai_check_slots.count = 1
+    job, first = review_title
+    (second,) = await _more_titles(job, 1)
+    release = asyncio.Event()
+
+    async def infer(*, title, job):
+        await release.wait()
+        return routes.LLMMatchOutcome.ok(SUGGESTION)
+
+    monkeypatch.setattr(routes, "_run_llm_match_for_title", infer)
+    running = asyncio.create_task(request(job, second))
+    try:
+        await _until(lambda: _phase(job, second) == "preparing")
+        # The first title has a saved suggestion: no check, so no queue.
+        result = await asyncio.wait_for(request(job, first, force=False), timeout=2)
+        assert result == {"suggestion": PREVIOUS, "reason": "cached"}
+    finally:
+        release.set()
+        await running
+
+
+@pytest.mark.asyncio
+async def test_a_queued_check_that_is_cancelled_gives_up_its_place(
+    review_title, monkeypatch, ai_check_slots
+):
+    """A discarded disc cancels its checks; one that was only queued must not
+    hold the slot it never got, or the next disc's checks would wait forever."""
+    ai_check_slots.count = 1
+    job, first = review_title
+    (second,) = await _more_titles(job, 1)
+    release = asyncio.Event()
+    started = []
+
+    async def infer(*, title, job):
+        started.append(title.id)
+        await release.wait()
+        return routes.LLMMatchOutcome.ok(SUGGESTION)
+
+    monkeypatch.setattr(routes, "_run_llm_match_for_title", infer)
+    tasks = [asyncio.create_task(request(job, title)) for title in (first, second)]
+    await _until(lambda: _phase(job, second) == "queued")
+
+    assert routes._cancel_llm_matches_for_job(job.id) == 2
+    results = await asyncio.gather(*tasks)
+    assert [result["reason"] for result in results] == ["job_ended", "job_ended"]
+    assert started == [first.id]
+    await _until(lambda: _phase(job, first) is None and _phase(job, second) is None)
+
+    # The slot is free again for a later check.
+    release.set()
+    again = await asyncio.wait_for(request(job, second), timeout=2)
+    assert again["suggestion"] == SUGGESTION

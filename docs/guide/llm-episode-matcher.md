@@ -30,6 +30,17 @@ the whole-file steps above follow, and **Asking AI** when the AI fallback is on.
 The step comes from the server, so a track waiting its turn shows no spinner,
 and the spinner goes when the track is matched or fails.
 
+**Several tracks at once.** In review, tick the tracks (or **Select all**) and
+choose **Ask the AI**. Each check transcribes a whole track, so they take
+turns: as many run together as **Concurrent matches** allows (Settings), and
+the rest wait. Every ticked row says where it stands from the start:
+**Queued** while it waits, then its step with a spinner while it is worked on.
+A row clears when its own check ends, with the suggestion or the reason there
+was none, while the others carry on. A line above the tracks counts the run:
+**AI check: 3 of 12 done · 2 working · 7 queued**. A track that already has a
+suggestion keeps it and counts as done at once. Reloading the page forgets the
+"of 12", but the rows and the working and queued counts come back.
+
 After a suggestion is saved, the button changes to **Try AI again**. Use it after
 changing your provider or model in Settings to request a fresh suggestion. The
 card shows the model requested for the saved suggestion. If the new attempt fails

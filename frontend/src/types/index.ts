@@ -186,6 +186,7 @@ export interface TitleActivity {
         | 'preparing'
         | 'transcribing'
         | 'asking_ai'
+        | 'queued'
         | 'fingerprinting'
         | 'loading_references'
         | 'loading_model'
