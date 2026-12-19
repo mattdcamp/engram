@@ -2,6 +2,7 @@ import '@testing-library/jest-dom';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { rosterQuery } from '../api/queries';
+import { applyLiveMessage } from '../live/applyLiveMessage';
 import { card, job, renderHome, requests, stubServer, title } from './testing';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -146,6 +147,58 @@ describe('tracks', () => {
         expect(bars[0]).toHaveAttribute('aria-valuenow', '50');
         expect(bars[1].querySelector('[data-indeterminate]')).not.toBeNull();
         expect(item).toHaveTextContent('Ripped 2 of 3 · matched 1 of 3');
+    });
+});
+
+describe('a track being worked on', () => {
+    const matchingDisc = () =>
+        renderHome({
+            jobs: [job({ id: 1, state: 'matching', content_type: 'tv', detected_title: 'Firefly', detected_season: 1, total_titles: 2 })],
+            titles: {
+                1: [
+                    title({ id: 10, title_index: 0, state: 'matching', activity: { phase: 'sampling', percent: 40, phase_elapsed_seconds: 9, source: 'matching' } } as never),
+                    title({ id: 11, title_index: 1, state: 'matching' }),
+                ],
+            },
+        });
+    const rowOf = (item: HTMLElement, id: number) => item.querySelector<HTMLElement>(`[data-track="${id}"]`)!;
+
+    it('spins on its row with the step the server reports; a track waiting its turn does not', async () => {
+        stubServer();
+        await matchingDisc();
+        const item = await card('Firefly · Season 1');
+        fireEvent.click(within(item).getByRole('button', { name: 'Show 2 tracks' }));
+
+        const step = within(rowOf(item, 10)).getByRole('status');
+        expect(step).toHaveTextContent('Transcribing samples 40%');
+        expect(step).toHaveAttribute('data-activity', 'sampling');
+        expect(step.querySelector('[data-spinner]')).not.toBeNull();
+        expect(within(rowOf(item, 10)).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40');
+
+        expect(rowOf(item, 11)).toHaveTextContent('Matching');
+        expect(within(rowOf(item, 11)).queryByRole('status')).toBeNull();
+        expect(rowOf(item, 11).querySelector('[data-spinner]')).toBeNull();
+    });
+
+    it('follows the steps live and clears when the track is matched', async () => {
+        stubServer();
+        const { queryClient } = await matchingDisc();
+        const item = await card('Firefly · Season 1');
+        fireEvent.click(within(item).getByRole('button', { name: 'Show 2 tracks' }));
+
+        applyLiveMessage(queryClient, {
+            type: 'title_activity', job_id: 1, title_id: 10,
+            activity: { phase: 'asking_ai', percent: null, phase_elapsed_seconds: 0, source: 'matching' },
+        } as never);
+        await waitFor(() => expect(within(rowOf(item, 10)).getByRole('status')).toHaveTextContent('Asking AI'));
+
+        applyLiveMessage(queryClient, { type: 'title_activity', job_id: 1, title_id: 10, activity: null } as never);
+        applyLiveMessage(queryClient, {
+            type: 'title_update', job_id: 1, title_id: 10, state: 'matched', matched_episode: 'S01E01', match_confidence: 0.9,
+        } as never);
+        await waitFor(() => expect(within(rowOf(item, 10)).queryByRole('status')).toBeNull());
+        expect(rowOf(item, 10).querySelector('[data-spinner]')).toBeNull();
+        expect(rowOf(item, 10)).toHaveTextContent('90% sure');
     });
 });
 

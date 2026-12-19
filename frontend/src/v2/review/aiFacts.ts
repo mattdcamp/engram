@@ -1,24 +1,7 @@
 import type { Title } from '../api/queries';
+import { phaseLabel, type Activity } from '../ui/trackActivity';
 
-/** A track's slow step in progress, as the server reports it (`title_activity`). */
-export interface Activity {
-    phase: 'preparing' | 'transcribing' | 'asking_ai';
-    percent: number | null;
-    phase_elapsed_seconds: number;
-    source: 'ai_check' | 'matching';
-}
-
-/** The activity on a track, when it has a known shape. */
-export function activityOf(title: Pick<Title, 'activity'> | undefined): Activity | null {
-    const raw = title?.activity as Partial<Activity> | null | undefined;
-    if (!raw || (raw.phase !== 'preparing' && raw.phase !== 'transcribing' && raw.phase !== 'asking_ai')) return null;
-    return {
-        phase: raw.phase,
-        percent: typeof raw.percent === 'number' ? raw.percent : null,
-        phase_elapsed_seconds: typeof raw.phase_elapsed_seconds === 'number' ? raw.phase_elapsed_seconds : 0,
-        source: raw.source === 'matching' ? 'matching' : 'ai_check',
-    };
-}
+export { activityOf, type Activity } from '../ui/trackActivity';
 
 /** Seconds as m:ss. */
 const clockText = (total: number) => {
@@ -28,15 +11,7 @@ const clockText = (total: number) => {
 
 /** "Transcribing 37% · 1:42", "Asking AI · 0:08". */
 export function activityText(activity: Activity, elapsed: number): string {
-    const clock = clockText(elapsed);
-    switch (activity.phase) {
-        case 'preparing':
-            return `Preparing audio · ${clock}`;
-        case 'transcribing':
-            return activity.percent == null ? `Transcribing · ${clock}` : `Transcribing ${activity.percent}% · ${clock}`;
-        case 'asking_ai':
-            return `Asking AI · ${clock}`;
-    }
+    return `${phaseLabel(activity)} · ${clockText(elapsed)}`;
 }
 
 /** One quote the AI gave, and whether Engram found it in the track's dialogue. */

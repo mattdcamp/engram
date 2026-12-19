@@ -73,6 +73,8 @@ from app.core.security import (
     sanitize_log_value,
     sanitize_playlist_field,
 )
+from app.core.title_activity import Phase as TitleActivityPhase
+from app.core.title_activity import Source as TitleActivitySource
 from app.core.title_activity import snapshot as title_activity_snapshot
 from app.core.title_activity import title_activity_target
 from app.core.updater import UpdateError, UpdateStatus, update_checker
@@ -226,6 +228,19 @@ class PriorRipResponse(BaseModel):
     created_at: str | None = None
 
 
+class TitleActivity(BaseModel):
+    """The step running on a title right now (``app.core.title_activity``)."""
+
+    phase: TitleActivityPhase
+    # Whole percent of the step done, for the steps that have one: the share of
+    # samples matched (``sampling``) or of the audio transcribed (``transcribing``).
+    percent: int | None = None
+    # Seconds the step had been running when this was sent.
+    phase_elapsed_seconds: float
+    # What started it: the AI check on one track, or matching after a rip.
+    source: TitleActivitySource
+
+
 class TitleResponse(BaseModel):
     """Response model for a disc title with match results."""
 
@@ -268,10 +283,10 @@ class TitleResponse(BaseModel):
     # the track is not one of several versions. Only the titles endpoint fills it in.
     version_role: Literal["original", "probable_original", "alternate"] | None = None
     alternate_of: int | None = None
-    # The slow step running on the title right now (whole-file transcription or
-    # the AI request), from app.core.title_activity; None when idle. Only the
-    # titles endpoint fills it in.
-    activity: dict | None = None
+    # The step running on the title right now (matching, transcription or the AI
+    # request), from app.core.title_activity; None when idle. Only the titles
+    # endpoint fills it in.
+    activity: TitleActivity | None = None
 
     model_config = {"from_attributes": True}
 
@@ -920,7 +935,8 @@ async def get_job_titles(
     responses = []
     for title in titles:
         response = TitleResponse.model_validate(title)
-        response.activity = title_activity_snapshot(job.id, title.id)
+        activity = title_activity_snapshot(job.id, title.id)
+        response.activity = TitleActivity(**activity) if activity else None
         if title.title_index in alternates:
             response.version_role = "alternate"
             response.alternate_of = alternates[title.title_index]

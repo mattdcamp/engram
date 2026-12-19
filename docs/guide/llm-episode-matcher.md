@@ -16,10 +16,19 @@ An opt-in fallback for TV episode identification. When Engram's primary audio-fi
 The button first transcribes the whole track, which can take a few minutes,
 then sends the transcript to the AI. While it works, the button and the track's
 row say which step is running and for how long: **Preparing audio · 0:12**,
-then **Transcribing 37% · 1:42**, then **Asking AI · 0:08**. A track that was
-transcribed before skips straight to the AI step. The check keeps running if
-you reload or leave the page, and a reloaded page shows its progress again.
-Matching's own whole-file fallback shows the same steps on the track's row.
+**Extracting audio · 0:20**, then **Transcribing 37% · 1:42**, then
+**Asking AI · 0:08**. A track that was transcribed before skips straight to the
+AI step. The check keeps running if you reload or leave the page, and a
+reloaded page shows its progress again.
+
+Matching after a rip shows its steps the same way, with a spinner on the track
+that is being worked on: **Checking fingerprint** (when fingerprint
+identification is on), **Reading subtitles**, **Loading speech model**, then
+**Transcribing samples 40%** while it transcribes short samples across the
+track and compares each with the subtitles. If the samples do not settle it,
+the whole-file steps above follow, and **Asking AI** when the AI fallback is on.
+The step comes from the server, so a track waiting its turn shows no spinner,
+and the spinner goes when the track is matched or fails.
 
 After a suggestion is saved, the button changes to **Try AI again**. Use it after
 changing your provider or model in Settings to request a fresh suggestion. The

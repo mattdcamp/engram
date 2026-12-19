@@ -182,8 +182,16 @@ export interface DiscTitle {
  * request. Sent by the titles endpoint and live as `title_activity` messages.
  */
 export interface TitleActivity {
-    phase: 'preparing' | 'transcribing' | 'asking_ai';
-    /** Whole percent of the audio transcribed; null when the length is unknown or outside transcribing. */
+    phase:
+        | 'preparing'
+        | 'transcribing'
+        | 'asking_ai'
+        | 'fingerprinting'
+        | 'loading_references'
+        | 'loading_model'
+        | 'sampling'
+        | 'extracting_audio';
+    /** Whole percent of the step done (transcription, or matching's samples); null when unknown or the step has none. */
     percent: number | null;
     /** Seconds the phase had been running when the server sent this. */
     phase_elapsed_seconds: number;

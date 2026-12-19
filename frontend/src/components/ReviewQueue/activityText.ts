@@ -18,5 +18,9 @@ export function activityText(activity: TitleActivity, elapsedSeconds: number): s
                 : `Transcribing ${activity.percent}% · ${clock}`;
         case 'asking_ai':
             return `Asking AI · ${clock}`;
+        default:
+            // The steps of matching the new interface names (reading subtitles,
+            // transcribing samples and so on); here they are one "Matching".
+            return `Matching · ${clock}`;
     }
 }

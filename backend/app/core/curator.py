@@ -667,19 +667,26 @@ class EpisodeCurator:
 
         cm = ChromaprintMatcher(tmdb_id=int(show_id), server_url=server_url, pack_cache=pack_cache)
         extractor = ChromaprintExtractor(fpcalc_path=fpcalc, ffmpeg_path=ffmpeg)
+        from app.core.title_activity import report_idle, report_phase
+
+        # The track shows the lookup while it runs.
+        report_phase("fingerprinting")
         try:
-            video_duration = await asyncio.to_thread(get_video_duration, str(file_path))
-        except Exception as e:  # noqa: BLE001
-            logger.debug(f"chromaprint prepass: could not get duration: {e}")
-            return None
-        return await identify_episode_chromaprint(
-            matcher=self._matcher,
-            video_file=str(file_path),
-            season_number=season,
-            chromaprint_matcher=cm,
-            extractor=extractor,
-            video_duration=video_duration,
-        )
+            try:
+                video_duration = await asyncio.to_thread(get_video_duration, str(file_path))
+            except Exception as e:  # noqa: BLE001
+                logger.debug(f"chromaprint prepass: could not get duration: {e}")
+                return None
+            return await identify_episode_chromaprint(
+                matcher=self._matcher,
+                video_file=str(file_path),
+                season_number=season,
+                chromaprint_matcher=cm,
+                extractor=extractor,
+                video_duration=video_duration,
+            )
+        finally:
+            report_idle()
 
     async def _maybe_add_llm_suggestion(
         self,

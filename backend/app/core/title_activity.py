@@ -1,10 +1,21 @@
-"""Live progress for a title's slow steps: whole-file transcription and the AI request.
+"""Live progress for a title's slow steps: matching, transcription and the AI request.
 
-The AI match button and matching's whole-file fallback both transcribe a full
-episode before anything else happens, which takes minutes. This module keeps,
-per title, which of those steps is running and how far transcription has got,
-and pushes each change to the browser as a ``title_activity`` WebSocket message.
-The titles endpoint includes the same state, so a reloaded page picks it up.
+Matching a track and the AI match button both take minutes. This module keeps,
+per title, which step is running and how far it has got, and pushes each change
+to the browser as a ``title_activity`` WebSocket message. The titles endpoint
+includes the same state, so a reloaded page picks it up.
+
+The steps, in the order a track can go through them:
+
+- ``fingerprinting``: the audio-fingerprint lookup before matching, when on.
+- ``loading_references``: reading the season's reference subtitles.
+- ``loading_model``: loading the speech model.
+- ``sampling``: transcribing short samples across the track and comparing each
+  with the subtitles; the percentage is the share of samples done.
+- ``preparing``, ``extracting_audio``, ``transcribing``: a whole-file
+  transcription (matching's fallback, and the AI match): getting ready, FFmpeg
+  writing the full audio, then Whisper, with the share of the audio done.
+- ``asking_ai``: the request to the AI provider.
 
 Who is working on which title travels in a context variable: the AI route and
 the matching coordinator bind it with :func:`title_activity_target`, and
@@ -37,7 +48,16 @@ from loguru import logger
 
 from app.core.job_work import WorkStopped
 
-Phase = Literal["preparing", "transcribing", "asking_ai"]
+Phase = Literal[
+    "fingerprinting",
+    "loading_references",
+    "loading_model",
+    "sampling",
+    "preparing",
+    "extracting_audio",
+    "transcribing",
+    "asking_ai",
+]
 Source = Literal["ai_check", "matching"]
 
 
@@ -143,6 +163,32 @@ def report_phase(phase: Phase, percent: int | None = None) -> None:
     _dispatch(target, _apply_phase, phase, percent)
 
 
+def report_percent(phase: Phase, percent: int) -> None:
+    """Move the bound title's step along, if ``phase`` is still the step it is on.
+
+    Safe from any thread; no-op when unbound. Sends nothing when the whole
+    percent has not changed since the last report.
+    """
+    target = _target.get()
+    if target is None:
+        return
+    percent = max(0, min(100, int(percent)))
+    if percent == target.last_percent:
+        return
+    target.last_percent = percent
+    _dispatch(target, _apply_percent, phase, percent)
+
+
+def report_audio_extraction() -> None:
+    """Start the "extracting_audio" step, inside a whole-file transcription only.
+
+    The 30-second samples matching cuts are part of its ``sampling`` step and
+    do not get a step each.
+    """
+    if _full_file.get():
+        report_phase("extracting_audio")
+
+
 def report_idle() -> None:
     """End the bound title's current step. Safe from any thread; no-op when unbound."""
     target = _target.get()
@@ -182,7 +228,7 @@ def transcription_progress_reporter() -> Callable[[float, float | None], None] |
         if percent is None or percent == target.last_percent:
             return
         target.last_percent = percent
-        _dispatch(target, _apply_percent, percent)
+        _dispatch(target, _apply_percent, "transcribing", percent)
 
     return report
 
@@ -209,9 +255,9 @@ def _apply_phase(target: _Target, phase: Phase, percent: int | None) -> None:
     _send(target)
 
 
-def _apply_percent(target: _Target, percent: int) -> None:
+def _apply_percent(target: _Target, phase: Phase, percent: int) -> None:
     activity = _activities.get((target.job_id, target.title_id))
-    if activity is None or activity.owner is not target or activity.phase != "transcribing":
+    if activity is None or activity.owner is not target or activity.phase != phase:
         return
     activity.percent = percent
     _send(target)

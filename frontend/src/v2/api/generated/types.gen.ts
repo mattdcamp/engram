@@ -5979,17 +5979,36 @@ export type SubtitleRequest = {
 };
 
 /**
+ * TitleActivity
+ *
+ * The step running on a title right now (``app.core.title_activity``).
+ */
+export type TitleActivity = {
+    /**
+     * Percent
+     */
+    percent?: number | null;
+    /**
+     * Phase
+     */
+    phase: 'fingerprinting' | 'loading_references' | 'loading_model' | 'sampling' | 'preparing' | 'extracting_audio' | 'transcribing' | 'asking_ai';
+    /**
+     * Phase Elapsed Seconds
+     */
+    phase_elapsed_seconds: number;
+    /**
+     * Source
+     */
+    source: 'ai_check' | 'matching';
+};
+
+/**
  * TitleResponse
  *
  * Response model for a disc title with match results.
  */
 export type TitleResponse = {
-    /**
-     * Activity
-     */
-    activity?: {
-        [key: string]: unknown;
-    } | null;
+    activity?: TitleActivity | null;
     /**
      * Alternate Of
      */
