@@ -20,6 +20,12 @@ from sklearn.metrics.pairwise import cosine_similarity as sklearn_cosine_similar
 from app.core.episode_codes import episode_parts
 from app.core.job_work import WorkStopped, run_ffmpeg
 from app.core.match_language import ENGLISH, UNSPACED_LANGUAGES, current_match_language
+from app.core.title_activity import (
+    report_audio_extraction,
+    report_idle,
+    report_percent,
+    report_phase,
+)
 from app.matcher import transcript_store
 from app.matcher.asr_models import (
     detect_asr_device,
@@ -1527,6 +1533,8 @@ class EpisodeMatcher:
             self._remember_transcription(chunk_key, text)
             return text
 
+        # A whole-file transcription shows this step on its track.
+        report_audio_extraction()
         audio_path = self.extract_audio_chunk(video_file, start_time, duration=chunk_len)
         if temp_files is not None:
             temp_files.append(audio_path)  # Track for caller's cleanup
@@ -2154,6 +2162,8 @@ class EpisodeMatcher:
         temp_files_to_remove = []
 
         try:
+            # The track shows each step as it runs (app.core.title_activity).
+            report_phase("loading_references")
             if progress_callback:
                 progress_callback("analyzing", 0.0)
 
@@ -2300,6 +2310,7 @@ class EpisodeMatcher:
                 num_points=num_points,
             )
 
+            report_phase("loading_model")
             model_config = self._model_config()
             model = get_cached_model(model_config)
             # L2 transcript-cache identity, computed ONCE per call (one stat, one
@@ -2325,9 +2336,12 @@ class EpisodeMatcher:
                 current_match_language(), self.chunk_vote_margin_ratio
             )
 
+            report_phase("sampling", 0)
             for i, start_time in enumerate(scan_points, 1):
                 # Calculate progress: 10% to 90% allocated for scanning
                 scan_percent = 10.0 + (i / len(scan_points)) * 80.0
+                # Samples finished so far, as the track's "sampling" step shows it.
+                report_percent("sampling", (i - 1) * 100 // len(scan_points))
 
                 try:
                     # Transcribe through the layered cache (L1 dict → L2 SQLite →
@@ -2684,6 +2698,8 @@ class EpisodeMatcher:
             return None
 
         finally:
+            # Whatever step the track was on has ended.
+            report_idle()
             # Cleanup temp files
             for p in temp_files_to_remove:
                 try:

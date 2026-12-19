@@ -5,6 +5,7 @@
  */
 import type { LiveTitle } from '../api/dashboard';
 import type { Job } from '../api/queries';
+import { activityOf, phaseLabel } from '../ui/trackActivity';
 
 /** What a card shows, one per situation (review_needed alone covers four). */
 export type Phase =
@@ -214,12 +215,8 @@ export function trackProgress(title: LiveTitle): number | null {
 
 /** What a track's slow step is doing right now ("Transcribing 40%"), if anything. */
 export function activityLabel(title: LiveTitle): string | null {
-    const activity = title.activity as { phase?: string; percent?: number | null } | null | undefined;
-    if (!activity?.phase) return null;
-    if (activity.phase === 'preparing') return 'Preparing the audio';
-    if (activity.phase === 'transcribing') return activity.percent != null ? `Transcribing ${activity.percent}%` : 'Transcribing';
-    if (activity.phase === 'asking_ai') return 'Asking the AI';
-    return null;
+    const activity = activityOf(title);
+    return activity ? phaseLabel(activity) : null;
 }
 
 /** "Auto-skipped 2 tracks: too short to be an episode (2)." */

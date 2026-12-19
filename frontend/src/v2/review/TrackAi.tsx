@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Title } from '../api/queries';
+import { Spinner } from '../ui/Spinner';
 import { activityOf, activityText, aiCode, aiSuggestionOf, pad, type Activity } from './aiFacts';
 
 /** Counts on from the server's elapsed time with the browser's clock; keyed by phase, so a new phase starts again. */
@@ -49,8 +50,11 @@ export function TrackAi({
     return (
         <div className="mt-1 flex flex-col gap-1 text-sm">
             {activity && (
-                <p className="text-accent" data-activity={activity.phase} role="status">
-                    <Ticking key={activity.phase} activity={activity} />
+                <p className="flex items-center gap-1.5 text-accent" data-activity={activity.phase} data-activity-source={activity.source} role="status">
+                    <Spinner />
+                    <span className="tabular-nums">
+                        <Ticking key={activity.phase} activity={activity} />
+                    </span>
                 </p>
             )}
             {suggestion && (

@@ -9,7 +9,9 @@ import pytest
 from app.core import title_activity
 from app.core.title_activity import (
     full_file_transcription,
+    report_audio_extraction,
     report_idle,
+    report_percent,
     report_phase,
     snapshot,
     title_activity_target,
@@ -164,7 +166,7 @@ class TestReports:
             await _settle()
             assert snapshot(4, 7) is None
             # ...and the matcher's leftover percent does not bring its step back.
-            title_activity._apply_percent(title_activity._target.get(), 20)
+            title_activity._apply_percent(title_activity._target.get(), "transcribing", 20)
             assert snapshot(4, 7) is None
 
     async def test_other_titles_are_left_alone(self, sent):
@@ -229,3 +231,132 @@ class TestWhisperReportsProgress:
 
         assert result["text"] == "one. two. three."
         assert sent == []
+
+
+@pytest.mark.unit
+class TestStepProgress:
+    async def test_percent_moves_the_step_it_names_once_per_whole_number(self, sent):
+        with title_activity_target(4, 7, "matching"):
+            report_phase("sampling", 0)
+            report_percent("sampling", 0)
+            report_percent("sampling", 33)
+            report_percent("sampling", 33)
+            report_percent("sampling", 66)
+            await _settle()
+
+        assert _steps(sent) == [("sampling", 0), ("sampling", 33), ("sampling", 66)]
+
+    async def test_percent_for_another_step_is_dropped(self, sent):
+        with title_activity_target(4, 7, "matching"):
+            report_phase("asking_ai")
+            report_percent("sampling", 50)
+            await _settle()
+            assert title_activity.snapshot(4, 7)["phase"] == "asking_ai"
+            assert title_activity.snapshot(4, 7)["percent"] is None
+
+        assert _steps(sent) == [("asking_ai", None)]
+
+    async def test_unbound_percent_does_nothing(self, sent):
+        report_percent("sampling", 50)
+        await _settle()
+        assert sent == []
+
+    async def test_audio_extraction_is_a_step_of_whole_file_transcription_only(self, sent):
+        with title_activity_target(4, 7, "matching"):
+            report_audio_extraction()  # one of matching's 30-second samples
+            await _settle()
+            assert sent == []
+
+            with full_file_transcription():
+                report_audio_extraction()
+            await _settle()
+
+        assert _steps(sent) == [("preparing", None), ("extracting_audio", None), None]
+
+
+def _sample_matcher(tmp_path, monkeypatch, *, text):
+    """A matcher with FFmpeg, Whisper and the references stubbed."""
+    from unittest.mock import MagicMock
+
+    import numpy as np
+
+    from app.matcher import episode_identification as ei
+    from app.matcher.vectorizer_config import apply_tfidf, build_hashing_vectorizer
+
+    matcher = ei.EpisodeMatcher(cache_dir=tmp_path, show_name="Demo", device="cpu")
+    counts = build_hashing_vectorizer().transform(["alpha beta", "gamma delta"])
+    idf = np.ones(counts.shape[1], dtype=np.float32)
+    refs = (apply_tfidf(counts, idf), ["S01E01", "S01E02"], idf)
+    model = MagicMock()
+    model.transcribe.return_value = {"text": text}
+    monkeypatch.setattr(matcher, "_load_precomputed_season", lambda *a, **k: refs)
+    monkeypatch.setattr(ei, "get_video_duration", lambda *a, **k: 1800.0)
+    monkeypatch.setattr(ei, "get_cached_model", lambda *a, **k: model)
+    monkeypatch.setattr(matcher, "extract_audio_chunk", lambda *a, **k: str(tmp_path / "c.wav"))
+    return matcher
+
+
+@pytest.mark.unit
+class TestMatchingReportsItsSteps:
+    async def test_a_track_being_matched_shows_each_step_then_clears(
+        self, sent, tmp_path, monkeypatch
+    ):
+        from app.matcher import episode_identification as ei
+
+        matcher = _sample_matcher(tmp_path, monkeypatch, text="no vote here whatsoever friend")
+        monkeypatch.setattr(ei, "select_chunk_vote", lambda *a, **k: None)
+        monkeypatch.setattr(matcher, "_match_full_file", lambda *a, **k: None)
+
+        with title_activity_target(4, 7, "matching"):
+            await asyncio.to_thread(matcher.identify_episode, tmp_path / "demo.mkv", tmp_path, 1)
+            await _settle()
+            assert title_activity.snapshot(4, 7) is None
+
+        steps = _steps(sent)
+        assert steps[:3] == [("loading_references", None), ("loading_model", None), ("sampling", 0)]
+        assert steps[-1] is None
+        assert all(step[0] == "sampling" for step in steps[2:-1])
+        sampling = [step[1] for step in steps[2:-1]]
+        assert sampling == sorted(set(sampling))  # climbs, never repeats
+        assert 0 < sampling[-1] < 100  # the last report is before the final sample runs
+
+    async def test_matching_with_no_title_bound_reports_nothing(self, sent, tmp_path, monkeypatch):
+        from app.matcher import episode_identification as ei
+
+        matcher = _sample_matcher(tmp_path, monkeypatch, text="no vote here whatsoever friend")
+        monkeypatch.setattr(ei, "select_chunk_vote", lambda *a, **k: None)
+        monkeypatch.setattr(matcher, "_match_full_file", lambda *a, **k: None)
+
+        await asyncio.to_thread(matcher.identify_episode, tmp_path / "demo.mkv", tmp_path, 1)
+        await _settle()
+
+        assert sent == []
+
+    async def test_a_failed_match_still_clears_the_step(self, sent, tmp_path, monkeypatch):
+        matcher = _sample_matcher(tmp_path, monkeypatch, text="anything")
+
+        def broken(*args, **kwargs):
+            raise RuntimeError("no references")
+
+        monkeypatch.setattr(matcher, "_load_precomputed_season", broken)
+
+        with title_activity_target(4, 7, "matching"):
+            await asyncio.to_thread(matcher.identify_episode, tmp_path / "demo.mkv", tmp_path, 1)
+            await _settle()
+
+        assert _steps(sent)[0] == ("loading_references", None)
+        assert _steps(sent)[-1] is None
+
+    async def test_whole_file_transcription_shows_the_audio_extraction(
+        self, sent, tmp_path, monkeypatch
+    ):
+        matcher = _sample_matcher(tmp_path, monkeypatch, text="spoken words " * 10)
+
+        with title_activity_target(4, 7, "ai_check"):
+            text = await asyncio.to_thread(matcher.transcribe_full, tmp_path / "demo.mkv")
+            await _settle()
+
+        assert text
+        # The stub model reports no segments, so no "transcribing" step here;
+        # TestWhisperReportsProgress covers that.
+        assert _steps(sent) == [("preparing", None), ("extracting_audio", None), None]

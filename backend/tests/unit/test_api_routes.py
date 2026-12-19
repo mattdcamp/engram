@@ -268,6 +268,29 @@ class TestJobEndpoints:
         assert by_id[seeded[0].id]["activity"] is None
         assert by_id[busy]["activity"] == step
 
+    async def test_get_job_titles_includes_a_matching_step(self, client):
+        """The step a track being matched is on comes from the matcher's own reports."""
+        import asyncio
+
+        from app.core import title_activity
+
+        job = await _seed_job()
+        seeded = await _seed_titles(job.id, count=2)
+        busy = seeded[0].id
+        with title_activity.title_activity_target(job.id, busy, "matching"):
+            title_activity.report_phase("sampling", 0)
+            title_activity.report_percent("sampling", 40)
+            await asyncio.sleep(0)
+
+            titles = (await client.get(f"/api/jobs/{job.id}/titles")).json()
+
+        by_id = {t["id"]: t for t in titles}
+        step = by_id[busy]["activity"]
+        assert (step["phase"], step["percent"], step["source"]) == ("sampling", 40, "matching")
+        assert step["phase_elapsed_seconds"] >= 0
+        assert by_id[seeded[1].id]["activity"] is None
+        title_activity._activities.clear()
+
     async def test_start_job_not_found(self, client):
         response = await client.post("/api/jobs/999/start")
         assert response.status_code == 404

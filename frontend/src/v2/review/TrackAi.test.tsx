@@ -140,6 +140,27 @@ describe('the AI on review tracks', () => {
         expect(await within(row()).findByText('Asking AI · 0:08')).toBeInTheDocument();
     });
 
+    it('spins beside the step while the track is worked on, and stops when the server says it ended', async () => {
+        stubServer({ titles: [{ id: 101, activity: { phase: 'extracting_audio', percent: null, phase_elapsed_seconds: 3, source: 'ai_check' } }] });
+        const queryClient = await renderReview();
+        const step = await within(row()).findByRole('status');
+        expect(step).toHaveTextContent('Extracting audio · 0:03');
+        expect(step).toHaveAttribute('data-activity', 'extracting_audio');
+        expect(step.querySelector('[data-spinner]')).toHaveAttribute('aria-hidden', 'true');
+
+        // Matching a track again shows its own steps the same way.
+        applyLiveMessage(queryClient, {
+            type: 'title_activity', job_id: 2, title_id: 101,
+            activity: { phase: 'sampling', percent: 40, phase_elapsed_seconds: 12, source: 'matching' },
+        } as never);
+        expect(await within(row()).findByText('Transcribing samples 40% · 0:12')).toBeInTheDocument();
+        expect(within(row()).getByRole('status')).toHaveAttribute('data-activity-source', 'matching');
+
+        applyLiveMessage(queryClient, { type: 'title_activity', job_id: 2, title_id: 101, activity: null } as never);
+        await waitFor(() => expect(within(row()).queryByRole('status')).toBeNull());
+        expect(row().querySelector('[data-spinner]')).toBeNull();
+    });
+
     it('asks the AI about one track and shows its answer when it arrives', async () => {
         stubServer();
         const queryClient = await renderReview();
