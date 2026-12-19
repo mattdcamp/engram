@@ -5865,6 +5865,8 @@ async def _run_llm_match_for_title(*, title: "DiscTitle", job: "DiscJob") -> LLM
                     getattr(config, "ai_match_evidence", False)
                     or getattr(config, "ai_auto_accept", False)
                 ),
+                # A double-length track may hold two episodes; its length lets the AI say so.
+                file_duration_seconds=title.duration_seconds,
             )
         except AIProviderError as e:
             logger.warning(

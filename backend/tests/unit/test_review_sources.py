@@ -171,6 +171,28 @@ def test_ai_auto_accepted_pick_is_the_picker():
     assert by_key(sources)["dialogue"].stance == "agrees"
 
 
+def test_ai_suggestion_for_a_double_length_track_names_both_episodes():
+    suggestion = {
+        **LLM_SUGGESTION,
+        "episode": 1,
+        "through_episode": 2,
+        "evidence": [
+            {"quote": "the motorcade", "episode": 1, "verified": True},
+            {"quote": "staff the president", "episode": 2, "verified": True},
+            {"quote": "college kids", "episode": 3, "verified": True},
+        ],
+    }
+    track = title(1, matched_episode="S01E01-E02", details={"llm_suggestion": suggestion})
+    ai = track_ai_source(track, 1)
+    assert ai.summary == "Suggests S01E01-E02"
+    assert ai.stance == "agrees"
+    # Set to its first episode only, the track is not what the AI said it is.
+    half = title(1, matched_episode="S01E01", details={"llm_suggestion": suggestion})
+    assert track_ai_source(half, 1).stance == "disagrees"
+    assert rows(ai)["Quotes"] == "2 of 2 found in the dialogue"
+    assert track_ai_source(track, None).summary == "Suggests Episodes 1 to 2"
+
+
 def test_ai_without_a_known_season_names_the_episode_number_only():
     track = title(1, details={"llm_suggestion": LLM_SUGGESTION})
     ai = track_ai_source(track, None)

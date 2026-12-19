@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Job, ReviewPlan, ReviewTrack, Title } from '../api/queries';
 import { applyLiveMessage } from '../live/applyLiveMessage';
 import { createAppRouter } from '../router';
-import { activityText, aiSuggestionOf } from './aiFacts';
+import { activityText, aiCode, aiSuggestionOf } from './aiFacts';
 
 const track = (index: number, extra: Partial<ReviewTrack> = {}): ReviewTrack => ({
     title_id: 100 + index,
@@ -330,6 +330,42 @@ describe('the AI on review tracks', () => {
         expect(within(row()).getByText('In use')).toBeInTheDocument();
     });
 
+    it('suggests both episodes for a double-length track, and accepts the pair in one tap', async () => {
+        stubServer({
+            titles: [
+                {
+                    id: 101,
+                    match_details: suggestion({
+                        episode: 1,
+                        through_episode: 2,
+                        evidence: [
+                            { quote: 'Left behind by the motorcade', episode: 1, verified: false },
+                            { quote: 'Staff the president', episode: 2, verified: true },
+                        ],
+                    }),
+                },
+            ],
+        });
+        await renderReview();
+        const card = await waitFor(() => {
+            const found = row().querySelector<HTMLElement>('[data-ai-suggestion]');
+            expect(found).not.toBeNull();
+            return found!;
+        });
+        expect(card).toHaveTextContent('Suggests S01E01-E02 · 82%');
+        expect(card.querySelector('[data-ai-run]')).toHaveTextContent('One track holding 2 episodes in a row.');
+        // A quote found for either episode of the pair backs the pick.
+        expect(card).not.toHaveTextContent('Check it yourself');
+
+        fireEvent.click(within(card).getByRole('button', { name: 'Accept AI suggestion for Track #1' }));
+        await waitFor(() =>
+            expect(posts()).toEqual([
+                { method: 'POST', path: '/api/jobs/2/titles/101/reassign', body: { episode_code: 'S01E01-E02', source: 'ai_llm' } },
+            ]),
+        );
+        await waitFor(() => expect(within(row()).getByText('In use')).toBeInTheDocument());
+    });
+
     it('warns when none of the quotes for its pick are in the dialogue', async () => {
         stubServer({
             titles: [{ id: 101, match_details: suggestion({ evidence: [{ quote: 'Not said', episode: 3, verified: false }] }) }],
@@ -361,6 +397,14 @@ describe('AI facts', () => {
 
     it('reads the saved suggestion, and nothing from bad data', () => {
         expect(aiSuggestionOf({ match_details: suggestion() })?.episode).toBe(3);
+        expect(aiSuggestionOf({ match_details: suggestion() })?.through).toBeNull();
+        expect(aiSuggestionOf({ match_details: suggestion({ episode: 1, through_episode: 2 }) })?.through).toBe(2);
+        // A run that ends before it starts, or is longer than any track holds, is read as one episode.
+        expect(aiSuggestionOf({ match_details: suggestion({ through_episode: 2 }) })?.through).toBeNull();
+        expect(aiSuggestionOf({ match_details: suggestion({ through_episode: 40 }) })?.through).toBeNull();
+        expect(aiCode(4, { episode: 1, through: 2 })).toBe('S04E01-E02');
+        expect(aiCode(4, { episode: 3, through: null })).toBe('S04E03');
+        expect(aiCode(null, { episode: 3, through: null })).toBeNull();
         expect(aiSuggestionOf({ match_details: '{"llm_suggestion":{"episode":"3"}}' })).toBeNull();
         expect(aiSuggestionOf({ match_details: 'not json' })).toBeNull();
         expect(aiSuggestionOf({ match_details: null })).toBeNull();

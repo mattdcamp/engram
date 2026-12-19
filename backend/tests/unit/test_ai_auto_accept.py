@@ -176,3 +176,7 @@ async def test_an_episode_another_track_holds_keeps_review(monkeypatch, auto_acc
 async def test_a_manual_rematch_is_never_auto_accepted(monkeypatch, auto_accept_on):
     title = await _match_low_confidence(monkeypatch, _suggestion(), advisory=True)
     assert title.state == TitleState.REVIEW
+
+
+def test_refuses_a_file_the_ai_said_holds_several_episodes():
+    assert auto_accept_episode(_suggestion(through_episode=3)) is None

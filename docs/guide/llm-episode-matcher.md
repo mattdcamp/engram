@@ -41,6 +41,17 @@ was none, while the others carry on. A line above the tracks counts the run:
 suggestion keeps it and counts as done at once. Reloading the page forgets the
 "of 12", but the rows and the working and queued counts come back.
 
+**A double-length track.** A track much longer than the season's usual episode
+(1.6 times or more) may hold two episodes back to back: a two-part story joined
+into one file, say. For such a track the AI is told how long the file runs and
+may answer with both: **Suggests S04E01-E02**, with the note **One track holding
+2 episodes in a row.** Accepting it sets the track to the pair, the same as
+choosing the first episode and **+ Also covers** by hand. The run has to be
+consecutive episodes of the season and no longer than the file can hold; with
+**Make the AI show its evidence** on, it also needs a quote found in the
+dialogue for an episode past the first, or the suggestion falls back to the
+first episode alone. A track of ordinary length is asked the ordinary question.
+
 After a suggestion is saved, the button changes to **Try AI again**. Use it after
 changing your provider or model in Settings to request a fresh suggestion. The
 card shows the model requested for the saved suggestion. If the new attempt fails
@@ -145,7 +156,8 @@ review and the deep re-match, when all of these hold:
 
 The track then shows the AI source badge. A track the matcher refused (wrong
 audio language, unreadable references) or that runs as long as two episodes
-still goes to review, as does any track you re-match by hand. With **Always
+still goes to review, as does one the AI said holds several episodes, and any
+track you re-match by hand. With **Always
 review** on, the disc is still held for one confirmation before organizing.
 
 ## Confirmation requirement

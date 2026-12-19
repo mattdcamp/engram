@@ -571,3 +571,163 @@ async def test_suggestion_dict_carries_checked_evidence(evidence_match):
     assert data["evidence"] == [{"quote": "the water tanks blew", "episode": 2, "verified": True}]
     assert data["runner_up"] == {"episode": 3, "confidence": 0.1}
     assert data["model"] == "claude-haiku-4-5-20251001"
+
+
+# --- a long file that may hold several episodes --------------------------------
+
+_DOUBLE_TRANSCRIPT = (
+    "some guys got left behind by the motorcade in indiana. " * 10
+    + "i need you to staff the president for the day. " * 10
+)
+
+
+@pytest.fixture
+def long_file_match(monkeypatch):
+    from app.matcher import llm_episode_matcher as matcher
+
+    roster = [
+        {"episode_number": 1, "name": "20 Hours in America (1)", "runtime": 43},
+        {"episode_number": 2, "name": "20 Hours in America (2)", "runtime": 43},
+        {"episode_number": 3, "name": "College Kids", "runtime": 44},
+        {"episode_number": 5, "name": "Debate Camp", "runtime": 43},
+    ]
+    monkeypatch.setattr(matcher, "season_episodes", lambda *args: roster)
+
+    async def match(raw, *, seconds=5078, evidence_mode=False):
+        mock = AsyncMock(return_value=raw)
+        monkeypatch.setattr(matcher, "complete_json", mock)
+        result = await matcher.match_episode_via_llm(
+            transcript=_DOUBLE_TRANSCRIPT,
+            show_name="The West Wing",
+            season=4,
+            tmdb_show_id="688",
+            ai_provider="anthropic",
+            ai_api_key="k",
+            tmdb_api_key="t",
+            evidence_mode=evidence_mode,
+            file_duration_seconds=seconds,
+        )
+        return result, mock.await_args.kwargs
+
+    return match
+
+
+@pytest.mark.asyncio
+async def test_a_double_length_file_can_be_answered_with_two_episodes(long_file_match):
+    from app.matcher.llm_episode_matcher import (
+        RESPONSE_SCHEMA,
+        suggested_episodes,
+        suggestion_to_dict,
+    )
+
+    result, kwargs = await long_file_match(
+        {
+            "episode": 1,
+            "through_episode": 2,
+            "confidence": 0.9,
+            "runner_up": {"episode": 2, "confidence": 0.4},
+        }
+    )
+    assert result is not None
+    assert (result.episode, result.through_episode) == (1, 2)
+    # The second half of the file is not an alternative to the whole of it.
+    assert result.runner_up is None
+    assert "This file runs 85 minutes" in kwargs["prompt"]
+    assert "about 43" in kwargs["prompt"]
+    assert "up to 2 consecutive episodes" in kwargs["prompt"]
+    assert "through_episode" in kwargs["schema"]["properties"]
+    assert "through_episode" not in RESPONSE_SCHEMA["properties"]
+    data = suggestion_to_dict(result)
+    assert data["through_episode"] == 2
+    assert suggested_episodes(data) == [1, 2]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("seconds", [2635, None, 0])
+async def test_an_ordinary_file_is_asked_the_ordinary_question(long_file_match, seconds):
+    from app.matcher.llm_episode_matcher import RESPONSE_SCHEMA, suggestion_to_dict
+
+    result, kwargs = await long_file_match(
+        {"episode": 1, "through_episode": 2, "confidence": 0.9}, seconds=seconds
+    )
+    assert "This file runs" not in kwargs["prompt"]
+    assert kwargs["schema"] is RESPONSE_SCHEMA
+    # A run nobody asked about is ignored.
+    assert result is not None and result.through_episode is None
+    assert "through_episode" not in suggestion_to_dict(result)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "through",
+    [
+        1,  # not past the first episode
+        0,
+        3,  # three episodes do not fit in a file two episodes long
+        99,
+        2.5,
+        True,
+        "2",
+        None,
+    ],
+)
+async def test_a_run_that_cannot_be_right_leaves_the_one_episode_pick(long_file_match, through):
+    result, _ = await long_file_match({"episode": 1, "through_episode": through, "confidence": 0.9})
+    assert result is not None
+    assert (result.episode, result.through_episode) == (1, None)
+
+
+@pytest.mark.asyncio
+async def test_a_run_must_stay_on_the_roster(long_file_match):
+    # Episode 4 is not on the roster, so "3 through 5" is not a run of this season's episodes.
+    result, _ = await long_file_match(
+        {"episode": 3, "through_episode": 5, "confidence": 0.9}, seconds=3 * 43 * 60
+    )
+    assert result is not None
+    assert (result.episode, result.through_episode) == (3, None)
+
+
+@pytest.mark.asyncio
+async def test_evidence_mode_keeps_a_run_only_with_a_quote_past_its_first_episode(long_file_match):
+    backed, kwargs = await long_file_match(
+        {
+            "evidence": [
+                {"quote": "left behind by the motorcade in indiana", "episode": 1},
+                {"quote": "i need you to staff the president", "episode": 2},
+            ],
+            "episode": 1,
+            "through_episode": 2,
+            "confidence": 0.9,
+        },
+        evidence_mode=True,
+    )
+    assert "quote at least one line from each episode" in kwargs["prompt"]
+    assert backed is not None and backed.through_episode == 2
+    assert backed.confidence == 0.9
+
+    unbacked, _ = await long_file_match(
+        {
+            "evidence": [
+                {"quote": "left behind by the motorcade in indiana", "episode": 1},
+                {"quote": "a line nobody says in this file", "episode": 2},
+            ],
+            "episode": 1,
+            "through_episode": 2,
+            "confidence": 0.9,
+        },
+        evidence_mode=True,
+    )
+    assert unbacked is not None
+    assert (unbacked.episode, unbacked.through_episode) == (1, None)
+
+
+def test_suggested_episodes_reads_a_stored_suggestion():
+    from app.matcher.llm_episode_matcher import suggested_episodes
+
+    assert suggested_episodes({"episode": 3}) == [3]
+    assert suggested_episodes({"episode": 1, "through_episode": 3}) == [1, 2, 3]
+    assert suggested_episodes({"episode": 3, "through_episode": 3}) == [3]
+    assert suggested_episodes({"episode": 3, "through_episode": 1}) == [3]
+    assert suggested_episodes({"episode": 1, "through_episode": 40}) == [1]
+    assert suggested_episodes({"episode": "three"}) is None
+    assert suggested_episodes(None) is None
