@@ -87,8 +87,8 @@ function stubServer({
         const path = url.pathname;
         const body = request.method === 'POST' ? await request.json().catch(() => null) : null;
         requests.push({ method: request.method, path: path + url.search, body });
-        if (path === '/api/jobs/2/titles/101/llm-match' && request.method === 'POST') return json({ status: 'running' }, 202);
-        if (path === '/api/jobs/2/titles/101/llm-match') return json({ running: true, status_code: null, result: null });
+        if (/^\/api\/jobs\/2\/titles\/\d+\/llm-match$/.test(path) && request.method === 'POST') return json({ status: 'running' }, 202);
+        if (/^\/api\/jobs\/2\/titles\/\d+\/llm-match$/.test(path)) return json({ running: true, status_code: null, result: null });
         if (path === '/api/jobs/2/titles/101/reassign') {
             const code = (body as { episode_code: string }).episode_code;
             server.plan = plan([track(1, { state: 'matched', suggested_action: 'keep', matched_episode: code, reason: { code: 'matched', text: 'Your pick', evidence: {} } })]);
@@ -159,6 +159,109 @@ describe('the AI on review tracks', () => {
         applyLiveMessage(queryClient, { type: 'title_activity', job_id: 2, title_id: 101, activity: null } as never);
         await waitFor(() => expect(within(row()).queryByRole('status')).toBeNull());
         expect(row().querySelector('[data-spinner]')).toBeNull();
+    });
+
+    describe('asked about every selected track at once', () => {
+        const rowOf = (index: number) => document.querySelector<HTMLElement>(`[data-card="2"] [data-track="${index}"]`)!;
+        const stepOf = (index: number) => rowOf(index).querySelector<HTMLElement>('[data-activity]');
+        const batch = () => document.querySelector<HTMLElement>('[data-ai-batch]');
+        const askAllButton = () => document.querySelector<HTMLElement>('[data-command="review.ask-ai"]');
+        const live = (queryClient: QueryClient, titleId: number, activity: unknown) =>
+            applyLiveMessage(queryClient, { type: 'title_activity', job_id: 2, title_id: titleId, activity } as never);
+        const answer = (queryClient: QueryClient, titleId: number, result: unknown) =>
+            applyLiveMessage(queryClient, { type: 'llm_match_result', job_id: 2, title_id: titleId, status_code: 200, result } as never);
+        const check = (phase: string, percent: number | null = null) =>
+            ({ phase, percent, phase_elapsed_seconds: 0, source: 'ai_check' }) as NonNullable<Title['activity']>;
+
+        async function askAll() {
+            stubServer({ tracks: [track(1), track(2), track(3)], titles: [{ id: 101 }, { id: 102 }, { id: 103 }] });
+            const queryClient = await renderReview();
+            fireEvent.click(await screen.findByRole('button', { name: 'Select all' }));
+            fireEvent.click(await screen.findByRole('button', { name: 'Ask the AI' }));
+            await waitFor(() => expect(posts()).toHaveLength(3));
+            return queryClient;
+        }
+
+        it('sends one request per track and marks every row at once', async () => {
+            await askAll();
+            expect(posts().map((p) => p.path).sort()).toEqual([101, 102, 103].map((id) => `/api/jobs/2/titles/${id}/llm-match?background=true`));
+            // Before the server has said anything, each row already shows it was asked.
+            for (const index of [1, 2, 3]) {
+                expect(stepOf(index)).toHaveTextContent('Starting');
+                expect(rowOf(index).querySelector('[data-command^="review.ask-ai."]')).toBeDisabled();
+            }
+            expect(batch()).toHaveTextContent('AI check: 0 of 3 done');
+            expect(askAllButton()).toBeDisabled();
+        });
+
+        it('shows Queued on the rows waiting their turn and the step on the one being worked on', async () => {
+            const queryClient = await askAll();
+            live(queryClient, 101, check('transcribing', 37));
+            live(queryClient, 102, check('queued'));
+            live(queryClient, 103, check('queued'));
+
+            await waitFor(() => expect(stepOf(1)).toHaveTextContent('Transcribing 37%'));
+            expect(stepOf(1)!.querySelector('[data-spinner]')).not.toBeNull();
+            for (const index of [2, 3]) {
+                expect(stepOf(index)).toHaveTextContent('Queued');
+                expect(stepOf(index)).toHaveAttribute('data-activity', 'queued');
+                // Waiting is not working: no spinner.
+                expect(stepOf(index)!.querySelector('[data-spinner]')).toBeNull();
+            }
+            expect(batch()).toHaveTextContent('AI check: 0 of 3 done · 1 working · 2 queued');
+            expect(batch()!.querySelector('[data-spinner]')).not.toBeNull();
+        });
+
+        it('clears each row when its own check ends, not when the whole run does', async () => {
+            const queryClient = await askAll();
+            live(queryClient, 101, check('asking_ai'));
+            live(queryClient, 102, check('queued'));
+            live(queryClient, 103, check('queued'));
+            await waitFor(() => expect(stepOf(1)).toHaveTextContent('Asking AI'));
+
+            // The first track gets its answer; the second takes its turn.
+            server.titles = [{ id: 101, match_details: suggestion() }, { id: 102, activity: check('preparing') }, { id: 103, activity: check('queued') }];
+            live(queryClient, 101, null);
+            live(queryClient, 102, check('preparing'));
+            answer(queryClient, 101, { suggestion: { episode: 3, confidence: 0.82 }, reason: null });
+
+            await waitFor(() => expect(rowOf(1).querySelector('[data-ai-suggestion]')).not.toBeNull());
+            expect(stepOf(1)).toBeNull();
+            expect(rowOf(1).querySelector('[data-spinner]')).toBeNull();
+            await waitFor(() => expect(stepOf(2)).toHaveTextContent('Preparing audio'));
+            expect(stepOf(3)).toHaveTextContent('Queued');
+            await waitFor(() => expect(batch()).toHaveTextContent('AI check: 1 of 3 done · 1 working · 1 queued'));
+
+            // The second fails: its row says why and stops; the third still runs.
+            server.titles = [{ id: 101, match_details: suggestion() }, { id: 102 }, { id: 103, activity: check('transcribing', 5) }];
+            live(queryClient, 102, null);
+            live(queryClient, 103, check('transcribing', 5));
+            answer(queryClient, 102, { suggestion: null, reason: 'no_match' });
+            await waitFor(() => expect(within(rowOf(2)).getByText('The AI found no confident match.')).toBeInTheDocument());
+            expect(stepOf(2)).toBeNull();
+            await waitFor(() => expect(stepOf(3)).toHaveTextContent('Transcribing 5%'));
+            await waitFor(() => expect(batch()).toHaveTextContent('AI check: 2 of 3 done · 1 working'));
+
+            server.titles = [{ id: 101, match_details: suggestion() }, { id: 102 }, { id: 103 }];
+            live(queryClient, 103, null);
+            answer(queryClient, 103, { suggestion: null, reason: 'no_match' });
+            await waitFor(() => expect(batch()).toHaveTextContent('AI check done: 3 tracks.'));
+            expect(batch()).toHaveAttribute('data-ai-batch', 'done');
+            expect(batch()!.querySelector('[data-spinner]')).toBeNull();
+            expect(stepOf(3)).toBeNull();
+            await waitFor(() => expect(askAllButton()).toBeEnabled());
+            expect(askAllButton()).toHaveTextContent('Ask the AI');
+        });
+
+        it('asks for the season once, not on every row', async () => {
+            stubServer({ tracks: [track(1), track(2)], titles: [{ id: 101 }, { id: 102 }], job: { detected_season: null } });
+            await renderReview();
+            fireEvent.click(await screen.findByRole('button', { name: 'Select all' }));
+            fireEvent.click(await screen.findByRole('button', { name: 'Ask the AI' }));
+            expect(await screen.findByText('Choose the season first, then ask the AI.')).toBeInTheDocument();
+            expect(posts()).toEqual([]);
+            expect(batch()).toBeNull();
+        });
     });
 
     it('asks the AI about one track and shows its answer when it arrives', async () => {

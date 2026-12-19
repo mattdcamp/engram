@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Title } from '../api/queries';
 import { Spinner } from '../ui/Spinner';
-import { activityOf, activityText, aiCode, aiSuggestionOf, pad, type Activity } from './aiFacts';
+import { activityOf, activityText, aiCode, aiSuggestionOf, isWorking, pad, type Activity } from './aiFacts';
 
 /** Counts on from the server's elapsed time with the browser's clock; keyed by phase, so a new phase starts again. */
 function Ticking({ activity }: { activity: Activity }) {
@@ -27,6 +27,7 @@ export function TrackAi({
     season,
     code,
     feedback,
+    asking,
     canAccept,
     onAccept,
 }: {
@@ -39,22 +40,36 @@ export function TrackAi({
     code: string | null;
     /** Why the last ask made no suggestion, if it did not. */
     feedback?: string | null;
+    /** This page asked the AI about the track and has no answer yet: shown until the server reports a step. */
+    asking?: boolean;
     canAccept: boolean;
     onAccept: (code: string) => void;
 }) {
     const activity = activityOf(title);
     const suggestion = aiSuggestionOf(title);
-    if (!activity && !suggestion && !feedback) return null;
+    if (!activity && !suggestion && !feedback && !asking) return null;
     const picked = suggestion ? aiCode(season, suggestion.episode) : null;
     const backed = suggestion?.evidence?.some((e) => e.verified && e.episode === suggestion.episode);
     return (
         <div className="mt-1 flex flex-col gap-1 text-sm">
             {activity && (
-                <p className="flex items-center gap-1.5 text-accent" data-activity={activity.phase} data-activity-source={activity.source} role="status">
-                    <Spinner />
+                <p
+                    className={`flex items-center gap-1.5 ${isWorking(activity) ? 'text-accent' : 'text-muted'}`}
+                    data-activity={activity.phase}
+                    data-activity-source={activity.source}
+                    role="status"
+                >
+                    {/* A track waiting its turn is not being worked on: no spinner. */}
+                    {isWorking(activity) && <Spinner />}
                     <span className="tabular-nums">
                         <Ticking key={activity.phase} activity={activity} />
                     </span>
+                </p>
+            )}
+            {!activity && asking && (
+                <p className="flex items-center gap-1.5 text-muted" data-activity="starting" role="status">
+                    <Spinner />
+                    Starting
                 </p>
             )}
             {suggestion && (

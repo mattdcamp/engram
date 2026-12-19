@@ -5991,7 +5991,7 @@ export type TitleActivity = {
     /**
      * Phase
      */
-    phase: 'fingerprinting' | 'loading_references' | 'loading_model' | 'sampling' | 'preparing' | 'extracting_audio' | 'transcribing' | 'asking_ai';
+    phase: 'queued' | 'fingerprinting' | 'loading_references' | 'loading_model' | 'sampling' | 'preparing' | 'extracting_audio' | 'transcribing' | 'asking_ai';
     /**
      * Phase Elapsed Seconds
      */

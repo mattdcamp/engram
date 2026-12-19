@@ -6,6 +6,7 @@
 
 /** The steps, in the order a track can go through them. */
 export const ACTIVITY_PHASES = [
+    'queued',
     'fingerprinting',
     'loading_references',
     'loading_model',
@@ -30,6 +31,7 @@ export interface Activity {
 }
 
 const LABELS: Record<ActivityPhase, string> = {
+    queued: 'Queued',
     fingerprinting: 'Checking fingerprint',
     loading_references: 'Reading subtitles',
     loading_model: 'Loading speech model',
@@ -53,6 +55,9 @@ export function activityOf(title: { activity?: unknown } | null | undefined): Ac
         source: raw.source === 'matching' ? 'matching' : 'ai_check',
     };
 }
+
+/** Whether the track is being worked on right now, as opposed to waiting its turn. */
+export const isWorking = (activity: Pick<Activity, 'phase'> | null | undefined): boolean => !!activity && activity.phase !== 'queued';
 
 /** "Transcribing 37%", "Asking AI". */
 export function phaseLabel(activity: Pick<Activity, 'phase' | 'percent'>): string {
