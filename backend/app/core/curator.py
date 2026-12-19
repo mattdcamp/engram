@@ -742,6 +742,18 @@ class EpisodeCurator:
 
         from app.core.title_activity import report_idle, report_phase
 
+        # A double-length file may hold two episodes; its length lets the AI say so.
+        file_duration: float | None = None
+        try:
+            if Path(file_path).is_file():
+                from app.matcher.episode_identification import get_video_duration
+
+                file_duration = float(
+                    await asyncio.to_thread(get_video_duration, str(file_path), 1, 0.0)
+                )
+        except Exception as e:
+            logger.debug(f"LLM fallback: could not read the file's length: {e}")
+
         report_phase("asking_ai")
         try:
             suggestion = await match_episode_via_llm(
@@ -759,6 +771,7 @@ class EpisodeCurator:
                     getattr(config, "ai_match_evidence", False)
                     or getattr(config, "ai_auto_accept", False)
                 ),
+                file_duration_seconds=file_duration,
             )
         except Exception as e:
             logger.warning(f"LLM fallback raised: {e}", exc_info=True)

@@ -1,5 +1,6 @@
 import type { Title } from '../api/queries';
 import { phaseLabel, type Activity } from '../ui/trackActivity';
+import { formatEpisodeCode } from './episodeCodes';
 
 export { activityOf, isWorking, type Activity } from '../ui/trackActivity';
 
@@ -24,6 +25,8 @@ export interface AiQuote {
 /** The AI's saved episode suggestion for a track (`match_details.llm_suggestion`). */
 export interface AiSuggestion {
     episode: number;
+    /** For a track the AI said holds several episodes in a row: the last of them. Null for one episode. */
+    through: number | null;
     confidence: number | null;
     reasoning: string;
     evidence: AiQuote[] | null;
@@ -46,8 +49,13 @@ export function aiSuggestionOf(title: Pick<Title, 'match_details'> | undefined):
               .filter((e) => typeof e.quote === 'string' && typeof e.episode === 'number')
               .map((e) => ({ quote: e.quote as string, episode: e.episode as number, verified: e.verified === true }))
         : null;
+    const through = raw.through_episode;
     return {
         episode: raw.episode,
+        through:
+            typeof through === 'number' && Number.isInteger(through) && through > raw.episode && through - raw.episode < MAX_RUN
+                ? through
+                : null,
         confidence: typeof raw.confidence === 'number' ? raw.confidence : null,
         reasoning: typeof raw.reasoning === 'string' ? raw.reasoning : '',
         evidence,
@@ -57,5 +65,13 @@ export function aiSuggestionOf(title: Pick<Title, 'match_details'> | undefined):
 
 export const pad = (n: number) => String(n).padStart(2, '0');
 
-/** The episode code for the AI's pick in a season ("S01E03"), or null without a season. */
-export const aiCode = (season: number | null, episode: number) => (season == null ? null : `S${pad(season)}E${pad(episode)}`);
+/** The longest run of episodes read from a suggestion; the server allows no more. */
+const MAX_RUN = 6;
+
+/** The episodes the AI's pick covers: one, or a run for a track it said holds several. */
+export const aiEpisodes = (suggestion: Pick<AiSuggestion, 'episode' | 'through'>): number[] =>
+    Array.from({ length: (suggestion.through ?? suggestion.episode) - suggestion.episode + 1 }, (_, i) => suggestion.episode + i);
+
+/** The episode code for the AI's pick in a season ("S01E03", "S04E01-E02"), or null without a season. */
+export const aiCode = (season: number | null, suggestion: Pick<AiSuggestion, 'episode' | 'through'>) =>
+    season == null ? null : formatEpisodeCode(season, aiEpisodes(suggestion));

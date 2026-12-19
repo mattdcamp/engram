@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Title } from '../api/queries';
 import { Spinner } from '../ui/Spinner';
-import { activityOf, activityText, aiCode, aiSuggestionOf, isWorking, pad, type Activity } from './aiFacts';
+import { activityOf, activityText, aiCode, aiEpisodes, aiSuggestionOf, isWorking, pad, type Activity } from './aiFacts';
 
 /** Counts on from the server's elapsed time with the browser's clock; keyed by phase, so a new phase starts again. */
 function Ticking({ activity }: { activity: Activity }) {
@@ -48,8 +48,9 @@ export function TrackAi({
     const activity = activityOf(title);
     const suggestion = aiSuggestionOf(title);
     if (!activity && !suggestion && !feedback && !asking) return null;
-    const picked = suggestion ? aiCode(season, suggestion.episode) : null;
-    const backed = suggestion?.evidence?.some((e) => e.verified && e.episode === suggestion.episode);
+    const picked = suggestion ? aiCode(season, suggestion) : null;
+    const covered = suggestion ? aiEpisodes(suggestion) : [];
+    const backed = suggestion?.evidence?.some((e) => e.verified && covered.includes(e.episode));
     return (
         <div className="mt-1 flex flex-col gap-1 text-sm">
             {activity && (
@@ -77,7 +78,11 @@ export function TrackAi({
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span className="rounded-sm border border-accent/50 px-1 text-xs font-medium text-accent">AI</span>
                         <span className="font-medium">
-                            Suggests {picked ?? `episode ${suggestion.episode}`}
+                            Suggests{' '}
+                            {picked ??
+                                (suggestion.through != null
+                                    ? `episodes ${suggestion.episode} to ${suggestion.through}`
+                                    : `episode ${suggestion.episode}`)}
                             {suggestion.confidence != null && (
                                 <span className="font-normal text-muted"> · {Math.round(suggestion.confidence * 100)}%</span>
                             )}
@@ -99,6 +104,11 @@ export function TrackAi({
                             )
                         )}
                     </div>
+                    {suggestion.through != null && (
+                        <p className="text-muted" data-ai-run>
+                            One track holding {covered.length} episodes in a row.
+                        </p>
+                    )}
                     {suggestion.reasoning && <p className="break-words text-muted">{suggestion.reasoning}</p>}
                     {suggestion.evidence && suggestion.evidence.length > 0 && (
                         <ul className="flex flex-col gap-0.5" aria-label="The AI's quotes">

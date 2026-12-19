@@ -9,9 +9,11 @@ Always treats the result as a *suggestion* — the caller must route it
 through the review queue, never auto-organize.
 """
 
+import copy
 import logging
 import random
 import re
+import statistics
 from dataclasses import dataclass
 
 from app.core.ai_client import (
@@ -46,6 +48,20 @@ UNVERIFIED_CONFIDENCE_CAP = 0.5
 # figure is accepted without review.
 AUTO_ACCEPT_MIN_CONFIDENCE = 0.9
 AUTO_ACCEPT_MAX_RUNNER_UP = 0.1
+
+# A file at least this many times the season's usual episode length may hold
+# more than one episode (a double-length episode, a two-parter joined into one
+# file), so the model is told its length and may answer with a run of episodes.
+LONG_FILE_RATIO = 1.6
+# However long the file, a run is never offered beyond this many episodes.
+MAX_COMBINED_EPISODES = 6
+
+LONG_FILE_NOTE = """
+This file runs {file_minutes} minutes; an episode of this season usually runs about {episode_minutes}. It may hold up to {max_count} consecutive episodes back to back (a double-length episode, or a two-part story joined into one file). If the transcript covers the events of more than one consecutive episode, set "episode" to the first of them and add "through_episode": <int>, the last of them. If it holds a single episode, leave "through_episode" out.
+"""
+LONG_FILE_EVIDENCE_NOTE = (
+    'When you set "through_episode", quote at least one line from each episode the file holds.\n'
+)
 
 
 @dataclass
@@ -164,6 +180,9 @@ class LLMEpisodeMatch:
     # None outside evidence mode (the ai_match_evidence setting); in it, the
     # checked quotes, possibly none.
     evidence: list[Evidence] | None = None
+    # For a file that holds several consecutive episodes: the last of them
+    # (``episode`` is the first). None for the usual one-episode file.
+    through_episode: int | None = None
 
 
 def suggestion_to_dict(suggestion: LLMEpisodeMatch) -> dict:
@@ -187,7 +206,29 @@ def suggestion_to_dict(suggestion: LLMEpisodeMatch) -> dict:
         data["evidence"] = [
             {"quote": e.quote, "episode": e.episode, "verified": e.verified} for e in evidence
         ]
+    through = getattr(suggestion, "through_episode", None)
+    if through is not None:
+        data["through_episode"] = through
     return data
+
+
+def suggested_episodes(suggestion: object) -> list[int] | None:
+    """The episodes a stored ``llm_suggestion`` names, in order, or None without a pick.
+
+    One number for the usual suggestion; the whole run ("episode" through
+    "through_episode") for a file the model said holds several.
+    """
+    if not isinstance(suggestion, dict):
+        return None
+    episode = suggestion.get("episode")
+    if isinstance(episode, bool) or not isinstance(episode, int):
+        return None
+    through = suggestion.get("through_episode")
+    if isinstance(through, bool) or not isinstance(through, int) or through <= episode:
+        return [episode]
+    if through - episode + 1 > MAX_COMBINED_EPISODES:
+        return [episode]
+    return list(range(episode, through + 1))
 
 
 def auto_accept_episode(suggestion: object) -> int | None:
@@ -202,6 +243,10 @@ def auto_accept_episode(suggestion: object) -> int | None:
     episode = suggestion.get("episode")
     confidence = suggestion.get("confidence")
     if isinstance(episode, bool) or not isinstance(episode, int):
+        return None
+    if suggestion.get("through_episode") is not None:
+        # A file holding several episodes is always a person's call, as it is
+        # when the dialogue match finds one.
         return None
     if isinstance(confidence, bool) or not isinstance(confidence, int | float):
         return None
@@ -276,6 +321,54 @@ def _valid_candidate(raw: object, episode_numbers: set[int]) -> bool:
     )
 
 
+def _usual_episode_minutes(episodes: list[dict]) -> float | None:
+    """The season's usual episode length from the roster's runtimes, or None."""
+    runtimes = []
+    for ep in episodes:
+        runtime = ep.get("runtime")
+        if isinstance(runtime, int | float) and not isinstance(runtime, bool) and runtime > 0:
+            runtimes.append(float(runtime))
+    return statistics.median(runtimes) if runtimes else None
+
+
+def _combined_episode_limit(
+    file_duration_seconds: float | None, episodes: list[dict]
+) -> tuple[int, int, int] | None:
+    """``(file minutes, usual episode minutes, most episodes the file can hold)``.
+
+    None when the file's length or the season's usual episode length is unknown,
+    or the file is not long enough to hold more than one episode.
+    """
+    if not file_duration_seconds or file_duration_seconds <= 0:
+        return None
+    usual = _usual_episode_minutes(episodes)
+    if not usual:
+        return None
+    ratio = (file_duration_seconds / 60) / usual
+    if ratio < LONG_FILE_RATIO:
+        return None
+    limit = min(MAX_COMBINED_EPISODES, max(2, int(ratio + 0.5)))
+    return round(file_duration_seconds / 60), round(usual), limit
+
+
+def _valid_through_episode(
+    raw: object, episode: int, episode_numbers: set[int], limit: int
+) -> int | None:
+    """The model's "through_episode" when it names a real run from ``episode``.
+
+    Every episode of the run must be on the roster, and the run no longer than
+    the file can hold; anything else is dropped, leaving the one-episode pick.
+    """
+    if isinstance(raw, bool) or not isinstance(raw, int | float) or raw != int(raw):
+        return None
+    through = int(raw)
+    if through <= episode or through - episode + 1 > limit:
+        return None
+    if any(n not in episode_numbers for n in range(episode, through + 1)):
+        return None
+    return through
+
+
 async def match_episode_via_llm(
     *,
     transcript: str,
@@ -289,6 +382,7 @@ async def match_episode_via_llm(
     ai_local_base_url: str = "",
     raise_on_error: bool = False,
     evidence_mode: bool = False,
+    file_duration_seconds: float | None = None,
 ) -> LLMEpisodeMatch | None:
     """Run LLM episode matching. Returns None on no-confident-match or empty response.
 
@@ -308,6 +402,12 @@ async def match_episode_via_llm(
     lines before the pick, lets the model answer "unsure" (returned as None),
     shuffles the candidate order, and caps the confidence of a pick none of
     whose quotes are in the transcript.
+
+    ``file_duration_seconds`` is the ripped file's length. A file much longer
+    than the season's usual episode may hold several (a double-length episode);
+    the model is then told its length and may answer with a run of consecutive
+    episodes (``through_episode`` on the result). In evidence mode a run is kept
+    only when a quote found in the transcript points past its first episode.
     """
     cleaned = _clean_subtitle_text(transcript)
     safe_show = sanitize_log_value(show_name)
@@ -349,10 +449,23 @@ async def match_episode_via_llm(
         candidates_block=candidates_block,
         transcript=cleaned,
     )
+    schema = EVIDENCE_RESPONSE_SCHEMA if evidence_mode else RESPONSE_SCHEMA
+    # Only a long file is asked about a run of episodes, so the usual
+    # one-episode file gets the same prompt and schema as before.
+    long_file = _combined_episode_limit(file_duration_seconds, episodes)
+    if long_file:
+        file_minutes, episode_minutes, max_count = long_file
+        prompt += LONG_FILE_NOTE.format(
+            file_minutes=file_minutes, episode_minutes=episode_minutes, max_count=max_count
+        )
+        if evidence_mode:
+            prompt += LONG_FILE_EVIDENCE_NOTE
+        schema = copy.deepcopy(schema)
+        schema["properties"]["through_episode"] = {"type": ["integer", "null"]}
 
     raw = await complete_json(
         prompt=prompt,
-        schema=EVIDENCE_RESPONSE_SCHEMA if evidence_mode else RESPONSE_SCHEMA,
+        schema=schema,
         provider=ai_provider,
         api_key=ai_api_key,
         model=ai_model or None,
@@ -389,19 +502,40 @@ async def match_episode_via_llm(
         )
         return None
 
-    runner_up_raw = raw.get("runner_up")
-    runner_up: RunnerUp | None = None
-    # A bad alternative must not discard a valid primary suggestion. The primary
-    # episode itself is not an alternative, even when its confidence is valid.
-    if _valid_candidate(runner_up_raw, episode_numbers) and runner_up_raw["episode"] != episode:
-        runner_up = RunnerUp(
-            episode=int(runner_up_raw["episode"]),
-            confidence=float(runner_up_raw["confidence"]),
+    through: int | None = None
+    if long_file:
+        through = _valid_through_episode(
+            raw.get("through_episode"), episode, episode_numbers, long_file[2]
         )
 
     evidence: list[Evidence] | None = None
     if evidence_mode:
         evidence = _check_evidence(raw.get("evidence"), cleaned, episode_numbers)
+        if through is not None and not any(
+            e.verified and episode < e.episode <= through for e in evidence
+        ):
+            logger.info(
+                "LLM matcher: no quote past E%s found in the transcript; "
+                "keeping the one-episode pick instead of E%s through E%s",
+                episode,
+                episode,
+                through,
+            )
+            through = None
+    covered = set(range(episode, (through or episode) + 1))
+
+    runner_up_raw = raw.get("runner_up")
+    runner_up: RunnerUp | None = None
+    # A bad alternative must not discard a valid primary suggestion. The primary
+    # episode itself (or one the file also holds) is not an alternative, even
+    # when its confidence is valid.
+    if _valid_candidate(runner_up_raw, episode_numbers) and runner_up_raw["episode"] not in covered:
+        runner_up = RunnerUp(
+            episode=int(runner_up_raw["episode"]),
+            confidence=float(runner_up_raw["confidence"]),
+        )
+
+    if evidence is not None:
         if not any(e.verified and e.episode == episode for e in evidence):
             logger.info(
                 "LLM matcher: no quote for E%s found in the transcript; capping confidence",
@@ -416,4 +550,5 @@ async def match_episode_via_llm(
         runner_up=runner_up,
         model=ai_model or DEFAULT_MODELS.get(ai_provider, "unknown"),
         evidence=evidence,
+        through_episode=through,
     )

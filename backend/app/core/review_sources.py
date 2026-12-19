@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from app.core.episode_codes import format_episode_code, normalize_episode_code, parse_episode_code
+from app.matcher.llm_episode_matcher import suggested_episodes
 
 # picked: the current answer came from this source. agrees / disagrees: it
 # named the same / another answer. unsure: it ran and could not say. info: it
@@ -241,11 +242,15 @@ def track_ai_source(title: Any, season: int | None) -> Source | None:
         number = None
     if number is None and confidence is None:
         return None
+    # A file the AI said holds several episodes: the whole run.
+    numbers = suggested_episodes(suggestion) or []
     if number is None:
         episode, words = None, "No pick"
     elif season is not None:
-        episode = format_episode_code(season, [number])
+        episode = format_episode_code(season, numbers)
         words = episode
+    elif len(numbers) > 1:
+        episode, words = None, f"Episodes {numbers[0]} to {numbers[-1]}"
     else:
         episode, words = None, f"Episode {number}"
 
@@ -260,7 +265,7 @@ def track_ai_source(title: Any, season: int | None) -> Source | None:
         rows.append(SourceDetail("Next best", f"{name} {_pct(conf)}" if conf is not None else name))
     evidence = suggestion.get("evidence")
     if isinstance(evidence, list) and number is not None:
-        quotes = [e for e in evidence if isinstance(e, dict) and e.get("episode") == number]
+        quotes = [e for e in evidence if isinstance(e, dict) and e.get("episode") in numbers]
         found = sum(1 for e in quotes if e.get("verified") is True)
         rows.append(SourceDetail("Quotes", f"{found} of {len(quotes)} found in the dialogue"))
     if details.get("ai_auto_accepted"):
