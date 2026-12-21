@@ -268,6 +268,34 @@ async def _disc_already_ripped(session, job) -> bool:
     return any_title_ripped(titles.scalars())
 
 
+def _is_duplicate_listing(title: DiscTitle) -> bool:
+    """A title skipped before the rip because it repeats another title's video (#975).
+
+    It is not ripped, but it is still an episode-length listing on the disc, so it
+    keeps counting toward the disc's episode length in the short-track filter.
+    """
+    if title.is_selected or title.state != TitleState.SKIPPED or not title.match_details:
+        return False
+    try:
+        details = json.loads(title.match_details)
+    except (ValueError, TypeError):
+        return False
+    return isinstance(details, dict) and details.get("duplicate_of") is not None
+
+
+def _is_skipped_episode_listing(title: DiscTitle) -> bool:
+    """A title skipped before the rip that is still an episode on the disc.
+
+    Either a second listing of another title's video, or (fork) a track the
+    library already holds, skipped by ``rip_only_missing``. Neither is ripped,
+    but both are episode-length listings, so they keep counting toward the
+    disc's episode length in the short-track filter.
+    """
+    from app.services.library_presence import is_in_library_skip
+
+    return _is_duplicate_listing(title) or (not title.is_selected and is_in_library_skip(title))
+
+
 def _is_unripped_play_all(title: DiscTitle) -> bool:
     """A title the TV pass settled as a Play All concatenation, never ripped."""
     return is_unripped_play_all(title)
@@ -600,13 +628,22 @@ class IdentificationCoordinator:
         decided = {
             t.title_index
             for t in db_titles
-            if t.state != TitleState.PENDING or not t.is_selected or t.is_extra
+            if (t.state != TitleState.PENDING or not t.is_selected or t.is_extra)
+            and not _is_skipped_episode_listing(t)
         }
-        short = find_short_titles(
-            [(t.title_index, t.duration_seconds or 0) for t in db_titles],
-            runtimes,
-            exclude=decided,
-        )
+        # A duplicate listing, or a track the library already holds, only shapes
+        # the episode length: it is already skipped, and re-marking it would
+        # replace the reason it was skipped for.
+        already_skipped = {t.title_index for t in db_titles if _is_skipped_episode_listing(t)}
+        short = [
+            s
+            for s in find_short_titles(
+                [(t.title_index, t.duration_seconds or 0) for t in db_titles],
+                runtimes,
+                exclude=decided,
+            )
+            if s.index not in already_skipped
+        ]
         if not short:
             return
 
@@ -1299,11 +1336,13 @@ class IdentificationCoordinator:
 
                 # Before any branch below can hand the disc to the ripper. Gates
                 # A and B returned above: with no usable identity they rip
-                # permissively by design. Duplicates first, so the short-title
-                # filter sees them as already decided. Then a localized version
-                # of the film, so only the original is ripped. Then what the
-                # library already holds (rip_only_missing), once the copies are
-                # settled, so a skipped copy is not weighed again.
+                # permissively by design. Duplicates first. Then a localized
+                # version of the film, so only the original is ripped. Then what
+                # the library already holds (rip_only_missing), once the copies
+                # are settled, so a skipped copy is not weighed again. The
+                # short-title filter runs last: it never re-marks a skipped
+                # duplicate or library track, but still counts both toward the
+                # disc's episode length.
                 await self._skip_duplicate_titles_before_rip(session, job_id, titles)
                 await self._skip_alternate_versions_before_rip(session, job_id, titles)
                 await self._skip_already_in_library_before_rip(

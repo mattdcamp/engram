@@ -530,6 +530,86 @@ class TestStep:
 
 
 @pytest.mark.unit
+class TestShortFilterAfterTheStep:
+    """Tracks this rule skipped are still episodes on the disc: they keep
+    counting toward the disc's episode length when the short-track filter runs
+    next (the fork's side of upstream #989)."""
+
+    async def _disc_with_extras(self, env, monkeypatch):
+        from app.matcher import tmdb_client
+
+        env.cfg.extras_policy = "skip"
+        monkeypatch.setattr(
+            tmdb_client,
+            "fetch_season_episode_runtimes",
+            MagicMock(return_value=[62, 56, 58, 56, 55, 53, 58, 59, 57, 53]),
+        )
+        await _earlier_disc_added(env.library, {1: "S01E01", 2: "S01E02", 3: "S01E03"})
+        job_id = await _new_disc(indices=(1, 2, 3, 4))
+        async with async_session() as s:
+            for index, seconds in ((5, 300), (6, 330), (7, 360), (8, 390)):
+                s.add(
+                    DiscTitle(
+                        job_id=job_id,
+                        title_index=index,
+                        source_filename=f"0001{index}.m2ts",
+                        file_size_bytes=500_000_000 + index,
+                        duration_seconds=seconds,
+                        video_resolution="4K",
+                        state=TitleState.PENDING,
+                        is_selected=True,
+                    )
+                )
+            await s.commit()
+        return job_id
+
+    async def _run_short_filter(self, job_id):
+        coord = _coordinator()
+        async with async_session() as s:
+            job = await s.get(DiscJob, job_id)
+            await coord._skip_short_titles_before_rip(
+                job, s, job_id, trust_identity=True, content_type_settled=True
+            )
+
+    async def test_one_missing_episode_still_gets_its_extras_skipped(self, env, monkeypatch):
+        """Three of the four episodes are in the library. The one left is too few
+        to say how long an episode is, so without the skipped three the
+        featurettes would set the length and all of them would rip."""
+        job_id = await self._disc_with_extras(env, monkeypatch)
+        await _run_step(job_id)
+
+        await self._run_short_filter(job_id)
+
+        titles = await _titles(job_id)
+        assert sorted(i for i, t in titles.items() if t.is_selected) == [4]
+        for index in (5, 6, 7, 8):
+            assert titles[index].state == TitleState.SKIPPED
+            assert _details(titles[index])["reason"].startswith("Short track")
+
+    async def test_a_library_skip_keeps_its_reason(self, env, monkeypatch):
+        job_id = await self._disc_with_extras(env, monkeypatch)
+        await _run_step(job_id)
+
+        await self._run_short_filter(job_id)
+
+        titles = await _titles(job_id)
+        for index in (1, 2, 3):
+            assert is_in_library_skip(titles[index])
+            assert _details(titles[index])["reason"].startswith("Already in the library")
+
+    async def test_without_library_skips_the_filter_is_unchanged(self, env, monkeypatch):
+        """Nothing in the library: the four episodes set the length themselves."""
+        env.cfg.rip_only_missing = False
+        job_id = await self._disc_with_extras(env, monkeypatch)
+        await _run_step(job_id)
+
+        await self._run_short_filter(job_id)
+
+        titles = await _titles(job_id)
+        assert sorted(i for i, t in titles.items() if t.is_selected) == [1, 2, 3, 4]
+
+
+@pytest.mark.unit
 class TestIdentifyWiring:
     async def test_identify_disc_runs_the_step_before_the_rip(self, env, monkeypatch):
         """Through identify_disc, on a scan of the same disc as an earlier job."""

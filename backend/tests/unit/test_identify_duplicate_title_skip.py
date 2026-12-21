@@ -15,7 +15,7 @@ import pytest
 from app.core.discdb_classifier import DiscDbTitleMapping
 from app.models import JobState
 from app.models.disc_job import ContentType, TitleState
-from tests.unit.test_duplicate_titles import _scan
+from tests.unit.test_duplicate_titles import _scan, _title
 from tests.unit.test_identify_rip_first_gates import (
     _bare_coord,
     _job_titles,
@@ -139,3 +139,72 @@ class TestDuplicateTitleSkip:
         coord._run_ripping.assert_awaited_once_with(job_id)
         titles = await _job_titles(job_id)
         assert all(t.state == TitleState.PENDING and t.is_selected for t in titles)
+
+
+def _got_s4_disc1():
+    """Two episodes, each listed as a playlist and as its bare clip, among short
+    extras (upstream #989's scan)."""
+    rows = [
+        (0, 245, 137465856, 35, "00009.mpls", "18"),
+        (1, 3493, 15238545408, 10, "00800.mpls", "45"),
+        (2, 1502, 4138297344, 3, "00270.mpls", "69"),
+        (3, 3154, 13848606720, 8, "00801.mpls", "74"),
+        (4, 259, 145121280, 37, "00053.mpls", "17,18"),
+        (5, 222, 460535808, 4, "00020.mpls", "48,49"),
+        (6, 3493, 15238545408, 0, "00045.m2ts", "45"),
+        (7, 436, 1203787776, 0, "00070.m2ts", "70"),
+        (8, 459, 1264023552, 0, "00071.m2ts", "71"),
+        (9, 3154, 13848606720, 0, "00074.m2ts", "74"),
+        (10, 234, 492699648, 0, "00088.m2ts", "88"),
+        (11, 127, 268517376, 0, "00089.m2ts", "89"),
+        (12, 155, 328814592, 0, "00090.m2ts", "90"),
+        (13, 243, 512385024, 0, "00091.m2ts", "91"),
+        (14, 216, 456302592, 0, "00092.m2ts", "92"),
+        (15, 148, 311900160, 0, "00093.m2ts", "93"),
+        (16, 182, 383250432, 0, "00094.m2ts", "94"),
+        (17, 122, 256831488, 0, "00068.m2ts", "68"),
+    ]
+    return [
+        _title(index, source, segments, seconds=seconds, size=size, chapters=chapters)
+        for index, seconds, size, chapters, source, segments in rows
+    ]
+
+
+async def _identify_s4(scan):
+    label = "GAMEOFTHRONES_S4_DISC1"
+    job_id = await _seed_identifying_job(label)
+    analysis = _make_analysis(ContentType.TV, "Game of Thrones", season=4, tmdb_id=1399)
+    coord = _bare_coord(analysis, scan, label)
+    await coord.identify_disc(job_id)
+    return job_id
+
+
+@pytest.mark.unit
+class TestDuplicatesStillShapeTheShortFilter:
+    """Upstream #989: a skipped duplicate still counts toward the disc's episode
+    length. Without it the two episodes left to rip are too few to say how long
+    an episode is, the featurettes set the length, and all of them rip."""
+
+    @pytest.fixture
+    def s4_env(self, dup_env):
+        dup_env.runtimes.return_value = [59, 53, 57, 56, 54, 51, 52, 53, 51, 66]
+        return dup_env
+
+    async def test_only_the_two_episodes_rip(self, s4_env):
+        job_id = await _identify_s4(_got_s4_disc1())
+
+        rows = await _job_titles(job_id)
+        assert sorted(t.title_index for t in rows if t.is_selected) == [1, 3]
+
+    async def test_a_short_duplicate_keeps_its_duplicate_reason(self, s4_env):
+        """A featurette listed twice: the bare copy is skipped as a duplicate and
+        is also short. The short-track pass must not replace why it was skipped."""
+        scan = [*_got_s4_disc1(), _title(18, "00018.m2ts", "18", seconds=245, size=137465856)]
+        job_id = await _identify_s4(scan)
+
+        rows = {t.title_index: t for t in await _job_titles(job_id)}
+        assert sorted(i for i, t in rows.items() if t.is_selected) == [1, 3]
+        dupe = rows[18]
+        assert dupe.state == TitleState.SKIPPED
+        assert _details(dupe)["duplicate_of"] == 0
+        assert _details(dupe)["reason"] == "Same video as title 0 (00009.mpls)"

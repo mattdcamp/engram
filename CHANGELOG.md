@@ -4,6 +4,10 @@ All notable changes to Engram will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Matching starts as soon as a title has finished ripping, without the 15-second wait for the file to stop growing. A Blu-ray's duplicate listings that are skipped before the rip still count toward the disc's episode length, so short extras are skipped as before (upstream #989). In this fork the same goes for tracks skipped because the library already holds them ("rip only what's missing"): they still count toward the disc's episode length.
+
 ### Added
 
 - Check a movie against its dialogue before filing it, a new setting (off by default,
