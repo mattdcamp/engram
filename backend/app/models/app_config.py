@@ -403,6 +403,11 @@ class AppConfig(SQLModel, table=True):
     jellyfin_scan_after_add: bool = Field(
         default=False, sa_column_kwargs={"server_default": text("0")}
     )
+    # Number the movies in Jellyfin's collections so every client lists them
+    # in story/release order (app.services.jellyfin_collections). Opt-in.
+    jellyfin_order_collections: bool = Field(
+        default=False, sa_column_kwargs={"server_default": text("0")}
+    )
 
     # Onboarding
     setup_complete: bool = False  # Set True after user completes setup wizard

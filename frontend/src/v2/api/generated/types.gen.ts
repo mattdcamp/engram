@@ -1406,6 +1406,10 @@ export type ConfigResponse = {
      */
     jellyfin_configured?: boolean;
     /**
+     * Jellyfin Order Collections
+     */
+    jellyfin_order_collections?: boolean;
+    /**
      * Jellyfin Public Url
      */
     jellyfin_public_url?: string;
@@ -1829,6 +1833,10 @@ export type ConfigUpdate = {
      * Jellyfin Api Key
      */
     jellyfin_api_key?: string | null;
+    /**
+     * Jellyfin Order Collections
+     */
+    jellyfin_order_collections?: boolean | null;
     /**
      * Jellyfin Public Url
      */

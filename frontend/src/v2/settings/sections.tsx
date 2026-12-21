@@ -534,6 +534,13 @@ export function JellyfinSection() {
                     label="Scan Jellyfin after adding to the library"
                     help="Jellyfin scans its libraries shortly after a disc is added, instead of at its next scheduled scan. Adds close together make one scan. If Jellyfin is down, the add still goes ahead."
                 />
+            ) : null}
+            {config.jellyfin_configured ? (
+                <ToggleSetting
+                    field="jellyfin_order_collections"
+                    label="Keep Jellyfin collections in order"
+                    help="Numbers the movies in each Jellyfin collection so every app lists them in order, Swiftfin included: story order where Wikidata has it (Star Wars Episode I first), otherwise release date. Runs in the background after each scan Engram asks for, and once when you turn this on."
+                />
             ) : (
                 <p className="px-3 py-2.5 text-sm text-muted">Scanning after an add needs a server address and an API key.</p>
             )}

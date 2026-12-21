@@ -134,6 +134,7 @@ class ConfigUpdate(BaseModel):
     jellyfin_api_key: str | None = None
     jellyfin_public_url: str | None = None
     jellyfin_scan_after_add: bool | None = None
+    jellyfin_order_collections: bool | None = None
     # Alerts (Web Push)
     push_enabled: bool | None = None
     push_notify_review: bool | None = None

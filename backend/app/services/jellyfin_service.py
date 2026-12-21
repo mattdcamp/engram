@@ -313,11 +313,11 @@ def request_scan_now() -> bool:
     if not scan_enabled(cfg):
         return False
     base = _clean(cfg.jellyfin_url).rstrip("/")
+    key = _clean(cfg.jellyfin_api_key)
+    order_after = _scan_end_before(cfg, base, key)
     try:
         with _sync_http_client() as http:
-            resp = http.post(
-                f"{base}/Library/Refresh", headers=auth_headers(_clean(cfg.jellyfin_api_key))
-            )
+            resp = http.post(f"{base}/Library/Refresh", headers=auth_headers(key))
     except httpx.TimeoutException:
         logger.warning("Jellyfin scan not requested: no answer in %.0fs", REQUEST_TIMEOUT_SECONDS)
         return False
@@ -326,9 +326,35 @@ def request_scan_now() -> bool:
         return False
     if resp.status_code in (200, 204):
         logger.info("Asked Jellyfin to scan its libraries")
+        if order_after is not None:
+            from app.services import jellyfin_collections
+
+            jellyfin_collections.after_scan(order_after)
         return True
     logger.warning("Jellyfin scan not requested: status %s", resp.status_code)
     return False
+
+
+def _scan_end_before(cfg: object, base: str, key: str) -> str | None:
+    """With collection ordering on: the scan task's last end time, read before
+    the scan is requested, so the ordering can wait for THIS scan to finish.
+    None when ordering is off or the task can't be read (then no pass is queued;
+    the next add tries again). Never raises.
+    """
+    from app.services import jellyfin_collections
+
+    if not jellyfin_collections.enabled(cfg):
+        return None
+    try:
+        # The scan's own short timeout: this runs on the scan timer thread.
+        with _sync_http_client() as http:
+            marker = jellyfin_collections.scan_marker(
+                jellyfin_collections._Jellyfin(http, base, key)
+            )
+    except Exception as e:  # noqa: BLE001 — the scan itself must still be asked for
+        logger.debug("Jellyfin scan task not read: %s", type(e).__name__)
+        return None
+    return marker[1] if marker else None
 
 
 _scheduler = ScanScheduler(request_scan_now, SCAN_QUIET_SECONDS, SCAN_MAX_WAIT_SECONDS)
