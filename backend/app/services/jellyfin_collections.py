@@ -59,8 +59,10 @@ logger = logging.getLogger(__name__)
 STORY_ORDER: dict[str, list[int]] = {}
 
 WIKIDATA_SPARQL = "https://query.wikidata.org/sparql"
-# Wikidata asks automated clients for a descriptive User-Agent.
-WIKIDATA_USER_AGENT = "Engram/jellyfin-collection-order (self-hosted disc ripper)"
+# Wikimedia's robot policy (https://w.wiki/4wJS) wants a User-Agent with a way
+# to reach the client's maintainers; without one the query service answers 403.
+# The project page is that contact, and it names no one's own server.
+WIKIDATA_USER_AGENT = "Engram/jellyfin-collection-order (https://github.com/Jsakkos/engram)"
 WIKIDATA_TIMEOUT_SECONDS = 60.0
 
 # Jellyfin calls here list whole libraries, so they get longer than the
