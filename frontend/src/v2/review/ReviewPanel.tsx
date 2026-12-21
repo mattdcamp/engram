@@ -52,6 +52,8 @@ import {
     type Resolutions,
 } from './decisions';
 import { episodeHolders, heldByOthers } from './episodeCoverage';
+import { useDiscNumbers } from '../api/discNumbering';
+import { withDiscEpisode } from '../discNumbers';
 import { episodeLabel, episodeOptions } from './episodeOptions';
 import { SeasonEpisodes } from './SeasonEpisodes';
 import { EpisodeOrdering } from './EpisodeOrdering';
@@ -152,6 +154,8 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
 
     const { data: roster } = useQuery({ ...rosterQuery(jobId, season), enabled: isTv });
     const episodes = roster?.available ? (roster.episodes ?? null) : null;
+    // A disc on TheTVDB's numbering has codes the disc order doesn't describe.
+    const discNumbers = useDiscNumbers(isTv && roster?.episode_source !== 'tvdb' ? roster?.show_id : null);
     const activeSeason = season ?? roster?.season_number ?? job.detected_season ?? null;
 
     const reviewTitle = useMutation(reviewTitleMutation());
@@ -572,7 +576,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
             return {
                 kind: 'episode',
                 code,
-                options: episodeOptions(episodes, activeSeason, [code, track.matched_episode], heldByOthers(holders, track)),
+                options: episodeOptions(episodes, activeSeason, [code, track.matched_episode], heldByOthers(holders, track), discNumbers),
                 conflict: !!tv?.conflicts.has(track.title_id),
                 onChange: (next: Code) => {
                     setChoices((prev) => new Map(prev).set(track.title_id, next));
@@ -761,7 +765,9 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                     ))}
                 </div>
             )}
-            {progress && episodes && <SeasonEpisodes episodes={episodes} tracks={plan.tracks} choices={choices} />}
+            {progress && episodes && (
+                <SeasonEpisodes episodes={episodes} tracks={plan.tracks} choices={choices} discNumbers={discNumbers} />
+            )}
             {isTv && reviewing && roster && !roster.available && (
                 <p className="border-t border-line px-3 py-2 text-sm break-words text-muted">
                     Episode names aren&apos;t available{roster.reason ? ` (${roster.reason})` : ''}. Numbered episodes are
@@ -834,7 +840,7 @@ function Panel({ job, plan, onDone }: { job: Job; plan: ReviewPlan; onDone: () =
                             const trackControl = control(track);
                             const matched =
                                 trackControl.kind !== 'episode' && isEpisode(track.matched_episode)
-                                    ? episodeLabel(track.matched_episode, episodes)
+                                    ? withDiscEpisode(episodeLabel(track.matched_episode, episodes), track.matched_episode, discNumbers)
                                     : null;
                             return (
                                 <TrackRow

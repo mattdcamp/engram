@@ -16,6 +16,7 @@ from app.models.disc_job import ContentType, JobState, TitleState
 from app.services.history_view import CANCELLED_MESSAGE
 from app.services.library_gaps import (
     DiscHint,
+    add_disc_numbers,
     build_report,
     disc_hints_from_titles,
     episodes_in_name,
@@ -211,6 +212,27 @@ class TestReport:
         assert got.seasons[1].missing[0].discs == []
 
 
+class TestDiscNumbers:
+    def _got(self, tmp_path):
+        scans = scan_tv_library(_library(tmp_path))
+        return {s.folder: s for s in build_report(scans, StubSource(), {}, TODAY)}[GOT]
+
+    def test_missing_episodes_get_the_discs_number(self, tmp_path):
+        got = self._got(tmp_path)
+        add_disc_numbers(got, "Blu-Ray Order", {"S02E04": "S02E05", "S01E01": "S01E02"})
+        assert got.disc_order == "Blu-Ray Order"
+        s2 = {m.episode_number: m.disc_code for m in got.seasons[1].missing}
+        # Only the missing episode the discs renumber; S01E01 is in the library.
+        assert s2 == {2: None, 4: "S02E05", 5: None, 6: None}
+        assert got.seasons[0].missing[0].disc_code is None
+
+    def test_nothing_said_when_no_missing_episode_is_renumbered(self, tmp_path):
+        got = self._got(tmp_path)
+        add_disc_numbers(got, "Blu-Ray Order", {"S01E01": "S01E02"})
+        assert got.disc_order is None
+        assert all(m.disc_code is None for s in got.seasons for m in s.missing)
+
+
 class TestDiscHints:
     def test_from_history(self):
         rows = [
@@ -300,6 +322,33 @@ class TestRoute:
         # refresh walks again.
         await client.get("/api/library/gaps?refresh=true")
         assert len(source.season_calls) > calls
+
+    async def test_missing_episodes_carry_the_discs_number(self, client, tmp_path, monkeypatch):
+        from app.core import disc_numbering as dn
+
+        tv = _library(tmp_path / "tv")
+        async with _unit_session_factory() as session:
+            session.add(AppConfig(library_tv_path=str(tv), tmdb_api_key="test-key"))
+            await session.commit()
+        monkeypatch.setattr(library_routes.TmdbRosterSource, "show", lambda self, i: GOT_DETAILS)
+        monkeypatch.setattr(
+            library_routes.TmdbRosterSource, "season", lambda self, i, s: _roster(s, 10)
+        )
+        asked: list[int] = []
+
+        def numbering(tmdb_id, api_key):
+            asked.append(tmdb_id)
+            return dn.DiscNumbering(label="Blu-Ray Order", codes={"S01E10": "S01E11"})
+
+        monkeypatch.setattr(dn, "disc_numbering", numbering)
+
+        body = (await client.get("/api/library/gaps")).json()
+        got = {s["folder"]: s for s in body["shows"]}[GOT]
+        assert got["disc_order"] == "Blu-Ray Order"
+        assert got["seasons"][0]["missing"][0]["disc_code"] == "S01E11"
+        assert got["seasons"][1]["missing"][0]["disc_code"] is None
+        # Asked once, and only for the show that is compared with TMDB.
+        assert asked == [1399]
 
     async def test_tmdb_down_is_not_a_500(self, client, tmp_path, monkeypatch):
         tv = _library(tmp_path / "tv")

@@ -57,6 +57,12 @@ You can expand each title row to see a **Competing Matches** table that shows:
 
 Additional match statistics are displayed when available: total vote count, file coverage percentage, and score gap between the top two candidates.
 
+### Disc numbers (v2)
+
+A box set can number a season differently from the library. The West Wing season 3 box opens with a special, so "episode 18" on its discs is S03E17 in the library; its season 4 box counts the two-part opener once, so the rest sit one lower. Where TMDB records the show's disc order (a DVD or Blu-ray episode group), the new interface says the disc's number beside the library's code: `S03E17 · Stirred · disc ep 18`. It appears in the review episode picker and the season's episode list, on the dashboard's track rows, in History, in the "Episodes on disc" dialog, and beside missing episodes on the Library page. In the picker, typing `d18` or `disc 18` finds the episode by the number printed on the disc; a bare number still means the library's number.
+
+Nothing is renamed: matching, history and file names keep the library's numbering. Nothing extra is shown when the discs agree with it, when TMDB has no disc order for the show, or for a show numbered by TheTVDB.
+
 ### Title Actions
 
 For each title, you can choose one of four actions:

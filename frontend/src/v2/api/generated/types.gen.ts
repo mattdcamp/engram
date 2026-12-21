@@ -2285,6 +2285,42 @@ export type DiscHintResponse = {
 };
 
 /**
+ * DiscNumberingResponse
+ *
+ * How a show's discs number its episodes, where that differs from the aired order.
+ *
+ * A box set can count a season differently from the aired numbering the
+ * library keeps: a special placed first, a two-part episode counted once.
+ * For display only; codes everywhere else stay in the aired numbering.
+ */
+export type DiscNumberingResponse = {
+    /**
+     * Available
+     *
+     * A disc order is known and numbers at least one episode differently.
+     */
+    available: boolean;
+    /**
+     * Episodes
+     *
+     * Aired code to the disc's code (S03E17 to S03E18), only for episodes whose number differs.
+     */
+    episodes: {
+        [key: string]: string;
+    };
+    /**
+     * Label
+     *
+     * TMDB's name for the disc order, e.g. Blu-Ray Order; null when unavailable.
+     */
+    label: string | null;
+    /**
+     * Tmdb Id
+     */
+    tmdb_id: number;
+};
+
+/**
  * DiscSummaryResponse
  */
 export type DiscSummaryResponse = {
@@ -3876,6 +3912,12 @@ export type MediaFactsResponse = {
  * MissingEpisodeResponse
  */
 export type MissingEpisodeResponse = {
+    /**
+     * Disc Code
+     *
+     * The episode's code on the show's discs (e.g. S03E07 for the library's S03E06), when the discs number it differently; else null.
+     */
+    disc_code?: string | null;
     /**
      * Discs
      */
@@ -5533,6 +5575,12 @@ export type SetupCodeIssued = {
  * seasons list only what is present.
  */
 export type ShowGapsResponse = {
+    /**
+     * Disc Order
+     *
+     * TMDB's name for the show's disc order (e.g. Blu-Ray Order), when a missing episode has a disc_code; else null.
+     */
+    disc_order?: string | null;
     /**
      * Episode Count
      */
@@ -10569,6 +10617,36 @@ export type FinishSetApiSetsSetIdFinishPostResponses = {
 };
 
 export type FinishSetApiSetsSetIdFinishPostResponse = FinishSetApiSetsSetIdFinishPostResponses[keyof FinishSetApiSetsSetIdFinishPostResponses];
+
+export type GetShowDiscNumberingApiShowsTmdbIdDiscNumberingGetData = {
+    body?: never;
+    path: {
+        /**
+         * Tmdb Id
+         */
+        tmdb_id: number;
+    };
+    query?: never;
+    url: '/api/shows/{tmdb_id}/disc-numbering';
+};
+
+export type GetShowDiscNumberingApiShowsTmdbIdDiscNumberingGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetShowDiscNumberingApiShowsTmdbIdDiscNumberingGetError = GetShowDiscNumberingApiShowsTmdbIdDiscNumberingGetErrors[keyof GetShowDiscNumberingApiShowsTmdbIdDiscNumberingGetErrors];
+
+export type GetShowDiscNumberingApiShowsTmdbIdDiscNumberingGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: DiscNumberingResponse;
+};
+
+export type GetShowDiscNumberingApiShowsTmdbIdDiscNumberingGetResponse = GetShowDiscNumberingApiShowsTmdbIdDiscNumberingGetResponses[keyof GetShowDiscNumberingApiShowsTmdbIdDiscNumberingGetResponses];
 
 export type GetShowOrderingApiShowsTmdbIdOrderingGetData = {
     body?: never;

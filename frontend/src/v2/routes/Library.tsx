@@ -5,6 +5,7 @@ import { libraryGapsQuery, refreshLibraryGaps, type SeasonGaps, type ShowGaps } 
 import { errorText } from '../api/queries';
 import { CommandButton } from '../commands/CommandButton';
 import { useCommands } from '../commands/useCommands';
+import { discPlace, discRuns, type DiscNumbers } from '../discNumbers';
 import { episodeList, plural } from '../format';
 import { FIELD, FOCUS } from '../history/styles';
 import { LibraryTabs } from '../art/LibraryTabs';
@@ -23,15 +24,30 @@ function discsForSeason(season: SeasonGaps): { label: string; episodes: number[]
     return [...byDisc].map(([label, episodes]) => ({ label, episodes }));
 }
 
-function Chips({ season }: { season: SeasonGaps }) {
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** The season's missing episodes the show's discs number differently, as disc numbers. */
+function discNumbersOf(season: SeasonGaps): DiscNumbers {
+    return new Map(
+        season.missing.flatMap((m) =>
+            m.disc_code ? [[`S${pad(season.season_number)}E${pad(m.episode_number)}`, m.disc_code] as const] : [],
+        ),
+    );
+}
+
+function Chips({ season, numbers }: { season: SeasonGaps; numbers: DiscNumbers }) {
     const missing = new Set(season.missing.map((m) => m.episode_number));
+    const onDisc = (n: number) => {
+        const place = discPlace(season.season_number, [n], numbers);
+        return place ? `, ${place} on the disc` : '';
+    };
     const all = [...new Set([...season.present, ...missing])].sort((a, b) => a - b);
     return (
         <ol aria-hidden className="flex flex-wrap gap-0.5">
             {all.map((n) => (
                 <li
                     key={n}
-                    title={missing.has(n) ? `E${n} missing` : `E${n}`}
+                    title={missing.has(n) ? `E${n} missing${onDisc(n)}` : `E${n}`}
                     className={`flex h-6 min-w-6 items-center justify-center rounded-sm border px-1 text-xs ${
                         missing.has(n) ? 'border-warn/60 bg-warn/15 font-semibold text-warn' : 'border-line text-faint'
                     }`}
@@ -46,6 +62,15 @@ function Chips({ season }: { season: SeasonGaps }) {
 function SeasonRow({ season }: { season: SeasonGaps }) {
     const missingNumbers = season.missing.map((m) => m.episode_number);
     const discs = discsForSeason(season);
+    const numbers = discNumbersOf(season);
+    // A disc's line says where its episodes sit on it; the rest are listed on a line of their own.
+    const placed = discs.map((disc) => ({ ...disc, place: discPlace(season.season_number, disc.episodes, numbers) }));
+    const said = new Set(placed.flatMap((disc) => (disc.place ? disc.episodes : [])));
+    const renumbered = discRuns(
+        season.season_number,
+        missingNumbers.filter((n) => !said.has(n)),
+        numbers,
+    );
     const count =
         season.episode_count == null
             ? plural(season.present.length, 'episode')
@@ -57,16 +82,22 @@ function SeasonRow({ season }: { season: SeasonGaps }) {
                 <span className="text-sm text-muted">{count}</span>
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <Chips season={season} />
+                <Chips season={season} numbers={numbers} />
                 {season.status === 'complete' && <p className="text-xs text-good">Complete</p>}
                 {missingNumbers.length > 0 && (
                     <p className="text-sm text-warn">
                         {season.status === 'not_started' ? 'Not started' : `Missing: ${episodeList(missingNumbers)}`}
                     </p>
                 )}
-                {discs.map((disc) => (
+                {renumbered.length > 0 && (
+                    <p className="text-xs text-muted" data-disc-numbers>
+                        On the discs: {renumbered.join(', ')}
+                    </p>
+                )}
+                {placed.map((disc) => (
                     <p key={disc.label} className="text-xs text-muted">
                         <span className="font-mono text-ink">{disc.label}</span> holds {episodeList(disc.episodes)}
+                        {disc.place && ` (${disc.place} on the disc)`}
                     </p>
                 ))}
                 {season.not_in_roster.length > 0 && (
@@ -107,6 +138,12 @@ function ShowSection({ show }: { show: ShowGaps }) {
                     {!checked ? 'Not checked' : show.missing_count > 0 ? `${show.missing_count} missing` : 'Complete'}
                 </span>
                 {show.reason && <p className="w-full text-xs text-muted">{show.reason}</p>}
+                {show.disc_order && (
+                    <p className="w-full text-xs text-muted">
+                        The discs number some episodes differently (TMDB&apos;s {show.disc_order}). Disc numbers are shown beside
+                        what is missing.
+                    </p>
+                )}
                 {checked && show.numbering !== 'aired' && show.numbering !== 'tvdb' && (
                     <p className="w-full text-xs text-muted">
                         Numbered in {show.numbering} order; compared with the aired order.

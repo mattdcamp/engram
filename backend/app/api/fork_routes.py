@@ -322,6 +322,57 @@ async def preview_review_destinations(
 NOTE_MAX_LENGTH = 2000
 
 
+class DiscNumberingResponse(BaseModel):
+    """How a show's discs number its episodes, where that differs from the aired order.
+
+    A box set can count a season differently from the aired numbering the
+    library keeps: a special placed first, a two-part episode counted once.
+    For display only; codes everywhere else stay in the aired numbering.
+    """
+
+    tmdb_id: int
+    available: bool = Field(
+        description="A disc order is known and numbers at least one episode differently."
+    )
+    label: str | None = Field(
+        description="TMDB's name for the disc order, e.g. Blu-Ray Order; null when unavailable."
+    )
+    episodes: dict[str, str] = Field(
+        description=(
+            "Aired code to the disc's code (S03E17 to S03E18), only for episodes "
+            "whose number differs."
+        )
+    )
+
+
+@router.get("/shows/{tmdb_id}/disc-numbering", response_model=DiscNumberingResponse)
+async def get_show_disc_numbering(
+    tmdb_id: int,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> DiscNumberingResponse:
+    """The episode numbers printed on a show's discs, beside the aired numbers.
+
+    Read from TMDB's disc (DVD/Blu-ray) episode order for the show. Unavailable
+    when TMDB has none, when it matches the aired order, or when the show is
+    numbered by TheTVDB (its codes are not aired numbers).
+    """
+    from app.core.disc_numbering import disc_numbering
+    from app.services.config_service import get_config
+    from app.services.episode_ordering_service import resolve_show_ordering
+
+    none = DiscNumberingResponse(tmdb_id=tmdb_id, available=False, label=None, episodes={})
+    ordering, _ = await resolve_show_ordering(tmdb_id, session)
+    if ordering == "tvdb":
+        return none
+    config = await get_config()
+    found = await asyncio.to_thread(disc_numbering, tmdb_id, config.tmdb_api_key or "")
+    if found is None:
+        return none
+    return DiscNumberingResponse(
+        tmdb_id=tmdb_id, available=True, label=found.label, episodes=found.codes
+    )
+
+
 class NoteRequest(BaseModel):
     note: str | None = Field(
         default=None,
