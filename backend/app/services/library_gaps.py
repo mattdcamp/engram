@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -91,6 +91,9 @@ class MissingEpisode:
     episode_number: int
     name: str
     discs: list[DiscHint]
+    # The episode's code on the show's discs ("S03E07"), when the discs number
+    # it differently from the library (see app.core.disc_numbering).
+    disc_code: str | None = None
 
 
 SeasonStatus = Literal["complete", "gaps", "not_started", "unchecked"]
@@ -126,6 +129,9 @@ class ShowGaps:
     # setting): "aired" and "tvdb" are compared in that numbering; any other
     # order (e.g. "dvd") is still compared with the aired order.
     numbering: str = "aired"
+    # TMDB's name for the show's disc order ("Blu-Ray Order"), set when a
+    # missing episode carries a ``disc_code``.
+    disc_order: str | None = None
 
 
 class RosterSource(Protocol):
@@ -432,6 +438,23 @@ def compare_show(
         missing_count=sum(len(s.missing) for s in seasons),
         seasons=seasons,
     )
+
+
+def add_disc_numbers(show: ShowGaps, label: str, codes: Mapping[str, str]) -> None:
+    """Give each missing episode its number on the show's discs, where it differs.
+
+    ``codes`` maps a library code to the disc's code ("S03E06" -> "S03E07").
+    A show with no missing episode renumbered is left as it was.
+    """
+    found = False
+    for season in show.seasons:
+        for missing in season.missing:
+            code = codes.get(f"S{season.season_number:02d}E{missing.episode_number:02d}")
+            if code:
+                missing.disc_code = code
+                found = True
+    if found:
+        show.disc_order = label
 
 
 def build_report(

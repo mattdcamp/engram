@@ -51,6 +51,13 @@ class MissingEpisodeResponse(BaseModel):
     episode_number: int
     name: str = Field(description="The episode's title; empty when the roster wasn't read.")
     discs: list[DiscHintResponse]
+    disc_code: str | None = Field(
+        default=None,
+        description=(
+            "The episode's code on the show's discs (e.g. S03E07 for the library's "
+            "S03E06), when the discs number it differently; else null."
+        ),
+    )
 
 
 class SeasonGapsResponse(BaseModel):
@@ -88,6 +95,13 @@ class ShowGapsResponse(BaseModel):
             "The show's episode order: aired and tvdb are compared in that numbering; "
             "any other order is compared with the aired order."
         )
+    )
+    disc_order: str | None = Field(
+        default=None,
+        description=(
+            "TMDB's name for the show's disc order (e.g. Blu-Ray Order), when a "
+            "missing episode has a disc_code; else null."
+        ),
     )
 
 
@@ -191,6 +205,22 @@ async def _history_rows(session: AsyncSession, tmdb_ids: set[int]) -> list[tuple
     return [tuple(row) for row in result.all()]
 
 
+def _add_disc_numbers(report: list[library_gaps.ShowGaps], api_key: str) -> None:
+    """Say what the discs call each missing episode, for shows kept in aired order.
+
+    Only shows with something missing are looked up: one TMDB read each, kept
+    by the TMDB client afterwards.
+    """
+    from app.core.disc_numbering import disc_numbering
+
+    for show in report:
+        if show.status != "checked" or show.numbering != "aired" or not show.missing_count:
+            continue
+        found = disc_numbering(show.tmdb_id, api_key)
+        if found:
+            library_gaps.add_disc_numbers(show, found.label, found.codes)
+
+
 @router.get("/library/gaps", response_model=LibraryGapsResponse)
 async def get_library_gaps(
     session: Annotated[AsyncSession, Depends(get_session)],
@@ -262,6 +292,8 @@ async def get_library_gaps(
         for show in report:
             if show.tmdb_id is not None:
                 show.numbering = numbering.get(show.tmdb_id, "aired")
+        if api_key:
+            await asyncio.to_thread(_add_disc_numbers, report, api_key)
 
         response = LibraryGapsResponse(
             configured=True,

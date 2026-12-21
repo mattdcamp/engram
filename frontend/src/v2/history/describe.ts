@@ -1,6 +1,7 @@
 /** History in words: names, kinds, outcomes, what a track became, who chose what. */
 import type { HistoryJob, HistoryPick, HistoryTrack, IdentityPick } from '../api/history';
 import type { RosterEpisode } from '../api/queries';
+import { NO_DISC_NUMBERS, withDiscEpisode, type DiscNumbers } from '../discNumbers';
 
 type Named = Pick<HistoryJob, 'tmdb_name' | 'detected_title' | 'volume_label' | 'id'>;
 
@@ -54,18 +55,26 @@ export type EpisodeNames = ReadonlyMap<string, string>;
 export const episodeNames = (roster: RosterEpisode[] | null | undefined): EpisodeNames =>
     new Map((roster ?? []).map((e) => [e.episode_code.toUpperCase(), e.name ?? ''] as const));
 
-function episodeLabel(code: string, names: EpisodeNames): string {
+function episodeLabel(code: string, names: EpisodeNames, discNumbers: DiscNumbers): string {
     const name = names.get(code.toUpperCase());
-    return name ? `${code} · ${name}` : code;
+    return withDiscEpisode(name ? `${code} · ${name}` : code, code, discNumbers);
 }
 
-/** What a track became: "S01E03 · Bushwhacked", "Movie (Final Cut)", "Extra", "Discarded"... */
-export function trackBecame(track: HistoryTrack, contentType: string, names: EpisodeNames): string {
+/**
+ * What a track became: "S01E03 · Bushwhacked", "Movie (Final Cut)", "Extra", "Discarded"...
+ * With `discNumbers`, an episode the show's discs number differently says so: "… · disc ep 4".
+ */
+export function trackBecame(
+    track: HistoryTrack,
+    contentType: string,
+    names: EpisodeNames,
+    discNumbers: DiscNumbers = NO_DISC_NUMBERS,
+): string {
     switch (track.outcome) {
         case 'extra':
             return 'Extra';
         case 'filed':
-            if (contentType === 'tv' && track.matched_episode) return episodeLabel(track.matched_episode, names);
+            if (contentType === 'tv' && track.matched_episode) return episodeLabel(track.matched_episode, names, discNumbers);
             return track.edition ? `Movie (${track.edition})` : 'Movie';
         case 'discarded':
             return 'Discarded';
@@ -81,12 +90,19 @@ export function trackBecame(track: HistoryTrack, contentType: string, names: Epi
 }
 
 /** A choice in words: "S01E05 (41%)", "Extra", "Movie (Final Cut)", "nothing". */
-export function pickLabel(pick: HistoryPick, contentType: string, names: EpisodeNames): string {
+export function pickLabel(
+    pick: HistoryPick,
+    contentType: string,
+    names: EpisodeNames,
+    discNumbers: DiscNumbers = NO_DISC_NUMBERS,
+): string {
     const confidence =
         pick.confidence != null && pick.confidence > 0 && pick.confidence < 1 ? ` (${Math.round(pick.confidence * 100)}%)` : '';
     if (pick.is_extra || pick.matched_episode === 'extra') return 'Extra';
     if (pick.matched_episode === 'skip') return 'Discard';
-    if (contentType === 'tv') return pick.matched_episode ? `${episodeLabel(pick.matched_episode, names)}${confidence}` : 'nothing';
+    if (contentType === 'tv') {
+        return pick.matched_episode ? `${episodeLabel(pick.matched_episode, names, discNumbers)}${confidence}` : 'nothing';
+    }
     return `${pick.edition ? `Movie (${pick.edition})` : 'Movie'}${confidence}`;
 }
 

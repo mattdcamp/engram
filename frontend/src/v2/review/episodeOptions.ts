@@ -1,5 +1,6 @@
 import type { RosterClaim } from '../api/generated/types.gen';
 import type { RosterEpisode } from '../api/queries';
+import { discEpisodeText, NO_DISC_NUMBERS, type DiscNumbers } from '../discNumbers';
 import { isEpisode, type Code } from './decisions';
 import { episodeParts, isMultiEpisode } from './episodeCodes';
 
@@ -15,6 +16,8 @@ export interface EpisodeOption {
      * when another disc already added it.
      */
     note?: string;
+    /** "disc ep 18": the episode's number on the show's discs, when they number it differently. */
+    disc?: string;
 }
 
 export const EXTRA: EpisodeOption = { code: 'extra', label: 'Extra', kind: 'extra' };
@@ -44,14 +47,18 @@ export function episodeLabel(code: Code, roster: RosterEpisode[] | null): string
  * the matcher's guess). `heldBy` gives, for an episode code, the numbers of
  * the other tracks of this disc set to it; an episode another track holds
  * says so, and failing that one another disc already added says which disc.
+ * `discNumbers` adds what the show's discs call each episode, where that differs.
  */
 export function episodeOptions(
     roster: RosterEpisode[] | null,
     season: number | null,
     keep: (Code | null | undefined)[] = [],
     heldBy: (code: Code) => number[] = () => [],
+    discNumbers: DiscNumbers = NO_DISC_NUMBERS,
 ): EpisodeOption[] {
-    const noted = (option: EpisodeOption, filedBy: RosterClaim[] = []): EpisodeOption => {
+    const noted = (plain: EpisodeOption, filedBy: RosterClaim[] = []): EpisodeOption => {
+        const disc = discEpisodeText(plain.code, discNumbers);
+        const option = disc ? { ...plain, disc } : plain;
         const others = heldBy(option.code);
         if (others.length > 0) return { ...option, note: `also #${others.join(', #')}` };
         if (filedBy.length > 0) return { ...option, note: `in library, ${[...new Set(filedBy.map(discName))].join(', ')}` };
@@ -70,7 +77,8 @@ export function episodeOptions(
     for (const code of keep) {
         if (!isEpisode(code) || known.has(code.toUpperCase())) continue;
         known.add(code.toUpperCase());
-        kept.push({ code: code.toUpperCase(), label: episodeLabel(code, roster), kind: 'episode' });
+        const disc = discEpisodeText(code, discNumbers);
+        kept.push({ code: code.toUpperCase(), label: episodeLabel(code, roster), kind: 'episode', ...(disc ? { disc } : {}) });
     }
     return [...kept, ...episodes, EXTRA, DISCARD];
 }
@@ -78,12 +86,20 @@ export function episodeOptions(
 /**
  * Does what was typed narrow to this option? Part of the name ("train"), a
  * code in any common form ("s1e3", "S01E03", "1x3", "e3", "ep 3"), a season
- * ("s2"), or just an episode number ("3" also keeps 30 to 39).
+ * ("s2"), or just an episode number ("3" also keeps 30 to 39). "d18" or
+ * "disc 18" asks for the number printed on the disc, where the discs number
+ * the season differently; a bare number always means the library's number.
  */
 export function matchesOption(option: EpisodeOption, typed: string): boolean {
     const query = typed.trim().toLowerCase();
     if (!query) return true;
     if (option.kind !== 'episode') return option.label.toLowerCase().includes(query);
+    const onDisc = /^d(?:isc)?\s*(?:e|ep|episode)?\s*(\d+)$/.exec(query);
+    if (onDisc) {
+        // "disc S3 ep 1", "disc eps 2-3": the first number after "ep".
+        const printed = /eps? (\d+)/.exec(option.disc ?? '');
+        return !!printed && printed[1].startsWith(String(Number(onDisc[1])));
+    }
     // The name, not the whole label: "1" must not match every "S01…".
     const name = option.label.slice(option.label.indexOf(' · ') + 3).toLowerCase();
     // A numbered stand-in ("Episode 12") has no name worth searching.

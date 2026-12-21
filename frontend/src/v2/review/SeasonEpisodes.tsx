@@ -1,4 +1,5 @@
 import type { ReviewTrack, RosterEpisode } from '../api/queries';
+import { discEpisodeText, NO_DISC_NUMBERS, type DiscNumbers } from '../discNumbers';
 import type { Choices } from './decisions';
 import { seasonEpisodeNote, seasonEpisodeRows, seasonEpisodeSummary, type SeasonEpisodeStatus } from './episodeCoverage';
 
@@ -20,10 +21,13 @@ export function SeasonEpisodes({
     episodes,
     tracks,
     choices,
+    discNumbers = NO_DISC_NUMBERS,
 }: {
     episodes: RosterEpisode[];
     tracks: ReviewTrack[];
     choices: Choices;
+    /** What the show's discs call each episode, where that differs. */
+    discNumbers?: DiscNumbers;
 }) {
     const rows = seasonEpisodeRows(episodes, tracks, choices);
     if (rows.length === 0) return null;
@@ -41,20 +45,28 @@ export function SeasonEpisodes({
                 </svg>
             </summary>
             <ul className="border-t border-line pb-1" aria-label="Every episode of the season">
-                {rows.map((row) => (
-                    <li
-                        key={row.code}
-                        data-season-episode={row.code}
-                        data-status={row.status}
-                        className={`flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-l-2 px-3 py-1 text-sm ${TONES[row.status]}`}
-                    >
-                        <span className="shrink-0 font-mono text-ink">{row.code}</span>
-                        <span className={`min-w-0 flex-1 basis-28 break-words ${row.status === 'open' ? 'text-faint' : 'text-muted'}`}>
-                            {row.name}
-                        </span>
-                        <span className="ml-auto text-right text-xs">{seasonEpisodeNote(row)}</span>
-                    </li>
-                ))}
+                {rows.map((row) => {
+                    const disc = discEpisodeText(row.code, discNumbers);
+                    return (
+                        <li
+                            key={row.code}
+                            data-season-episode={row.code}
+                            data-status={row.status}
+                            className={`flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-l-2 px-3 py-1 text-sm ${TONES[row.status]}`}
+                        >
+                            <span className="shrink-0 font-mono text-ink">{row.code}</span>
+                            {disc && (
+                                <span data-episode-disc className="shrink-0 text-xs text-muted">
+                                    {disc}
+                                </span>
+                            )}
+                            <span className={`min-w-0 flex-1 basis-28 break-words ${row.status === 'open' ? 'text-faint' : 'text-muted'}`}>
+                                {row.name}
+                            </span>
+                            <span className="ml-auto text-right text-xs">{seasonEpisodeNote(row)}</span>
+                        </li>
+                    );
+                })}
             </ul>
         </details>
     );

@@ -24,12 +24,13 @@ export function EpisodePicker({
 }) {
     const selected = options.find((o) => o.code.toUpperCase() === code?.toUpperCase()) ?? null;
     const tone = conflict ? 'ring-bad' : selected ? 'ring-line' : 'ring-warn/60';
+    const discs = options.some((o) => o.disc);
     return (
         <Combobox.Root<EpisodeOption>
             items={options}
             value={selected}
             onValueChange={(option) => option && onChange(option.code)}
-            itemToStringLabel={(option) => option.label}
+            itemToStringLabel={(option) => (option.disc ? `${option.label} · ${option.disc}` : option.label)}
             isItemEqualToValue={(a, b) => a.code === b.code}
             filter={(option, query) => matchesOption(option, query)}
             autoHighlight
@@ -39,7 +40,7 @@ export function EpisodePicker({
                 aria-invalid={conflict || undefined}
                 // Typing replaces what is there, instead of adding to it.
                 onFocus={(event) => event.currentTarget.select()}
-                placeholder="Type an episode: s1e3, 3, or its name"
+                placeholder={discs ? 'Type an episode: s1e3, 3, d3 (number on the disc), or its name' : 'Type an episode: s1e3, 3, or its name'}
                 className={`w-full rounded-md bg-raised px-3 py-2 text-base text-ink ring-1 placeholder:text-faint sm:text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${tone}`}
             />
             <Combobox.Portal>
@@ -62,6 +63,11 @@ export function EpisodePicker({
                                     }`}
                                 >
                                     {option.label}
+                                    {option.disc && (
+                                        <span data-episode-disc className="ml-1.5 font-normal text-muted">
+                                            · {option.disc}
+                                        </span>
+                                    )}
                                     {option.note && (
                                         <span
                                             data-episode-note

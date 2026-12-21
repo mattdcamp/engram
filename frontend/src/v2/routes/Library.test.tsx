@@ -152,6 +152,53 @@ describe('Library', () => {
         expect(screen.queryByRole('region', { name: 'Game of Thrones' })).not.toBeInTheDocument();
     });
 
+    it('says what the discs call a missing episode they number differently', async () => {
+        // The season 3 box opens with a special, so its discs count every episode one higher.
+        const wing: ShowGaps = {
+            ...got,
+            folder: 'The West Wing (1999) {tmdb-688}',
+            name: 'The West Wing',
+            year: 1999,
+            tmdb_id: 688,
+            missing_count: 4,
+            disc_order: 'Blu-Ray Order',
+            seasons: [
+                season(2, { status: 'gaps', present: [1, 2], missing: missing(3) }),
+                season(3, {
+                    status: 'gaps',
+                    present: [1, 2, 3, 4, 5],
+                    episode_count: 8,
+                    missing: [
+                        {
+                            episode_number: 6,
+                            name: 'Gone Quiet',
+                            disc_code: 'S03E07',
+                            discs: [{ job_id: 133, volume_label: 'THE WEST WING SEASON 3 DISC 2', disc_number: 2, source: 'history' }],
+                        },
+                        { episode_number: 7, name: '', disc_code: 'S03E08', discs: [] },
+                        { episode_number: 8, name: '', disc_code: 'S03E09', discs: [] },
+                    ],
+                }),
+            ],
+        };
+        stubServer(() => json(answer([wing])));
+        await renderLibrary();
+
+        const show = await screen.findByRole('region', { name: 'The West Wing' });
+        expect(show).toHaveTextContent('The discs number some episodes differently (TMDB\'s Blu-Ray Order).');
+        const seasons = within(show).getByRole('list', { name: 'The West Wing seasons' });
+        const [s2, s3] = within(seasons).getAllByRole('listitem').filter((li) => li.parentElement === seasons);
+        expect(s3).toHaveTextContent('Missing: E6-E8');
+        // The disc's line says where its episode sits; the rest get a line of their own.
+        expect(s3).toHaveTextContent('THE WEST WING SEASON 3 DISC 2 holds E6 (ep 7 on the disc)');
+        expect(s3).toHaveTextContent('On the discs: E7-E8 are eps 8-9');
+        expect(within(s3).getByTitle('E6 missing, ep 7 on the disc')).toBeInTheDocument();
+        // A season the discs number as the library does says nothing more.
+        expect(s2).toHaveTextContent('Missing: E3');
+        expect(s2).not.toHaveTextContent('On the discs');
+        expect(within(s2).getByTitle('E3 missing')).toBeInTheDocument();
+    });
+
     it('checks the library again on request', async () => {
         let walks = 0;
         stubServer((url) => {

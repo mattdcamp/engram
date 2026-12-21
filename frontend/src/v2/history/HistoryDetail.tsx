@@ -17,6 +17,8 @@ import { RipGraph } from '../ui/RipGraph';
 import { useCommands } from '../commands/useCommands';
 import { clock, plural } from '../format';
 import { DiscRecord } from './DiscRecord';
+import { useDiscNumbers } from '../api/discNumbering';
+import type { DiscNumbers } from '../discNumbers';
 import { IdentityEdit, TrackEdit } from './EditForms';
 import { HistoryPoster } from './HistoryPoster';
 import { JellyfinLink } from './JellyfinLink';
@@ -77,16 +79,24 @@ function confidenceAndSource(confidence: number | null | undefined, source: stri
 }
 
 /** "Engram chose X · You chose Y", saying "not recorded" where nothing was kept. */
-function TrackChoice({ track, contentType, names }: { track: HistoryTrack; contentType: string; names: EpisodeNames }) {
+function TrackChoice({
+    track,
+    contentType,
+    names,
+    discNumbers,
+}: {
+    track: HistoryTrack;
+    contentType: string;
+    names: EpisodeNames;
+    discNumbers: DiscNumbers;
+}) {
     const { engram, user } = track.choice;
-    const engramText = engram
-        ? `${pickLabel({ ...engram, confidence: null }, contentType, names)}${confidenceAndSource(engram.confidence, engram.source)}`
-        : 'not recorded';
+    const label = (pick: NonNullable<typeof engram>) => pickLabel({ ...pick, confidence: null }, contentType, names, discNumbers);
+    const engramText = engram ? `${label(engram)}${confidenceAndSource(engram.confidence, engram.source)}` : 'not recorded';
     let userText: string;
     if (!user) userText = 'no change recorded';
-    else if (engram && pickLabel({ ...engram, confidence: null }, contentType, names) === pickLabel({ ...user, confidence: null }, contentType, names))
-        userText = 'kept it';
-    else userText = pickLabel({ ...user, confidence: null }, contentType, names);
+    else if (engram && label(engram) === label(user)) userText = 'kept it';
+    else userText = label(user);
     return (
         <p className="text-sm break-words text-muted" data-choice>
             <span>Engram chose: </span>
@@ -101,15 +111,18 @@ function TrackRow({
     track,
     detail,
     names,
+    discNumbers,
     onChange,
 }: {
     track: HistoryTrack;
     detail: Detail;
     names: EpisodeNames;
+    /** What the show's discs call each episode, where that differs. */
+    discNumbers: DiscNumbers;
     onChange: (() => void) | null;
 }) {
     const facts = [clock(track.duration_seconds), size(track.file_size_bytes), track.video_resolution].filter(Boolean);
-    const became = trackBecame(track, detail.content_type, names);
+    const became = trackBecame(track, detail.content_type, names, discNumbers);
     const tone = track.outcome === 'filed' || track.outcome === 'extra' ? 'text-ink' : track.outcome === 'did_not_rip' ? 'text-bad' : 'text-muted';
     return (
         <li className="flex flex-col gap-1.5 py-2" data-track={track.title_id}>
@@ -142,7 +155,7 @@ function TrackRow({
                     This file is no longer there. It was renamed, moved or deleted after Engram added it.
                 </p>
             )}
-            <TrackChoice track={track} contentType={detail.content_type} names={names} />
+            <TrackChoice track={track} contentType={detail.content_type} names={names} discNumbers={discNumbers} />
             {(track.ripped_before ?? []).length > 0 && (
                 <p className="text-xs text-faint">
                     Ripped before:{' '}
@@ -189,6 +202,7 @@ export function HistoryDetail() {
     const isTv = detail.content_type === 'tv';
     const { data: roster } = useQuery({ ...rosterQuery(jobId), enabled: isTv && detail.tmdb_id != null });
     const names = episodeNames(roster?.available ? roster.episodes : null);
+    const discNumbers = useDiscNumbers(isTv ? detail.tmdb_id : null);
     const queryClient = useQueryClient();
     const navigate = useNavigate();
     const [confirming, setConfirming] = useState(false);
@@ -337,6 +351,7 @@ export function HistoryDetail() {
                                 track={track}
                                 detail={detail}
                                 names={names}
+                                discNumbers={discNumbers}
                                 onChange={
                                     detail.editable && filedTracks.includes(track)
                                         ? () => setEditing({ kind: 'track', titleId: track.title_id })

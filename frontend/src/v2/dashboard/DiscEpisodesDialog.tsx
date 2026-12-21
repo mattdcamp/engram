@@ -1,8 +1,10 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { discEpisodesMutation } from '../api/dashboard';
+import { useDiscNumbers } from '../api/discNumbering';
 import { reIdentifyMutation } from '../api/identity';
 import { errorText, rosterQuery, type Job } from '../api/queries';
+import { discEpisodeText } from '../discNumbers';
 import { CloseButton, Modal } from '../history/Modal';
 import { BUTTON, FIELD } from '../history/styles';
 import { episodeName, episodeOption, isHad, parseDiscEpisodes } from './discEpisodes';
@@ -68,6 +70,9 @@ function Form({ job, close, onSaved }: { job: Job; close: () => void; onSaved: (
     const lastChoices = Number.isNaN(firstNum) ? episodes : episodes.filter((e) => e.episode_number >= firstNum);
     const firstEpisode = episodes.find((e) => e.episode_number === firstNum);
     const had = episodes.filter(isHad).length;
+    // The box may count the season differently: each choice then says its printed number.
+    const discNumbers = useDiscNumbers(roster.data?.episode_source === 'tvdb' ? null : job.tmdb_id);
+    const renumbered = episodes.some((e) => discEpisodeText(e.episode_code, discNumbers) !== null);
 
     let hint: string | null = null;
     if (seasonNum != null) {
@@ -75,7 +80,8 @@ function Form({ job, close, onSaved }: { job: Job; close: () => void; onSaved: (
             hint =
                 `Season ${seasonNum} has ${episodes.length} episode${episodes.length === 1 ? '' : 's'}: ` +
                 `${episodeName(episodes[0])} to ${episodeName(episodes[episodes.length - 1])}` +
-                (had ? `. You already have ${had} of them (marked ✓ have).` : '.');
+                (had ? `. You already have ${had} of them (marked ✓ have).` : '.') +
+                (renumbered ? ' The discs number this season differently: go by the "disc ep" number beside each episode.' : '');
         } else if (roster.isFetching) hint = "Looking up this season's episodes…";
         else hint = `Couldn't look up season ${seasonNum}'s episodes. Type the numbers instead.`;
     }
@@ -183,7 +189,7 @@ function Form({ job, close, onSaved }: { job: Job; close: () => void; onSaved: (
                             <option value="">{`Pick one · season starts at ${episodeName(episodes[0])}`}</option>
                             {episodes.map((e) => (
                                 <option key={e.episode_number} value={String(e.episode_number)}>
-                                    {episodeOption(e)}
+                                    {episodeOption(e, discNumbers)}
                                 </option>
                             ))}
                         </select>
@@ -196,7 +202,7 @@ function Form({ job, close, onSaved }: { job: Job; close: () => void; onSaved: (
                             </option>
                             {lastChoices.map((e) => (
                                 <option key={e.episode_number} value={String(e.episode_number)}>
-                                    {episodeOption(e)}
+                                    {episodeOption(e, discNumbers)}
                                 </option>
                             ))}
                         </select>

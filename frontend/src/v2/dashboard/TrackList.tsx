@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { LiveTitle } from '../api/dashboard';
+import { useDiscNumbers } from '../api/discNumbering';
 import { rosterQuery, type Job } from '../api/queries';
 import { configQuery } from '../api/settings';
 import { CommandButton } from '../commands/CommandButton';
 import { useCommands } from '../commands/useCommands';
+import { discEpisodeText, type DiscNumbers } from '../discNumbers';
 import { clock } from '../format';
 import { ProgressBar } from '../ui/ProgressBar';
 import { Spinner } from '../ui/Spinner';
@@ -47,6 +49,7 @@ function TrackRow({
     job,
     title,
     names,
+    discNumbers,
     report,
     refresh,
     beforeRip,
@@ -54,11 +57,14 @@ function TrackRow({
     job: Job;
     title: LiveTitle;
     names: Map<string, string>;
+    /** What the show's discs call each episode, where that differs. */
+    discNumbers: DiscNumbers;
     report: (outcome: Outcome) => void;
     refresh: () => void;
     beforeRip: boolean;
 }) {
     const name = trackName(title, names);
+    const disc = discEpisodeText(title.matched_episode, discNumbers);
     const label = `track ${title.title_index + 1}`;
     const actions = useTrackActions(job, title, report, refresh, name === `Track ${title.title_index + 1}` ? label : `${label} (${name})`, beforeRip);
     useCommands([actions.skip, actions.unskip, actions.rerip]);
@@ -86,6 +92,12 @@ function TrackRow({
                     <p className="text-sm font-medium break-words">
                         <span className="text-faint tabular-nums">{title.title_index + 1}. </span>
                         {name}
+                        {disc && (
+                            <span data-episode-disc className="font-normal text-muted">
+                                {' · '}
+                                {disc}
+                            </span>
+                        )}
                     </p>
                     <p className="text-xs text-muted tabular-nums">{facts.join(' · ')}</p>
                     <TrackFacts title={title} />
@@ -183,6 +195,8 @@ export function TrackList({
     refresh: () => void;
 }) {
     const names = useEpisodeNames(job, titles);
+    const matched = job.content_type === 'tv' && titles.some((t) => t.matched_episode && /^S\d+/i.test(t.matched_episode));
+    const discNumbers = useDiscNumbers(matched ? job.tmdb_id : null);
     const beforeRip = nothingRippedYet(job, titles);
     const autoSkip = autoSkipSummary(
         titles,
@@ -196,7 +210,16 @@ export function TrackList({
                 {[...titles]
                     .sort((a, b) => a.title_index - b.title_index)
                     .map((title) => (
-                        <TrackRow key={title.id} job={job} title={title} names={names} report={report} refresh={refresh} beforeRip={beforeRip} />
+                        <TrackRow
+                            key={title.id}
+                            job={job}
+                            title={title}
+                            names={names}
+                            discNumbers={discNumbers}
+                            report={report}
+                            refresh={refresh}
+                            beforeRip={beforeRip}
+                        />
                     ))}
             </ul>
         </div>

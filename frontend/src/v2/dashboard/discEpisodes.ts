@@ -4,6 +4,7 @@
  * Same rules as v1's `utils/discEpisodes.ts`.
  */
 import type { RosterEpisode } from '../api/queries';
+import { NO_DISC_NUMBERS, withDiscEpisode, type DiscNumbers } from '../discNumbers';
 
 export function parseDiscEpisodes(raw: string | null | undefined): number[] | null {
     if (!raw) return null;
@@ -36,13 +37,18 @@ export const episodeName = (e: Pick<RosterEpisode, 'episode_number' | 'name'>) =
 /** Another disc of the show already added this episode to the library. */
 export const isHad = (e: RosterEpisode) => (e.filed_by?.length ?? 0) > 0;
 
-/** "E05 · Name  ✓ have (Disc 2)": what the pickers list. */
-export function episodeOption(e: RosterEpisode): string {
+/**
+ * "E05 · Name  ✓ have (Disc 2)": what the pickers list. Where the show's discs
+ * number the episode differently, its printed number follows the name:
+ * "E17 · Stirred · disc ep 18".
+ */
+export function episodeOption(e: RosterEpisode, discNumbers: DiscNumbers = NO_DISC_NUMBERS): string {
+    const name = withDiscEpisode(episodeName(e), e.episode_code, discNumbers);
     const notes: string[] = [];
     if (isHad(e)) {
         const discs = (e.filed_by ?? []).map((c) => (c.disc_number != null ? `Disc ${c.disc_number}` : c.volume_label || `job ${c.job_id}`));
         notes.push(`have (${discs.join(', ')})`);
     }
     if (e.status === 'assigned' || e.status === 'duplicate') notes.push('on this disc');
-    return notes.length ? `${episodeName(e)}  ✓ ${notes.join(', ')}` : episodeName(e);
+    return notes.length ? `${name}  ✓ ${notes.join(', ')}` : name;
 }
