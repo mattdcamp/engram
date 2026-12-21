@@ -540,6 +540,7 @@ class ConfigResponse(BaseModel):
     jellyfin_api_key: str = ""  # "***" if set
     jellyfin_public_url: str = ""
     jellyfin_scan_after_add: bool = False
+    jellyfin_order_collections: bool = False
     jellyfin_configured: bool = False
     # Alerts (Web Push). The server's key pair is not part of the config: the
     # public key is at GET /api/push, the private key is never served.
@@ -2531,6 +2532,7 @@ async def get_config() -> ConfigResponse:
         jellyfin_api_key="***" if config.jellyfin_api_key else "",  # Redacted
         jellyfin_public_url=config.jellyfin_public_url or "",
         jellyfin_scan_after_add=config.jellyfin_scan_after_add is True,
+        jellyfin_order_collections=config.jellyfin_order_collections is True,
         jellyfin_configured=bool(config.jellyfin_url and config.jellyfin_api_key),
         push_enabled=config.push_enabled is True,
         push_notify_review=config.push_notify_review is not False,
@@ -2613,7 +2615,12 @@ async def update_config(config: ConfigUpdate) -> dict:
     # the write so "changed" means changed, not merely present in the payload.
     from app.services.config_service import get_config
 
-    restart_required = changed_restart_fields(await get_config(), update_data)
+    before = await get_config()
+    restart_required = changed_restart_fields(before, update_data)
+    order_turned_on = (
+        update_data.get("jellyfin_order_collections") is True
+        and before.jellyfin_order_collections is not True
+    )
 
     # Keep the disclosure-acceptance timestamp consistent with the flag,
     # server-side: stamp it on accept, clear it on explicit revoke.
@@ -2635,6 +2642,13 @@ async def update_config(config: ConfigUpdate) -> dict:
         from app.services.job_manager import job_manager
 
         await job_manager.resume_parked_discs()
+
+    # Ordering Jellyfin's collections was just turned on: order what is there
+    # now, once, on the background worker (returns at once).
+    if order_turned_on:
+        from app.services import jellyfin_collections
+
+        jellyfin_collections.request_now()
 
     return {
         "status": "updated",
